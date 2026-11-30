@@ -40,7 +40,7 @@ input.td-title[aria-invalid='true'] { border-color: var(--err); }
 /* Labels: Jira-style chips with a search/create menu. */
 .lb-picker { position: relative; min-width: 0; }
 .lb-box { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 28px; padding: 2px 4px; border: 1px solid var(--field); background: var(--surface); cursor: text; }
-.td-row .lb-box input { flex: 1 1 80px; height: 22px; padding: 0 4px; border: 0; outline: 0; background: none; font: 400 var(--fs-13) Inter, sans-serif; }
+.td-row .lb-box input, .tdx-row .lb-box input { flex: 1 1 80px; width: 0; min-width: 0; height: 22px; padding: 0 4px; border: 0; outline: 0; background: none; font: 400 var(--fs-13) Inter, sans-serif; }
 .lb-chips { list-style: none; margin: 0; padding: 0 8px; display: flex; flex-wrap: wrap; gap: 4px; }
 .lb-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 1px 6px; background: var(--line); color: var(--ink); font: 500 var(--fs-12)/18px Inter, sans-serif; overflow-wrap: anywhere; }
 .lb-x { padding: 0 2px; border: 0; background: none; color: var(--muted); font: 600 var(--fs-14)/1 Inter, sans-serif; cursor: pointer; }
@@ -326,7 +326,9 @@ input.td-title[aria-invalid='true'] { border-color: var(--err); }
 .ss-btn, .ps-btn, .dp-btn, .lb-box, .as-search { border-radius: 8px; }
 .ss-list, .ps-list, .dp-pop, .as-pop, .lb-menu, .tdx-menu, .rd-results { border-radius: 10px; box-shadow: 0 8px 24px rgba(13, 16, 64, .12); }
 .ss-list li, .ps-list li, .as-pop li, .lb-opt, .dp-grid button, .dp-head button { border-radius: 6px; }
-.lb-chip { border-radius: 6px; }
+.lb-chip { border-radius: 6px; min-width: 0; }
+.tdx-row .lb-picker { width: 100%; }
+.tdx-row .lb-box { box-sizing: border-box; width: 100%; }
 .td-dialog, .rd-drawer { border-radius: 14px; }
 .rd-drawer { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .rd-field select, .rd-field input, .td-mention input { border-radius: 8px; }
