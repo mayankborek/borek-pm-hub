@@ -1,34 +1,34 @@
 /* Requirement details: follows requirement-details.html. */
-.rqd { color: #0d1040; }
-.rqd-card { margin-top: 30px; padding: 30px 29px 25px; border: 1px solid #e0e2ec; border-radius: 14px; background: #fff; }
+.rqd { color: var(--ink); }
+.rqd-card { margin-top: 30px; padding: 30px 29px 25px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .rqd-card h2 { margin: 0; font-size: 21px; line-height: 26px; font-weight: 600; }
-.rqd-owner { margin: 18px 0 0; line-height: 21px; color: #5c607a; }
+.rqd-owner { margin: 18px 0 0; line-height: 21px; color: var(--muted); }
 .rqd .rqd-req { margin-top: 21px; }
 .rqd-version { margin: 17px 0 0; line-height: 21px; }
 .rqd-summary { margin: 18px 0 0; line-height: 21px; }
-.rqd-card h3 { margin: 20px 0 0; font-size: 15px; line-height: 18px; font-weight: 500; color: #5c607a; }
+.rqd-card h3 { margin: 20px 0 0; font-size: 15px; line-height: 18px; font-weight: 500; color: var(--muted); }
 .rqd-card ol { margin: 20px 0 0; padding: 0; list-style-position: inside; line-height: 20px; }
 .rqd-actions { display: flex; flex-wrap: wrap; gap: 14px; margin: 29px 0; }
-.rqd-btn { display: inline-flex; align-items: center; justify-content: center; height: 52px; border: 1px solid #0d1040; border-radius: 7px; background: none; color: #0d1040; font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
-.rqd-btn.primary { width: 261px; background: #0d1040; color: #fff; }
+.rqd-btn { display: inline-flex; align-items: center; justify-content: center; height: 52px; border: 1px solid var(--ink); border-radius: 7px; background: none; color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+.rqd-btn.primary { width: 261px; background: var(--btn-primary); color: #fff; }
 .rqd-btn.secondary { width: 297px; }
 .req-title { margin: 28px 0 0; font-size: var(--fs-18); font-weight: 600; }
 @media (max-width: 600px) { .rqd-card { padding: 22px 18px; } .rqd-btn { width: 100%; } }
 
 /* Requirements list: follows requirements.html. */
-.rql { color: #0d1040; }
+.rql { color: var(--ink); }
 .rql-intro { padding: 31px 0 0 18px; }
-.rql-intro h2 { margin: 0; color: #144e94; font-size: 19px; font-weight: 600; }
-.rql-intro p { margin: 10px 0 0; color: #5f6479; font-size: 16.5px; }
-.rql-table { margin-top: 42px; border: 1px solid #e0e2ea; overflow-x: auto; }
+.rql-intro h2 { margin: 0; color: var(--link); font-size: 19px; font-weight: 600; }
+.rql-intro p { margin: 10px 0 0; color: var(--muted); font-size: 16.5px; }
+.rql-table { margin-top: 42px; border: 1px solid var(--line); overflow-x: auto; }
 .rql-table table { width: 100%; border-collapse: collapse; text-align: left; }
-.rql-table th { height: 54px; padding: 0 19px; font-size: 14px; font-weight: 600; color: #5f6479; }
-.rql-table td { height: 58px; padding: 0 19px; font-size: 16.5px; color: #5f6479; background: #fff; border-top: 1px solid #e0e2ea; white-space: nowrap; }
-.rql-table td:first-child { color: #0e1240; font-weight: 500; }
+.rql-table th { height: 54px; padding: 0 19px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.rql-table td { height: 58px; padding: 0 19px; font-size: 16.5px; color: var(--muted); background: var(--surface); border-top: 1px solid var(--line); white-space: nowrap; }
+.rql-table td:first-child { color: var(--ink); font-weight: 500; }
 .rql-table td a { color: inherit; text-decoration: none; }
 .rql-table td a:hover { text-decoration: underline; }
 .rql-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 14px; margin: 28px 0; }
-.rql-btn { display: inline-flex; align-items: center; justify-content: center; height: 50px; min-width: 206px; padding: 0 22px; border: 1px solid #0e1240; border-radius: 7px; background: #fff; color: #0e1240; font: inherit; font-size: 16.5px; font-weight: 500; text-decoration: none; cursor: pointer; }
-.rql-btn.primary { background: #0e1240; color: #fff; }
+.rql-btn { display: inline-flex; align-items: center; justify-content: center; height: 50px; min-width: 206px; padding: 0 22px; border: 1px solid var(--ink); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16.5px; font-weight: 500; text-decoration: none; cursor: pointer; }
+.rql-btn.primary { background: var(--btn-primary); color: #fff; }
 .rql-btn:disabled { opacity: .5; cursor: default; }
 .rql .req-form { margin-top: 24px; }

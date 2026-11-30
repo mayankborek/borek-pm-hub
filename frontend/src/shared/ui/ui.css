@@ -19,16 +19,16 @@
 }
 .pill .dot { width: 8px; height: 8px; border-radius:0; background: currentColor; }
 .pill.neutral { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
-.pill.progress { background: #e0edff; border-color: #3b6bd1; color: #1f4fa6; }
-.pill.track { background: #def5e8; border-color: #2e9457; color: #1a613b; }
-.pill.risk { background: #fff2d4; border-color: #c27a0a; color: #7a4a05; }
-.pill.blocked { background: #ffe3e8; border-color: #fbbfc7; color: #a21d30; }
+.pill.progress { background: var(--tint); border-color: #3b6bd1; color: var(--link); }
+.pill.track { background: var(--ok-bg); border-color: #2e9457; color: var(--ok); }
+.pill.risk { background: var(--warn-bg); border-color: #c27a0a; color: #7a4a05; }
+.pill.blocked { background: var(--err-bg); border-color: #fbbfc7; color: var(--err); }
 .pill.overdue { background: var(--surface-2); border-color: var(--line); color: var(--ink); font-weight: 600; }
 .pill.overdue .dot { display: none; }
 
 .progress { display: flex; align-items: center; gap: 8px; min-width: 120px; }
 .progress-track { flex: 1; height: 8px; border-radius:0; background: var(--surface-2); overflow: hidden; }
-.progress-fill { height: 100%; background: #124f94; border-radius:0; }
+.progress-fill { height: 100%; background: var(--link); border-radius:0; }
 .progress-value { width: 36px; text-align: right; font-size: var(--fs-12); color: var(--muted); }
 
 .state { border: 1px solid var(--line); border-radius:0; background: var(--surface); padding: 32px; min-height: 320px; display: flex; flex-direction: column; }
@@ -44,3 +44,13 @@
 }
 @keyframes pulse { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
+
+/* Dark theme: status pills and amber accents (light colours above are tuned for white surfaces). */
+:root[data-theme=dark] .pill.progress { background: #1d3153; border-color: #4f7fd6; color: #a9c9ff; }
+:root[data-theme=dark] .pill.track { background: #16382f; border-color: #3aa970; color: #8ce7b9; }
+:root[data-theme=dark] .pill.risk { background: #3b2d16; border-color: #c27a0a; color: #f7d794; }
+:root[data-theme=dark] .pill.blocked { background: #3f222a; border-color: #8a3a46; color: #ffa7a2; }
+:root[data-theme=dark] .tag.amber, :root[data-theme=dark] .tag.warn { color: #f7d794; }
+:root[data-theme=dark] .attn-ico.blocked { color: #f7d794; }
+:root[data-theme=dark] .life.on_hold, :root[data-theme=dark] .health.at-risk { color: var(--ink); }
+:root[data-theme=dark] .td-danger { color: #1b0f10; }

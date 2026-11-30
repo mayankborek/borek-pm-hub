@@ -38,7 +38,7 @@
 .bl2 .pager p { margin: 0; }
 .bl2 .pager nav { display: flex; gap: 8px; }
 .bl2 .pager button { min-width: 36px; height: 38px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.bl2 .pager button[aria-current] { background: #ebf3ff; color: #0d1240; }
+.bl2 .pager button[aria-current] { background: var(--tint); color: var(--ink); }
 .bl2 .pager button:disabled { color: #9ca0b0; cursor: default; }
 
 .bl2 .backlog h2, .bl2 .sheet.backlog > h2 { margin: 0; padding: 20px 18px; font-size: 16px; line-height: 20px; }
@@ -50,15 +50,15 @@
 .bl2 .sr-only, .bl-dialog .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Manage phases dialogs. */
-.bl-dialog { --w: 900px; margin: 180px auto auto; width: min(var(--w), calc(100vw - 32px)); max-height: calc(100vh - 200px); overflow: auto; padding: 25px 28px; border: 1px solid #dcdeea; border-radius: 14px; background: var(--surface); color: var(--ink); }
+.bl-dialog { --w: 900px; margin: 180px auto auto; width: min(var(--w), calc(100vw - 32px)); max-height: calc(100vh - 200px); overflow: auto; padding: 25px 28px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); }
 .bl-dialog::backdrop { background: rgba(0, 0, 0, .235); }
 .bl-dialog h2 { margin: 0; font-size: 22px; line-height: 28px; letter-spacing: -.01em; }
 .bl-dialog.form { --w: 560px; }
 .bl-dialog.confirm { --w: 480px; }
 .bl-dialog .dhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .bl-dialog .dhead h2 { margin-right: auto; }
-.bl-dialog .dbtn { min-width: 30px; height: 36px; padding: 0 12px; border: 1px solid #dcdeea; border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
-.bl-dialog .dbtn.solid { min-width: 124px; background: #0d1240; border-color: #0d1240; color: #fff; }
+.bl-dialog .dbtn { min-width: 30px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.bl-dialog .dbtn.solid { min-width: 124px; background: var(--btn-primary); border-color: var(--ink); color: #fff; }
 .bl-dialog .dbtn.wide { min-width: 88px; }
 .bl-dialog .dbtn.x { width: 36px; min-width: 36px; padding: 0; }
 .bl-dialog .dbtn:disabled { opacity: .3; cursor: default; }
@@ -66,13 +66,13 @@
 .bl-dialog .scroll { overflow-x: auto; }
 .bl-dialog table.phases { width: 100%; min-width: 660px; border-collapse: collapse; font-size: 13px; color: var(--muted); text-align: left; }
 .bl-dialog .phases th, .bl-dialog .phases td { padding: 0 0 0 14px; font-weight: 400; }
-.bl-dialog .phases thead th { height: 42px; background: #f7f8fb; font-size: 11px; color: var(--muted); }
-.bl-dialog .phases tbody tr { height: 66px; border-bottom: 1px solid #dcdeea; }
+.bl-dialog .phases thead th { height: 42px; background: var(--surface-2); font-size: 11px; color: var(--muted); }
+.bl-dialog .phases tbody tr { height: 66px; border-bottom: 1px solid var(--line); }
 .bl-dialog .phases tbody th { color: var(--ink); }
 .bl-dialog .phases td.dates { padding-top: 22px; vertical-align: top; font-size: 11px; white-space: pre; }
 .bl-dialog .acts { display: flex; gap: 6px; }
 .bl-dialog.form label { display: block; margin-top: 20px; font-size: 11px; color: var(--muted); }
-.bl-dialog.form input { display: block; width: 100%; height: 40px; margin-top: 5px; padding: 0 12px; border: 1px solid #dcdeea; border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; }
+.bl-dialog.form input { display: block; width: 100%; height: 40px; margin-top: 5px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; }
 .bl-dialog .hint { margin: 20px 0 18px; font-size: 11px; color: var(--muted); }
 .bl-dialog .actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 .bl-dialog.confirm p { margin: 20px 0 46px; font-size: 13px; color: var(--muted); }

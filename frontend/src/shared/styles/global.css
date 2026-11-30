@@ -11,6 +11,12 @@
   --surface-2: #f3f4f8; /* Mist */
   --accent: #124f94;
   --field: #8a90a5;
+  --btn-primary: #0e1240;
+  --tint: #e3edfd;
+  --ok: #17735e;
+  --ok-bg: #dff3e8;
+  --err-bg: #fbe4e1;
+  --warn-bg: #fdf0cf;
   /* Viewport height left under the 70px top bar and the 24px content padding; pages scroll inside it (never under 520px). */
   --page-h: max(calc(100dvh - 70px - 48px), 520px);
   color-scheme: light;
@@ -54,6 +60,12 @@
   --surface-2: #121826;
   --accent: #8fb4f5;
   --field: #64748b;
+  --btn-primary: #4a4fb5;
+  --tint: #1d3153;
+  --ok: #8ce7b9;
+  --ok-bg: #16382f;
+  --err-bg: #3f222a;
+  --warn-bg: #3b2d16;
   color-scheme: dark;
 }
 :root[data-theme=dark] .btn:not(.secondary),

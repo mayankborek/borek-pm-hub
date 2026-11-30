@@ -1,40 +1,40 @@
 /* Board sprint header and Manage sprints dialog: follows board.html. */
-.sprint-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 58px; margin: 0 0 17px; padding: 12px 16px; background: #fff; border: 1px solid #e2e4ec; border-radius: 12px; color: #5c6178; font-size: 12px; }
+.sprint-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 58px; margin: 0 0 17px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-size: 12px; }
 .sheet .sprint-bar { margin: 0; border: 0; border-radius: 0; }
-.sprint-bar .sname { margin: 0 36px 0 0; font-size: 15px; font-weight: 700; color: #0d1240; }
-.sprint-bar .toggle { display: flex; margin: 0 8px 0 -36px; padding: 0; border: 0; background: none; color: #0d1240; cursor: pointer; }
-.badge { display: inline-block; padding: 5px 8px; border-radius: 5px; background: #f3f4f8; color: #5d6178; font-size: 12px; font-weight: 400; }
-.badge.active { background: #eaf2ff; color: #14508f; }
-.sprint-bar .badge { padding: 0 14px; border-radius: 4px; background: #f3f4f8; color: #124f94; line-height: 26px; }
+.sprint-bar .sname { margin: 0 36px 0 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.sprint-bar .toggle { display: flex; margin: 0 8px 0 -36px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.badge { display: inline-block; padding: 5px 8px; border-radius: 5px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 400; }
+.badge.active { background: var(--tint); color: var(--link); }
+.sprint-bar .badge { padding: 0 14px; border-radius: 4px; background: var(--surface-2); color: var(--link); line-height: 26px; }
 .sprint-bar .dash { margin: 0 14px 0 20px; }
-.sprint-bar .menu { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; background: #fff; color: #0d1240; cursor: pointer; }
-.sprint-bar .btn { width: 142px; height: 34px; margin-left: 6px; padding: 0; border: 0; border-radius: 6px; background: #0d1240; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+.sprint-bar .menu { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.sprint-bar .btn { width: 142px; height: 34px; margin-left: 6px; padding: 0; border: 0; border-radius: 6px; background: var(--btn-primary); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
 .sprint-bar .btn:disabled { opacity: .45; cursor: not-allowed; }
 
-.msd { width: 900px; max-width: 94vw; margin: auto; padding: 28px; border: 1px solid #e2e3eb; border-radius: 16px; color: #0e1240; }
+.msd { width: 900px; max-width: 94vw; margin: auto; padding: 28px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); }
 .msd::backdrop { background: #0e12403d; }
 .msd .mh { display: flex; align-items: center; gap: 16px; }
 .msd .mh h3 { margin: 0 auto 0 0; font-size: 22px; }
-.msd .btn { height: 34px; padding: 0 20px; border: 1px solid #e2e3eb; border-radius: 6px; background: #fff; color: #0e1240; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
-.msd .btn.primary { background: #0e1240; border-color: #0e1240; color: #fff; }
+.msd .btn { height: 34px; padding: 0 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.msd .btn.primary { background: var(--btn-primary); border-color: var(--ink); color: #fff; }
 .msd .btn:disabled { opacity: .45; cursor: not-allowed; }
 .msd .mh .btn { width: 126px; height: 36px; padding: 0; font-size: 14px; }
-.msd .x { width: 40px; height: 40px; border: 0; border-radius: 10px; background: #f3f4f8; color: #0e1240; cursor: pointer; }
-.msd .ms { margin: 12px 0 18px; color: #5d6178; font-size: 12px; }
-.msd .table { overflow: auto; border: 1px solid #e2e3eb; border-radius: 12px; }
-.msd .sr { display: grid; grid-template-columns: 276px 116px 1fr auto; align-items: center; min-width: 760px; min-height: 76px; padding: 0 14px 0 16px; border-bottom: 1px solid #e2e3eb; }
+.msd .x { width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.msd .ms { margin: 12px 0 18px; color: var(--muted); font-size: 12px; }
+.msd .table { overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.msd .sr { display: grid; grid-template-columns: 276px 116px 1fr auto; align-items: center; min-width: 760px; min-height: 76px; padding: 0 14px 0 16px; border-bottom: 1px solid var(--line); }
 .msd .sr:last-child { border-bottom: 0; }
-.msd .sr.th { min-height: 40px; height: 40px; border: 0; background: #f3f4f8; color: #5d6178; font-size: 11px; }
-.msd .sr small { display: block; margin-top: 6px; color: #5d6178; font-size: 11px; }
+.msd .sr.th { min-height: 40px; height: 40px; border: 0; background: var(--surface-2); color: var(--muted); font-size: 11px; }
+.msd .sr small { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; }
 .msd .acts, .msd .more { display: flex; gap: 8px; }
-.msd .acts button:not(.btn) { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #e2e3eb; border-radius: 6px; background: none; color: #5d6178; cursor: pointer; }
+.msd .acts button:not(.btn) { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
 .msd .acts button:disabled { opacity: .4; cursor: not-allowed; }
-.msd .acts .e { color: #14508f; }
-.msd .acts .d { color: #a91d1d; }
+.msd .acts .e { color: var(--link); }
+.msd .acts .d { color: var(--err); }
 .msd .sr-edit { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; }
-.msd .sr-edit input { height: 30px; padding: 0 8px; border: 1px solid #e2e3eb; border-radius: 5px; font: inherit; font-size: 12px; }
-.msd .ms-add { padding: 14px 16px; border-bottom: 1px solid #e2e3eb; background: #f3f4f8; font-size: 12px; }
+.msd .sr-edit input { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; font: inherit; font-size: 12px; }
+.msd .ms-add { padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); font-size: 12px; }
 .msd .ms-add ul { margin: 8px 0; padding: 0; list-style: none; max-height: 180px; overflow-y: auto; }
 .msd .ms-add li label { display: flex; gap: 8px; padding: 4px 0; }
-.msd .ms-add p { margin: 8px 0; color: #5d6178; }
+.msd .ms-add p { margin: 8px 0; color: var(--muted); }
 .msd .ms-add-acts { display: flex; justify-content: flex-end; gap: 8px; }

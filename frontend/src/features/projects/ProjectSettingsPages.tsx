@@ -14,6 +14,8 @@ import { STATUS_LABEL } from './projectUi';
 import { useOrganisations } from '@/features/admin/organisationsApi';
 import { parseApiError, useAddMember, useRemoveMember, useUpdateProject, type FieldErrors } from './projectsApi';
 import { PROJECT_STATUSES, type Project, type ProjectInput, type ProjectStatus } from './types';
+import { DatePicker } from '@/features/tasks/DatePicker';
+import '@/features/tasks/taskDetail.css';
 import './pmSettings.css';
 
 const ROLE_LABEL: Record<string, string> = { pm: 'Project Manager', manager: 'Manager', developer: 'Developer', account_manager: 'Account Manager' };
@@ -171,16 +173,30 @@ export function ProjectSettingsPage() {
               <h3>{t('Delivery schedule')}</h3>
               <p>{t('Set the planned start and target finish.')}</p>
               <div className="ps-two">
-                <label className="ps-f">
+                <div className="ps-f ps-date">
                   {t('Start date')}
-                  <input type="date" value={form.start_date} onChange={(e) => set('start_date', e.target.value)} aria-invalid={!!errors.start_date} />
+                  <DatePicker
+                    label="Start date"
+                    value={form.start_date || null}
+                    max={form.target_end_date || null}
+                    hint="Start date must be on or before target finish."
+                    error="Pick a date on or before the target finish."
+                    onChange={(v) => set('start_date', v ?? '')}
+                  />
                   {err('start_date')}
-                </label>
-                <label className="ps-f">
+                </div>
+                <div className="ps-f ps-date">
                   {t('Target finish')}
-                  <input type="date" value={form.target_end_date} min={form.start_date || undefined} onChange={(e) => set('target_end_date', e.target.value)} aria-invalid={!!errors.target_end_date} />
+                  <DatePicker
+                    label="Target finish"
+                    value={form.target_end_date || null}
+                    min={form.start_date || null}
+                    hint="Target finish must be on or after start date."
+                    error="Pick a date on or after the start date."
+                    onChange={(v) => set('target_end_date', v ?? '')}
+                  />
                   {err('target_end_date')}
-                </label>
+                </div>
               </div>
             </section>
             <div className="ps-actions">

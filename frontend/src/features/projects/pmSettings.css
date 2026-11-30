@@ -69,6 +69,14 @@
 .ps-btn { height: 39px; padding: 0 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .ps-btn.primary { padding: 0 27px; background: #0e1240; border-color: #0e1240; color: #fff; }
 .ps-btn:disabled { opacity: .45; cursor: not-allowed; }
+/* taskDetail.css also defines a full-width 28px .ps-btn (select button); keep the form actions at their own size. */
+.ps-actions .ps-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: auto; height: 39px; white-space: nowrap; text-align: center; }
+.ps-actions .ps-btn.primary { padding: 0 27px; }
+.ps-actions .ps-btn:not(.primary) { padding: 0 30px; }
+/* Calendar picker (same as task detail) sized to match the other form fields. */
+.ps-date .dp { margin-top: 9px; }
+.ps-date .dp-btn { height: 42px; padding: 0 40px 0 12px; border-color: var(--line); border-radius: 7px; font-size: 15px; font-weight: 400; background: var(--surface) url(../tasks/assets/select-calendar.svg) no-repeat right 12px center; }
+.ps-date .dp-pop { z-index: 20; }
 @media (max-width: 1100px) { .ps-grid { grid-template-columns: 1fr; } }
 
 /* ---- Member details (read only) ---- */
