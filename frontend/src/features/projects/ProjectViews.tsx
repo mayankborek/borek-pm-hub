@@ -14,20 +14,22 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useToast } from '@/shared/ui/Toast';
 import { useProjectContext } from './ProjectLayout';
 import { SprintBar } from './SprintBar';
+import { SprintPlanning, useAddToSprint, useSprints } from './SprintPlanning';
 import { formatDate } from './projectUi';
 import './backlog.css';
+import './sprintPlanning.css';
 
 const PER_PAGE = 10;
 
 /** One task table of the Backlog tab (borek-flow-backlog.html): Task, Status, Due date, Priority, Assignee. */
-function TaskTable({ tasks, label, action }: { tasks: Task[]; label: string; action?: { text: string; onClick: (t: Task) => void; busy?: string } }) {
+function TaskTable({ tasks, label, actions = [] }: { tasks: Task[]; label: string; actions?: { text: string; onClick: (t: Task) => void; busy?: string; disabled?: boolean }[] }) {
   const { t: tr } = usePrefs();
   return (
     <div className="scroll">
       <table aria-label={label}>
         <colgroup>
           <col /><col className="c-status" /><col className="c-due" /><col className="c-pri" /><col className="c-who" />
-          {action && <col className="c-act" />}
+          {actions.length > 0 && <col className="c-act" />}
         </colgroup>
         <thead>
           <tr>
@@ -36,7 +38,7 @@ function TaskTable({ tasks, label, action }: { tasks: Task[]; label: string; act
             <th scope="col">{tr('Due date')}</th>
             <th scope="col">{tr('Priority')}</th>
             <th scope="col">{tr('Assignee')}</th>
-            {action && <th scope="col"><span className="sr-only">{tr('Actions')}</span></th>}
+            {actions.length > 0 && <th scope="col"><span className="sr-only">{tr('Actions')}</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -51,8 +53,12 @@ function TaskTable({ tasks, label, action }: { tasks: Task[]; label: string; act
                 <td>
                   {k.assignee ? <span className="who"><Avatar user={k.assignee} round />{k.assignee.name}</span> : tr('Unassigned')}
                 </td>
-                {action && (
-                  <td><button type="button" className="row-act" disabled={action.busy === k.id} onClick={() => action.onClick(k)}>{action.text}</button></td>
+                {actions.length > 0 && (
+                  <td>
+                    {actions.map((a) => (
+                      <button key={a.text} type="button" className="row-act" disabled={a.disabled || a.busy === k.id} onClick={() => a.onClick(k)}>{a.text}</button>
+                    ))}
+                  </td>
                 )}
               </tr>
             );
@@ -78,6 +84,8 @@ export function ProjectListPage() {
   const board = useMemo(() => (data?.items ?? []).filter((t) => t.status.category !== 'backlog'), [data]);
   const { t: tr } = usePrefs();
   const toast = useToast();
+  const { active, planned, nextName } = useSprints(project.id);
+  const addToSprint = useAddToSprint(project.id, planned?.id);
   const moveTask = useMoveTask();
 
   const pages = Math.max(1, Math.ceil(board.length / PER_PAGE));
@@ -133,7 +141,7 @@ export function ProjectListPage() {
             {board.length === 0 ? (
               <p className="sheet-empty">{tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')}</p>
             ) : (
-              <TaskTable tasks={shown} label={tr('Sprint')} action={isPm ? { text: tr('Move to Backlog'), onClick: moveToBacklog, busy } : undefined} />
+              <TaskTable tasks={shown} label={tr('Sprint')} actions={isPm ? [{ text: tr('Move to Backlog'), onClick: moveToBacklog, busy }] : []} />
             )}
             <div className="pager">
               <p>{tr('Showing {from}–{to} of {total} tasks · {n} per page', { from, to: from + Math.max(shown.length - 1, 0), total: board.length, n: PER_PAGE })}</p>
@@ -148,12 +156,16 @@ export function ProjectListPage() {
           </>
         )}
       </section>
+      <SprintPlanning projectId={project.id} isPm={isPm} active={active} planned={planned} nextName={nextName} />
       <section className="sheet backlog" aria-label={tr('Backlog')}>
         <h2>{tr('Backlog')}</h2>
         {backlog.length === 0 ? (
           <p className="sheet-empty">{tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.')}</p>
         ) : (
-          <TaskTable tasks={backlog} label={tr('Backlog')} action={isPm ? { text: tr('Move to Board'), onClick: moveToBoard, busy } : undefined} />
+          <TaskTable tasks={backlog} label={tr('Backlog')} actions={isPm ? [
+            { text: tr('Move to Board'), onClick: moveToBoard, busy },
+            { text: planned ? tr('Add to {name}', { name: planned.name }) : tr('Plan sprint first'), onClick: addToSprint.mutate, busy: addToSprint.isPending ? addToSprint.variables?.id : undefined, disabled: !planned },
+          ] : []} />
         )}
         <button type="button" className="create-task" onClick={() => setCreating(true)}>
           <span aria-hidden="true">＋</span> {tr('Create task')}

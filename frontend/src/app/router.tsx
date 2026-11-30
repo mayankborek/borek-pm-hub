@@ -52,7 +52,6 @@ import { ProjectLayout } from '@/features/projects/ProjectLayout';
 import { ProjectCreatePage, ProjectEditPage } from '@/features/projects/ProjectFormPage';
 import { ProjectOverviewPage } from '@/features/projects/ProjectOverviewPage';
 import { ProjectBoardPage } from '@/features/projects/ProjectBoardPage';
-import { SprintPlanningPage } from '@/features/projects/SprintPlanningPage';
 import { ProjectListPage, ProjectMembersPage } from '@/features/projects/ProjectViews';
 import { MilestonesPage } from '@/features/milestones/MilestonesPage';
 import { ProjectMemberPage, ProjectPeoplePage, ProjectSettingsPage } from '@/features/projects/ProjectSettingsPages';
@@ -260,7 +259,6 @@ export const router = createBrowserRouter([
               {
                 element: <RequireRole roles={['pm']} />,
                 children: [
-                  { path: 'sprint-planning', element: <SprintPlanningPage /> },
                   { path: 'milestones', element: <MilestonesPage /> },
                   { path: 'requirements', element: <Navigate to="../change-requests" replace /> },
                   { path: 'change-requests', element: <ProjectChangeRequestsPage /> },
