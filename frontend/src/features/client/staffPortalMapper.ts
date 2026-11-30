@@ -199,11 +199,15 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
 
 /** The portfolio the role may read: external projects with a client, each assembled in parallel. */
 export async function fetchStaffPortal(get: Get, role: 'account_manager' | 'manager'): Promise<ClientPortalData> {
-  const list = await get<{ items: ApiProject[] }>(`/projects?type=external&page_size=${MAX_PAGE_SIZE}`);
-  const external = list.items.filter((p) => p.type === 'external' && p.client_organisation && p.status !== 'cancelled');
+  // A Manager sees every project (internal and cancelled too); an Account Manager only their clients' live ones.
+  const all = role === 'manager';
+  const list = await get<{ items: ApiProject[] }>(`/projects?${all ? '' : 'type=external&'}page_size=${MAX_PAGE_SIZE}`);
+  const external = all
+    ? list.items
+    : list.items.filter((p) => p.type === 'external' && p.client_organisation && p.status !== 'cancelled');
   const built = await Promise.all(external.map((p) => projectOf(get, p, role === 'account_manager')));
 
-  const organisations = [...new Set(external.map((p) => p.client_organisation!.name))];
+  const organisations = [...new Set(external.flatMap((p) => (p.client_organisation ? [p.client_organisation.name] : [])))];
   return {
     today: new Date().toISOString().slice(0, 10),
     // An Account Manager looks after one client; a Manager sees many, so each project names its own.
