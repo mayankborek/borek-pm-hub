@@ -9,7 +9,8 @@ interface Props {
   min?: string | null;
   /** Latest allowed date (start date must be on or before the due date). */
   max?: string | null;
-  hint: string;
+  /** Unused by the dropdowns.html design (out-of-range days are disabled and `error` explains why); kept so callers stay valid. */
+  hint?: string;
   /** Shown when a date outside the allowed range is chosen. */
   error: string;
 }
@@ -19,7 +20,7 @@ const monthName = (lang: Lang, m: number, style: 'long' | 'short') => {
   const long = new Date(2000, m, 1).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { month: 'long' });
   return style === 'long' || lang === 'de' ? (style === 'long' ? long : long.slice(0, 3)) : long.slice(0, 3);
 };
-const WEEKDAYS: Record<Lang, string[]> = { en: ['M', 'T', 'W', 'T', 'F', 'S', 'S'], de: ['M', 'D', 'M', 'D', 'F', 'S', 'S'] };
+const WEEKDAYS: Record<Lang, string[]> = { en: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'], de: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
@@ -33,7 +34,7 @@ const show = (v: string, lang: Lang) => {
 };
 
 /** Calendar popover from Figma "Field picker · PM · Start date" (Monday-first, hairline panel, Close link). */
-export function DatePicker({ label, value, onChange, min, max, hint, error }: Props) {
+export function DatePicker({ label, value, onChange, min, max, error }: Props) {
   const { t, lang } = usePrefs();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => {
@@ -99,6 +100,11 @@ export function DatePicker({ label, value, onChange, min, max, hint, error }: Pr
   const cells: (number | null)[] = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const blocked = (d: string) => (!!min && d < min) || (!!max && d > max);
+  const pick = (v: string) => {
+    if (blocked(v)) return setRejected(true);
+    onChange(v);
+    setOpen(false);
+  };
 
   return (
     <div className="dp" ref={root}>
@@ -107,6 +113,7 @@ export function DatePicker({ label, value, onChange, min, max, hint, error }: Pr
       </button>
       {open && (
         <div className="dp-pop" ref={pop} style={pos} role="dialog" aria-label={`${t(label)}, ${monthName(lang, view.m, 'long')} ${view.y}`}>
+          <div className="dp-value">{value ? show(value, lang) : '—'}</div>
           <div className="dp-head">
             <button type="button" aria-label={t('Previous month')} onClick={() => step(-1)}>‹</button>
             <span aria-live="polite">{monthName(lang, view.m, 'long')} {view.y}</span>
@@ -129,26 +136,17 @@ export function DatePicker({ label, value, onChange, min, max, hint, error }: Pr
                   aria-label={t('Choose {date}', { date: `${d} ${monthName(lang, view.m, 'short')} ${view.y}` })}
                   aria-pressed={v === value}
                   aria-disabled={blocked(v)}
-                  onClick={() => {
-                    if (blocked(v)) return setRejected(true);
-                    onChange(v);
-                    setOpen(false);
-                  }}
+                  onClick={() => pick(v)}
                 >
                   {d}
                 </button>
               );
             })}
           </div>
-          <p className="dp-hint">{t(hint)}</p>
-          <p className="dp-error" role="alert">{rejected ? t(error) : ''}</p>
+          {rejected && <p className="dp-error" role="alert">{t(error)}</p>}
           <div className="dp-foot">
-            <button type="button" onClick={() => setOpen(false)}>{t('Close')}</button>
-            {value && (
-              <button type="button" className="dp-clear" onClick={() => { onChange(null); setOpen(false); }}>
-                {t('Clear')}
-              </button>
-            )}
+            <button type="button" onClick={() => { const n = new Date(); pick(iso(n.getFullYear(), n.getMonth(), n.getDate())); }}>{t('Today')}</button>
+            <button type="button" className="dp-clear" onClick={() => { onChange(null); setOpen(false); }}>{t('Clear')}</button>
           </div>
         </div>
       )}

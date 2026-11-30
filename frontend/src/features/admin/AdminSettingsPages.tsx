@@ -1,12 +1,12 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { describeApiError } from '@/shared/api/client';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useToast } from '@/shared/ui/Toast';
 import { SETTING_COPY, useMyProfile, useNotificationSettings, useSetNotificationSetting, useUpdatePhone } from '@/features/profile/meApi';
-import { usePasswordChange } from '@/features/profile/usePasswordChange';
+import { SecuritySection } from '@/features/profile/SecuritySection';
 import { initials } from './AdminUi';
 
 type Section = 'profile' | 'security' | 'notifications' | 'preferences';
@@ -108,53 +108,7 @@ function ProfilePanel({ area }: { area: Area }) {
 }
 
 function SecurityPanel() {
-  const { user, signOut } = useAuth();
-  const { t } = usePrefs();
-  const navigate = useNavigate();
-  const pw = usePasswordChange();
-  if (!user) return null;
-
-  return (
-    <>
-      <h3 style={{ fontSize: 14, marginTop: 24 }}>{t('Password')}</h3>
-      <p className="bf-muted" style={{ marginTop: 8, fontSize: 12 }}>{t('Change your sign-in password. You will sign in again afterwards.')}</p>
-      <form
-        className="bf-facts"
-        style={{ marginTop: 14 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void pw.submit();
-        }}
-      >
-        <div>
-          <label htmlFor="bf-pw-current">{t('Current password')}</label>
-          <input id="bf-pw-current" type="password" autoComplete="current-password" value={pw.current} maxLength={200} onChange={(e) => pw.setCurrent(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="bf-pw-new">{t('New password')}</label>
-          <input id="bf-pw-new" type="password" autoComplete="new-password" value={pw.next} maxLength={200} onChange={(e) => pw.setNext(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="bf-pw-confirm">{t('Confirm new password')}</label>
-          <input id="bf-pw-confirm" type="password" autoComplete="new-password" value={pw.confirm} maxLength={200} onChange={(e) => pw.setConfirm(e.target.value)} />
-        </div>
-        {pw.error && <p className="bf-error" role="alert">{pw.error}</p>}
-        <div>
-          <button type="submit" className="bf-btn blue" disabled={pw.busy}>{t('Change password')}</button>
-        </div>
-      </form>
-      <hr className="bf-rule" />
-      <div className="bf-line">
-        <div>
-          <h3 style={{ fontSize: 14 }}>{t('Current session')}</h3>
-          <p>{t('End your current Borek Flow session on this device.')}</p>
-        </div>
-        <button type="button" style={{ color: 'var(--bf-blue)', fontWeight: 600, marginRight: 54, background: 'none', border: 0 }} onClick={() => void signOut().then(() => navigate(paths.login, { replace: true }))}>
-          {t('Log out')}
-        </button>
-      </div>
-    </>
-  );
+  return <SecuritySection />;
 }
 
 function NotificationsPanel() {

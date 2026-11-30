@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { describeApiError } from '@/shared/api/client';
@@ -7,7 +7,7 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import { SETTING_COPY, useMyProfile, useNotificationSettings, useSetNotificationSetting, useUpdatePhone } from './meApi';
-import { usePasswordChange } from './usePasswordChange';
+import { SecuritySection } from './SecuritySection';
 import './pmAccount.css';
 
 const NAV: [string, string][] = [
@@ -108,48 +108,9 @@ export function PmProfilePage() {
 }
 
 export function PmSecurityPage() {
-  const { signOut, user } = useAuth();
-  const navigate = useNavigate();
-  const { t } = usePrefs();
-  const pw = usePasswordChange();
   return (
     <Frame title="Security" sub="Manage your password and current session.">
-      <h5 className="pma-h5">{t('Password')}</h5>
-      <p className="pma-sub">{t('Change your sign-in password. You will sign in again afterwards.')}</p>
-      <form className="pma-fields" onSubmit={(e) => { e.preventDefault(); void pw.submit(); }} noValidate>
-        <div className="pma-field">
-          <label htmlFor="pma-pw-current">{t('Current password')}</label>
-          <input id="pma-pw-current" type="password" autoComplete="current-password" maxLength={200} value={pw.current} onChange={(e) => pw.setCurrent(e.target.value)} />
-        </div>
-        <div className="pma-field">
-          <label htmlFor="pma-pw-new">{t('New password')}</label>
-          <input id="pma-pw-new" type="password" autoComplete="new-password" maxLength={200} value={pw.next} onChange={(e) => pw.setNext(e.target.value)} />
-        </div>
-        <div className="pma-field">
-          <label htmlFor="pma-pw-confirm">{t('Confirm new password')}</label>
-          <input id="pma-pw-confirm" type="password" autoComplete="new-password" maxLength={200} value={pw.confirm} onChange={(e) => pw.setConfirm(e.target.value)} />
-        </div>
-        {pw.error && <p className="pma-err" role="alert">{pw.error}</p>}
-        <div className="pma-full">
-          <button type="submit" className="pma-btn primary" disabled={pw.busy}>{t('Change password')}</button>
-        </div>
-      </form>
-      <hr className="pma-hr" />
-      <div className="pma-line">
-        <div>
-          <h5 className="pma-h5">{t('Forgot your current password?')}</h5>
-          <p className="pma-sub">{t('Start a secure password reset for your account. We email you a one-time link.')}</p>
-        </div>
-        <Link className="pma-btn" to={paths.forgotPassword} state={{ email: user?.email }}>{t('Reset password')}</Link>
-      </div>
-      <hr className="pma-hr" />
-      <div className="pma-line">
-        <div>
-          <h5 className="pma-h5">{t('Current session')}</h5>
-          <p className="pma-sub">{t('End your current session on this device.')}</p>
-        </div>
-        <button type="button" className="pma-btn" onClick={() => void signOut().then(() => navigate(paths.login, { replace: true }))}>{t('Log out')}</button>
-      </div>
+      <SecuritySection />
     </Frame>
   );
 }

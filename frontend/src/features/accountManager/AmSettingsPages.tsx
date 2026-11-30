@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { initialsOf } from '@/features/client/format';
 import { describeApiError } from '@/shared/api/client';
 import { SETTING_COPY, useMyProfile, useNotificationSettings, useSetNotificationSetting, useUpdatePhone } from '@/features/profile/meApi';
-import { usePasswordChange } from '@/features/profile/usePasswordChange';
+import { SecuritySection } from '@/features/profile/SecuritySection';
 import { useClientPortal } from '@/features/client/clientPortalApi';
 import { useSay } from './AccountManagerLayout';
 import './am.css';
@@ -98,57 +98,9 @@ export function AmProfilePage() {
 }
 
 export function AmSecurityPage() {
-  const { signOut, user } = useAuth();
-  const navigate = useNavigate();
-  const { t } = usePrefs();
-  const pw = usePasswordChange();
   return (
     <Settings title="Security" sub="Manage your password and current session.">
-      <div className="sect">
-        <h5>{t('Password')}</h5>
-        <p className="sd">{t('Change your sign-in password. You will sign in again afterwards.')}</p>
-        <form
-          className="fields"
-          style={{ marginTop: 14 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void pw.submit();
-          }}
-        >
-          <div className="field">
-            <label htmlFor="am-pw-current">{t('Current password')}</label>
-            <input id="am-pw-current" type="password" autoComplete="current-password" value={pw.current} maxLength={200} onChange={(e) => pw.setCurrent(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="am-pw-new">{t('New password')}</label>
-            <input id="am-pw-new" type="password" autoComplete="new-password" value={pw.next} maxLength={200} onChange={(e) => pw.setNext(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="am-pw-confirm">{t('Confirm new password')}</label>
-            <input id="am-pw-confirm" type="password" autoComplete="new-password" value={pw.confirm} maxLength={200} onChange={(e) => pw.setConfirm(e.target.value)} />
-          </div>
-          {pw.error && <p role="alert" style={{ gridColumn: '1 / -1', color: 'var(--red, #b42318)', fontSize: 'var(--fs-12)' }}>{pw.error}</p>}
-          <div style={{ gridColumn: '1 / -1' }}>
-            <button className="btn blue" type="submit" disabled={pw.busy}>{t('Change password')}</button>
-          </div>
-        </form>
-      </div>
-      <div className="divider" />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
-        <div>
-          <h5 style={{ margin: 0, fontSize: 'var(--fs-14)' }}>{t('Forgot your current password?')}</h5>
-          <p className="sd">{t('Start a secure password reset for your account. We email you a one-time link.')}</p>
-        </div>
-        <Link className="btn primary" to={paths.forgotPassword} state={{ email: user?.email }}>{t('Reset password')}</Link>
-      </div>
-      <div className="divider" />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h5 style={{ margin: 0, fontSize: 'var(--fs-14)' }}>{t('Current session')}</h5>
-          <p className="sd">{t('End your current portal session on this device.')}</p>
-        </div>
-        <button className="linkbtn" type="button" onClick={() => void signOut().then(() => navigate(paths.login, { replace: true }))}>{t('Log out')}</button>
-      </div>
+      <SecuritySection />
     </Settings>
   );
 }

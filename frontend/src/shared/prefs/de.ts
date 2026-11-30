@@ -1008,4 +1008,12 @@ export const DE: Record<string, string> = {
   '(edited {time})': '(bearbeitet {time})',
   'Add file': 'Datei hinzufügen',
   'The file could not be uploaded.': 'Die Datei konnte nicht hochgeladen werden.',
+  'Reset your password': 'Passwort zurücksetzen',
+  'We’ll start a secure password reset for your account.': 'Wir starten eine sichere Passwortzurücksetzung für Ihr Konto.',
+  'Send reset instructions': 'Anweisungen zum Zurücksetzen senden',
+  'Log out?': 'Abmelden?',
+  'This ends your current session on this device.': 'Dadurch wird Ihre aktuelle Sitzung auf diesem Gerät beendet.',
+  'End your current session on this device.': 'Beenden Sie Ihre aktuelle Sitzung auf diesem Gerät.',
+  'If an account exists for this email, you’ll receive a password reset link.': 'Falls für diese E-Mail-Adresse ein Konto existiert, erhalten Sie einen Link zum Zurücksetzen des Passworts.',
+  'We couldn’t send the link. Try again in a moment.': 'Wir konnten den Link nicht senden. Versuchen Sie es gleich noch einmal.',
 };

@@ -34,6 +34,7 @@ import { LINK_KIND, LINK_LABEL, useAddTaskLink, useRemoveTaskLink, useTaskLinks 
 import { AssigneeSelect } from './AssigneeSelect';
 import { Avatar } from './TaskParts';
 import { DatePicker } from './DatePicker';
+import { OptionSelect } from './OptionSelect';
 import { PriorityIndicator, PrioritySelect } from './PrioritySelect';
 import { StatusSelect } from './StatusSelect';
 import { LabelChips, LabelPicker } from './LabelPicker';
@@ -626,13 +627,12 @@ export function TaskDetailPage() {
               </Row>
               <Row label="Task type">
                 {isPm ? (
-                  <select aria-label={t('Task type')} value={view.task_type} onChange={(e) => edit({ task_type: e.target.value as TaskType })}>
-                    {TASK_TYPES.map((v) => (
-                      <option key={v} value={v}>
-                        {t(TASK_TYPE_LABEL[v])}
-                      </option>
-                    ))}
-                  </select>
+                  <OptionSelect
+                    label="Task type"
+                    value={view.task_type}
+                    options={TASK_TYPES.map((v) => ({ value: v, label: t(TASK_TYPE_LABEL[v]) }))}
+                    onChange={(v) => edit({ task_type: v as TaskType })}
+                  />
                 ) : (
                   <span className="td-static">{t(TASK_TYPE_LABEL[task.task_type])}</span>
                 )}
@@ -719,29 +719,27 @@ export function TaskDetailPage() {
               <h5>{t('ADDITIONAL')}</h5>
               <Row label="Sprint">
                 {isPm ? (
-                  <select aria-label={t('Sprint')} value={view.sprint_id ?? ''} onChange={(e) => edit({ sprint_id: e.target.value || null })}>
-                    <option value="">{t('Backlog')}</option>
-                    {sprintOptions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                        {s.state === 'completed' ? ` (${t('completed')})` : ''}
-                      </option>
-                    ))}
-                  </select>
+                  <OptionSelect
+                    label="Sprint"
+                    value={view.sprint_id ?? ''}
+                    options={[
+                      { value: '', label: t('Backlog') },
+                      ...sprintOptions.map((sp) => ({ value: sp.id, label: `${sp.name}${sp.state === 'completed' ? ` (${t('completed')})` : ''}` })),
+                    ]}
+                    onChange={(v) => edit({ sprint_id: v || null })}
+                  />
                 ) : (
                   <span className="td-static">{task.sprint_id ? (sprintName ?? '…') : t('Backlog')}</span>
                 )}
               </Row>
               <Row label="Milestone">
                 {isPm ? (
-                  <select aria-label={t('Milestone')} value={view.milestone_id ?? ''} onChange={(e) => edit({ milestone_id: e.target.value || null })}>
-                    <option value="">{t('None linked')}</option>
-                    {milestones.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.code} · {m.name}
-                      </option>
-                    ))}
-                  </select>
+                  <OptionSelect
+                    label="Milestone"
+                    value={view.milestone_id ?? ''}
+                    options={[{ value: '', label: t('None linked') }, ...milestones.map((m) => ({ value: m.id, label: `${m.code} · ${m.name}` }))]}
+                    onChange={(v) => edit({ milestone_id: v || null })}
+                  />
                 ) : (
                   <span className="td-static">{task.milestone_id ? (milestone ? `${milestone.code} · ${milestone.name}` : '…') : t('None linked')}</span>
                 )}
