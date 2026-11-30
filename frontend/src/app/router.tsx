@@ -31,13 +31,15 @@ import { ManagerLayout } from '@/features/manager/ManagerLayout';
 import { ManagerDashboardPage } from '@/features/manager/ManagerDashboardPage';
 import { ManagerStakeholdersPage } from '@/features/manager/ManagerStakeholdersPage';
 import { ManagerTeamPage } from '@/features/manager/ManagerTeamPage';
+import { ManagerMyTasksPage } from '@/features/manager/ManagerMyTasksPage';
 import { AmTasksPage } from '@/features/accountManager/AmTasksPage';
 import { AmBacklogPage, AmBoardPage, AmChangeRequestsPage } from '@/features/accountManager/AmBoardPages';
 import { AmHomePage } from '@/features/accountManager/AmHomePage';
 import { AmProjectsPage } from '@/features/accountManager/AmProjectsPage';
 import { AmProjectLayout } from '@/features/accountManager/AmProjectLayout';
 import { AmOverviewPage } from '@/features/accountManager/AmOverviewPage';
-import { AmNotificationsPage, AmPreferencesPage, AmProfilePage, AmSecurityPage, PmSettings } from '@/features/accountManager/AmSettingsPages';
+import { AmNotificationsPage, AmPreferencesPage, AmProfilePage, AmSecurityPage } from '@/features/accountManager/AmSettingsPages';
+import { PmNotificationsPage, PmPreferencesPage, PmProfilePage, PmSecurityPage } from '@/features/profile/PmAccountPages';
 import { AdminLayout } from '@/features/admin/AdminLayout';
 import { AdminUsersPage } from '@/features/admin/AdminUsersPage';
 import { AdminOrganisationsPage } from '@/features/admin/AdminOrganisationsPage';
@@ -61,7 +63,7 @@ import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
 import { ManagerChangeRequestPage, ManagerChangeRequestsPage } from '@/features/changeRequests/ManagerChangeRequests';
 import { DeveloperLayout } from '@/features/developer/DeveloperLayout';
 import { ForbiddenPage, NotFoundPage } from '@/features/errors/ErrorPages';
-import { ByRole, RedirectIfAuthed, RequireAuth, RequireRole, RoleHome, StaffOnly } from './guards';
+import { ByRole, RedirectIfAuthed, RequireAuth, RequirePermission, RequireRole, RoleHome, StaffOnly } from './guards';
 
 export const router = createBrowserRouter([
   // Public, reachable even while signed in (an administrator may open a link in their own browser)
@@ -163,6 +165,11 @@ export const router = createBrowserRouter([
               { path: 'profile/notifications', element: <AmNotificationsPage /> },
               { path: 'profile/preferences', element: <AmPreferencesPage /> },
               { path: 'projects', element: <ClientProjectsPage /> },
+              // Shown when the role matrix has create_projects on (GET /me/permissions)
+              {
+                element: <RequirePermission permission="create_projects" />,
+                children: [{ path: 'projects/new', element: <ProjectCreatePage /> }],
+              },
               {
                 path: 'projects/:projectId',
                 element: <ClientProjectLayout />,
@@ -177,6 +184,10 @@ export const router = createBrowserRouter([
                 ],
               },
               { path: 'team', element: <ManagerTeamPage /> },
+              {
+                element: <RequirePermission permission="my_tasks" />,
+                children: [{ path: 'my-tasks', element: <ManagerMyTasksPage /> }],
+              },
             ],
           },
         ],
@@ -264,10 +275,10 @@ export const router = createBrowserRouter([
               },
             ],
           },
-          { path: 'profile', element: <ByRole developer={<AdminSettingsPage section="profile" area="developer" />} other={<PmSettings><AmProfilePage /></PmSettings>} /> },
-          { path: 'profile/security', element: <ByRole developer={<AdminSettingsPage section="security" area="developer" />} other={<PmSettings><AmSecurityPage /></PmSettings>} /> },
-          { path: 'profile/notifications', element: <ByRole developer={<AdminSettingsPage section="notifications" area="developer" />} other={<PmSettings><AmNotificationsPage /></PmSettings>} /> },
-          { path: 'profile/preferences', element: <ByRole developer={<AdminSettingsPage section="preferences" area="developer" />} other={<PmSettings><AmPreferencesPage /></PmSettings>} /> },
+          { path: 'profile', element: <ByRole developer={<AdminSettingsPage section="profile" area="developer" />} other={<PmProfilePage />} /> },
+          { path: 'profile/security', element: <ByRole developer={<AdminSettingsPage section="security" area="developer" />} other={<PmSecurityPage />} /> },
+          { path: 'profile/notifications', element: <ByRole developer={<AdminSettingsPage section="notifications" area="developer" />} other={<PmNotificationsPage />} /> },
+          { path: 'profile/preferences', element: <ByRole developer={<AdminSettingsPage section="preferences" area="developer" />} other={<PmPreferencesPage />} /> },
           { path: 'tasks', element: <TasksPage /> },
           { path: 'tasks/new', element: <TaskCreatePage /> },
           { path: 'tasks/:taskId', element: <TaskDetailPage /> },

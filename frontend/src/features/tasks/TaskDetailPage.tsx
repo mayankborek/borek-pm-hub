@@ -153,7 +153,9 @@ export function TaskDetailPage() {
     milestone_id: task.milestone_id,
   };
   // Mirrors the backend: only a PM edits task details; a developer changes the status of their own tasks.
-  const isPm = user?.role === 'pm';
+  const isPm = user?.role === 'pm' || user?.role === 'manager';
+  // Delete is a per-project switch an administrator can give a developer; only the server knows it, so the menu is offered and a refusal is shown.
+  const canDelete = isPm || user?.role === 'developer';
   // A developer may also move the dates of a task they created for themselves.
   const canSchedule = isPm || (task.assignee?.id === user?.id && task.reporter.id === user?.id);
   // What differs from the saved task, for a given set of edits.
@@ -285,7 +287,7 @@ export function TaskDetailPage() {
           <span className="tdx-save-state" role="status" aria-live="polite">
             {update.isPending ? t('Saving…') : failed ? '' : dirty ? t('Unsaved changes') : t('Saved')}
           </span>
-          {isPm && (
+          {canDelete && (
             <div className="td-more">
               <button
                 type="button"

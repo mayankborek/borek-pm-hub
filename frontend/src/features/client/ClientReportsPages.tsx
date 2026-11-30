@@ -101,7 +101,7 @@ export function ClientReportsPage() {
               <div className="cx-d">{periodLabel(lang, r, t('Overall'))}</div>
               <div className="cx-d">{r.shared_at ? paddedDate(lang, r.shared_at.slice(0, 10)) : '–'}</div>
               <div className="cx-d">{r.prepared_by}</div>
-              <button type="button" className="cx-btn cx-dl" onClick={() => downloadSharedReportPdf(project.id, r.id, r.title).catch(() => toast.error(t('The report could not be downloaded.')))}>
+              <button type="button" className="cx-btn cx-dl" onClick={() => downloadSharedReportPdf(project.id, r.id, r.title, !isClient).catch(() => toast.error(t('The report could not be downloaded.')))}>
                 <Icon name="download" className="cx-ico cx-14" /> {t('Download')}
               </button>
             </div>
@@ -128,6 +128,7 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
   const pp = usePortalPaths();
   const { t, lang } = usePrefs();
   const toast = useToast();
+  const isClient = useAuth().user?.role === 'client';
   const c = report.content;
   return (
     <div className="cp-rd">
@@ -182,7 +183,7 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
           </div>
         ))}
         <div style={{ marginTop: 16 }}>
-          <button type="button" className="cx-btn cx-dl" onClick={() => downloadSharedReportPdf(projectId, report.id, report.title).catch(() => toast.error(t('The report could not be downloaded.')))}>
+          <button type="button" className="cx-btn cx-dl" onClick={() => downloadSharedReportPdf(projectId, report.id, report.title, !isClient).catch(() => toast.error(t('The report could not be downloaded.')))}>
             <Icon name="download" className="cx-ico cx-14" /> {t('Download')}
           </button>
         </div>

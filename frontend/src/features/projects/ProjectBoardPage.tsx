@@ -21,7 +21,8 @@ import { useProjectContext } from './ProjectLayout';
 import { CardAssignee, CardPriority } from './CardPickers';
 import { QuickCreate } from './QuickCreate';
 import { SprintBar } from './SprintBar';
-import { errorText, RenameInput, StatusCreator, StatusMenu } from './StatusParts';
+import { describeApiError } from '@/shared/api/client';
+import { RenameInput, StatusCreator, StatusMenu } from './StatusParts';
 import gripDots from './assets/grip-dots.svg';
 import './board.css';
 
@@ -60,7 +61,7 @@ export function ProjectBoardPage() {
   const canMove = (t: Task) => isPm || t.assignee?.id === user?.id;
   const patchTask = usePatchTask();
   const edit = (task: Task, patch: Parameters<typeof patchTask.mutate>[0]['patch']) =>
-    patchTask.mutate({ task, patch }, { onError: (e) => setActionError(errorText(e, tr('Could not update the task. Try again.'))) });
+    patchTask.mutate({ task, patch }, { onError: (e) => setActionError(describeApiError(e, tr('Could not update the task. Try again.'))) });
   const actions = useStatusActions(project.id);
   // The board shows only the active sprint's tasks; with no active sprint it is empty.
   const activeSprint = useActiveSprintId(project.id);
@@ -92,7 +93,7 @@ export function ProjectBoardPage() {
 
   const all = statuses ?? [];
   const taken = (name: string) => all.some((s) => s.name.toLowerCase() === name.toLowerCase());
-  const fail = (err: unknown) => setActionError(errorText(err, tr('That change could not be saved. Try again.')));
+  const fail = (err: unknown) => setActionError(describeApiError(err, tr('That change could not be saved. Try again.')));
 
   /**
    * Moves a column to a new place among the visible ones. The project-wide order also holds Backlog statuses,
@@ -126,8 +127,12 @@ export function ProjectBoardPage() {
   /** Tasks of a deleted status move to the neighbouring column (previous one, or next for the first). */
   const remove = (index: number) => {
     const col = columns[index];
-    const target = columns[index - 1] ?? columns[index + 1];
-    const count = all.find((s) => s.id === col.id)?.task_count ?? col.tasks.length;
+    // Prefer the neighbouring column; fall back to any other status (e.g. when only one column is shown).
+    const target = columns[index - 1] ?? columns[index + 1] ?? all.find((s) => s.id !== col.id);
+    const known = all.find((s) => s.id === col.id);
+    const count = known?.task_count ?? col.tasks.length;
+    // Archived tasks are not on the board but still need a destination, so the API gets move_to whenever any exist.
+    const inUse = count + (known?.archived_task_count ?? 0) > 0;
     const msg = count
       ? tr(count === 1 ? 'Delete “{name}”? Its {n} task will move to “{target}”.' : 'Delete “{name}”? Its {n} tasks will move to “{target}”.', {
           name: col.name,
@@ -137,7 +142,7 @@ export function ProjectBoardPage() {
       : tr('Delete “{name}”?', { name: col.name });
     if (!window.confirm(msg)) return;
     setActionError('');
-    actions.remove.mutate({ id: col.id, moveTo: count ? target?.id : undefined }, { onError: fail });
+    actions.remove.mutate({ id: col.id, moveTo: inUse ? target?.id : undefined }, { onError: fail });
   };
 
   if (isPending) return <LoadingState title="Loading board" text="Fetching this project’s tasks." />;

@@ -78,6 +78,15 @@ export const useRemoveMember = (id: string) => {
   });
 };
 
+/** GET /projects/categories: category names already in use (plus any picklist values), most used first. Suggestions only. */
+export const useProjectCategories = () =>
+  useQuery({
+    queryKey: ['projects', 'categories'],
+    queryFn: () => api<{ name: string; project_count: number }[]>('/projects/categories'),
+    staleTime: 60_000,
+    select: (items) => items.map((c) => c.name),
+  });
+
 /** GET /picklists: the PM-editable dropdown values. Returns the active values of one list, or [] while loading. */
 export const usePicklist = (key: string) =>
   useQuery({

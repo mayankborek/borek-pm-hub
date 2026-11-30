@@ -139,6 +139,8 @@ export interface TaskStatusOption {
   category: StatusCategory;
   position?: number;
   task_count?: number;
+  /** Archived tasks still block deleting the status: they need a `move_to` too. */
+  archived_task_count?: number;
 }
 
 export interface ProjectMember {

@@ -1,15 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError } from '@/shared/api/client';
+import { describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-
-/** Best-effort message from an API error body ({detail: string}), else a generic fallback. */
-export function errorText(error: unknown, fallback: string) {
-  if (error instanceof ApiError) {
-    const detail = (error.body as { detail?: unknown } | undefined)?.detail;
-    if (typeof detail === 'string') return detail;
-  }
-  return fallback;
-}
 
 interface MenuProps {
   name: string;
@@ -150,7 +141,7 @@ export function StatusCreator({
       setState('success');
       timer.current = window.setTimeout(() => setState('closed'), 2500);
     } catch (err) {
-      setError(errorText(err, t('Could not add the status. Try again.')));
+      setError(describeApiError(err, t('Could not add the status. Try again.')));
       setState('open');
     }
   };

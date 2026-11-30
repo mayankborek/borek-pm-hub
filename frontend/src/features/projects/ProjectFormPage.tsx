@@ -2,12 +2,13 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
+import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useProjectMembers, type AssignableUser } from '@/features/tasks/tasksApi';
 import { PrioritySelect } from '@/features/tasks/PrioritySelect';
 import { useOrganisations } from '@/features/admin/organisationsApi';
 import { MemberPicker } from './MemberPicker';
-import { parseApiError, useCreateProject, useProject, useSyncMembers, useUpdateProject, usePicklist, type FieldErrors } from './projectsApi';
+import { parseApiError, useCreateProject, useProject, useSyncMembers, useUpdateProject, useProjectCategories, type FieldErrors } from './projectsApi';
 import { STATUS_LABEL } from './projectUi';
 import { PROJECT_STATUSES, type Project, type ProjectInput, type ProjectStatus } from './types';
 import './projects.css';
@@ -57,7 +58,7 @@ function validate(f: FormState, isEdit: boolean, t: (s: string) => string): Fiel
     if (!f.code.trim()) e.code = t('Project code is required.');
     else if (f.code.trim().length > 20) e.code = t('Use 20 characters or fewer.');
   }
-  if (!f.category.trim()) e.category = t('Choose a category.');
+  if (f.category.trim().length > 100) e.category = t('Use 100 characters or fewer.');
   if (!f.start_date) e.start_date = t('Start date is required.');
   if (!f.name.trim()) e.name = t('Project name is required.');
   else if (f.name.trim().length > 200) e.name = t('Use 200 characters or fewer.');
@@ -108,6 +109,8 @@ export function ProjectEditPage() {
 
 function ProjectForm({ project, currentMembers = [] }: { project?: Project; currentMembers?: AssignableUser[] }) {
   const { t } = usePrefs();
+  // A Manager creates projects from their own shell and lands back in it.
+  const manager = useAuth().user?.role === 'manager';
   const isEdit = !!project;
   const navigate = useNavigate();
   const create = useCreateProject();
@@ -118,10 +121,11 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
   const [members, setMembers] = useState<AssignableUser[]>(currentMembers);
   const syncMembers = useSyncMembers(project?.id ?? '');
   const clients = useOrganisations();
-  const categoryList = usePicklist('project_category');
+  const categoryList = useProjectCategories();
   const isNew = form.client === NEW_CLIENT;
   const saving = create.isPending || update.isPending || syncMembers.isPending;
-  const back = project ? paths.project(project.id) : paths.projects;
+  const projectPath = manager ? paths.managerProject : paths.project;
+  const back = project ? projectPath(project.id) : manager ? paths.managerProjects : paths.projects;
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -145,10 +149,10 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
         const add = [...after].filter((id) => !before.has(id));
         const remove = [...before].filter((id) => !after.has(id));
         if (add.length || remove.length) await syncMembers.mutateAsync({ add, remove });
-        navigate(paths.project(project.id));
+        navigate(projectPath(project.id));
       } else {
         const created = await create.mutateAsync({ ...input, members: members.map((m) => ({ user_id: m.id })) });
-        navigate(paths.project(created.id));
+        navigate(projectPath(created.id));
       }
     } catch (err) {
       const parsed = parseApiError(err);
@@ -172,7 +176,7 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
 
   const aria = (id: keyof FormState) => ({ 'aria-invalid': !!errors[id], 'aria-describedby': errors[id] ? `${id}-error` : undefined });
 
-  const categories = [...new Set([...(categoryList.data ?? []), ...(form.category ? [form.category] : [])])];
+  const categories = categoryList.data ?? [];
 
   return (
     <section className="pform pform-new">
@@ -235,13 +239,15 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
                 )}
                 {field(
                   'category',
-                  'Category *',
-                  <select id="category" className="input" value={form.category} onChange={(e) => set('category', e.target.value)} {...aria('category')}>
-                    <option value="">{t('Select a category')}</option>
-                    {categories.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>,
+                  'Category (optional)',
+                  <>
+                    <input id="category" className="input" list="category-options" autoComplete="off" maxLength={100} placeholder={t('Type or pick a category')} value={form.category} onChange={(e) => set('category', e.target.value)} {...aria('category')} />
+                    <datalist id="category-options">
+                      {categories.map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
+                  </>,
                 )}
               </div>
               {field('description', 'Description (optional)', <textarea id="description" className="input" placeholder={t('Describe the outcome, scope, or goal for this project.')} value={form.description} onChange={(e) => set('description', e.target.value)} />)}

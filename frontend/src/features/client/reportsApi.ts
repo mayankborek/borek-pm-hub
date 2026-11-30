@@ -68,29 +68,51 @@ export interface SharedReportDetail extends SharedReportBrief {
   generated_at: string;
 }
 
+/** Staff list/detail (GET /projects/{id}/reports) carry prepared_by as a person; the portal views want a name. */
+type StaffBrief = Omit<SharedReportBrief, 'prepared_by'> & { prepared_by: { name: string } };
+const fromStaff = <T extends StaffBrief>(r: T) => ({ ...r, prepared_by: r.prepared_by.name });
+
+/**
+ * Reports a PM shared with the viewer's audience. Clients read /client/*, which is 403 for staff;
+ * the Account Manager and Manager read the staff endpoints filtered to their own audience.
+ */
+function useReportAudience() {
+  const role = useAuth().user?.role;
+  return role === 'client' ? 'client' : role === 'account_manager' || role === 'manager' ? role : null;
+}
+
 export function useClientSharedReports(projectId: string) {
-  const isClient = useAuth().user?.role === 'client';
+  const audience = useReportAudience();
   return useQuery({
-    queryKey: ['client-shared-reports', projectId],
-    enabled: isClient && !!projectId,
-    queryFn: () => api<{ items: SharedReportBrief[]; total: number }>(`/client/projects/${projectId}/shared-reports`),
+    queryKey: ['shared-reports', audience, projectId],
+    enabled: !!audience && !!projectId,
+    queryFn: async () => {
+      if (audience === 'client') return api<{ items: SharedReportBrief[]; total: number }>(`/client/projects/${projectId}/shared-reports`);
+      const page = await api<{ items: StaffBrief[]; total: number }>(`/projects/${projectId}/reports?shared_with=${audience}&page_size=100`);
+      return { items: page.items.map(fromStaff), total: page.total };
+    },
   });
 }
 
 export function useClientSharedReport(projectId: string, reportId: string | undefined) {
-  const isClient = useAuth().user?.role === 'client';
+  const audience = useReportAudience();
   return useQuery({
-    queryKey: ['client-shared-report', projectId, reportId],
-    enabled: isClient && !!reportId,
-    queryFn: () => api<SharedReportDetail>(`/client/projects/${projectId}/shared-reports/${reportId}`),
+    queryKey: ['shared-report', audience, projectId, reportId],
+    enabled: !!audience && !!reportId,
+    queryFn: async () => {
+      if (audience === 'client') return api<SharedReportDetail>(`/client/projects/${projectId}/shared-reports/${reportId}`);
+      const r = await api<Omit<SharedReportDetail, 'prepared_by'> & { prepared_by: { name: string } }>(`/projects/${projectId}/reports/${reportId}`);
+      return fromStaff(r) as SharedReportDetail;
+    },
   });
 }
 
 /** The PDF needs the auth header, so it is fetched and saved from a blob. */
-export async function downloadSharedReportPdf(projectId: string, reportId: string, name: string) {
+export async function downloadSharedReportPdf(projectId: string, reportId: string, name: string, staff = false) {
   const headers = new Headers();
   applyAuth(headers);
-  const res = await fetch(`${env.apiBaseUrl}/client/projects/${projectId}/shared-reports/${reportId}/pdf`, { headers });
+  const path = staff ? `/projects/${projectId}/reports/${reportId}/pdf` : `/client/projects/${projectId}/shared-reports/${reportId}/pdf`;
+  const res = await fetch(`${env.apiBaseUrl}${path}`, { headers });
   if (!res.ok) throw new ApiError(res.status, res.statusText);
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
