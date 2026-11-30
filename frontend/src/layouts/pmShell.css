@@ -33,14 +33,6 @@
 .shell.pm .topbar-title { min-width: 286px; height: 70px; padding-top: 22px; font-size: var(--fs-18); line-height: 26px; font-weight: 500; border-bottom: 2px solid var(--navy); }
 .shell.pm .topbar { overflow: visible; position: relative; z-index: 20; }
 .shell.pm .topbar-actions { height: 36px; margin-top: 17px; gap: 0; }
-.shell.pm .bell,
-.shell.pm .cp-bell { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--navy); transition: background .15s; }
-.shell.pm .cp-bell:hover,
-.shell.pm .cp-bell[aria-expanded=true] { background: #e8eaf3; }
-:root[data-theme=dark] .shell.pm .cp-bell { color: var(--ink); }
-:root[data-theme=dark] .shell.pm .cp-bell:hover,
-:root[data-theme=dark] .shell.pm .cp-bell[aria-expanded=true] { background: var(--surface-2); }
-.shell.pm .cp-bell.has-unread::after { content: ""; position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #d93025; border: 2px solid var(--pm-page); box-sizing: content-box; }
 .shell.pm .topbar-divider { height: 24px; margin: 6px 10px; align-self: center; }
 .shell.pm .topbar .cp-usermenu-wrap > button.user { height: 36px; padding: 0 8px 0 4px; border-radius: 18px; transition: background .15s; }
 .shell.pm .topbar .cp-usermenu-wrap > button.user:hover,
