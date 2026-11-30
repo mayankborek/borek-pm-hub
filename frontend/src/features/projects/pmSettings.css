@@ -50,7 +50,7 @@
 
 /* ---- Edit project details: strictly follows project-settings.html ---- */
 .ps { color: #0e1240; }
-.ps-h2 { margin: 0; font-size: 23px; font-weight: 700; }
+.ps-h2 { margin: 34px 0 0; font-size: 23px; font-weight: 700; }
 .ps-lead { margin: 8px 0 25px; color: #5d6178; }
 .ps-grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 25px; align-items: start; }
 .ps-card { padding: 25px 24px 24px; background: #fff; border: 1px solid #e2e3eb; border-radius: 12px; }

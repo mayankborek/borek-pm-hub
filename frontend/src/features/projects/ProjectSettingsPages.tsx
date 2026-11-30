@@ -95,6 +95,7 @@ export function ProjectSettingsPage() {
 
   return (
     <div className="ps">
+      <SettingsTabs project={project} className="pa-subtabs" />
       <h2 className="ps-h2">{t('Edit project details')}</h2>
       <p className="ps-lead">{t('Update the project information, ownership and delivery schedule.')}</p>
       {formError && (
