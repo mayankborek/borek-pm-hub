@@ -112,6 +112,52 @@ async def test_pm_dashboard_metrics_projects_and_attention(
     assert body["overdue"]["items"][0]["assignee"]["name"] == "Omar Other"
 
 
+def _breakdown(body: dict[str, object]) -> dict[str, int]:
+    rows = body["status_breakdown"]
+    assert isinstance(rows, list)
+    return {row["category"]: row["count"] for row in rows}
+
+
+async def test_pm_dashboard_status_breakdown_counts_every_category(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    body = (await client.get("/api/v1/dashboard", headers=as_user(world.pm))).json()
+
+    assert [row["category"] for row in body["status_breakdown"]] == [
+        "backlog", "todo", "in_progress", "blocked", "done",
+    ]  # fmt: skip
+    # Alpha: done, in progress, blocked, to do (+ one archived, not counted). Beta: to do.
+    assert _breakdown(body) == {
+        "backlog": 0, "todo": 2, "in_progress": 1, "blocked": 1, "done": 1,
+    }  # fmt: skip
+    assert sum(_breakdown(body).values()) == body["summary"]["total"]
+
+
+async def test_status_breakdown_follows_the_dashboard_scope(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    """A PM counts only their own projects, a Manager every project; cancelled ones never."""
+    other_pm = await make_user(session, GlobalRole.PM)
+    gamma = await make_project(session, other_pm.id, code="GAM")
+    await make_task(session, gamma, other_pm.id, title="Gamma work", status="In progress")
+    manager = await make_user(session, GlobalRole.MANAGER)
+
+    mine = (await client.get("/api/v1/dashboard", headers=as_user(world.pm))).json()
+    assert _breakdown(mine)["in_progress"] == 1
+    theirs = (await client.get("/api/v1/dashboard", headers=as_user(other_pm))).json()
+    assert _breakdown(theirs) == {
+        "backlog": 0, "todo": 0, "in_progress": 1, "blocked": 0, "done": 0,
+    }  # fmt: skip
+    everything = (await client.get("/api/v1/dashboard", headers=as_user(manager))).json()
+    assert _breakdown(everything)["in_progress"] == 2
+    assert sum(_breakdown(everything).values()) == 6
+
+    gamma.status = "cancelled"
+    await session.flush()
+    after = (await client.get("/api/v1/dashboard", headers=as_user(manager))).json()
+    assert _breakdown(after)["in_progress"] == 1
+
+
 async def test_pm_dashboard_matches_the_task_lists_and_follows_changes(
     client: httpx.AsyncClient, world: World
 ) -> None:
@@ -155,6 +201,9 @@ async def test_empty_dashboard(client: httpx.AsyncClient, session: AsyncSession)
     assert body["projects"] == [] and body["active_projects"] == 0
     assert body["summary"]["total"] == 0 and body["summary"]["completion_percent"] == 0
     assert body["blocked"] == {"total": 0, "items": []}
+    assert body["status_breakdown"] == [
+        {"category": c, "count": 0} for c in ("backlog", "todo", "in_progress", "blocked", "done")
+    ]
 
 
 async def test_archived_projects_are_left_out(

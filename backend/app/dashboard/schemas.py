@@ -5,6 +5,7 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
+from app.common.enums import StatusCategory
 from app.projects.schemas import TaskSummary
 from app.tasks.schemas import TaskOut, UserBrief
 
@@ -35,12 +36,22 @@ class AttentionList(BaseModel):
     items: list[TaskOut]
 
 
+class StatusCategoryCount(BaseModel):
+    category: StatusCategory
+    count: int
+
+
 class PmDashboard(BaseModel):
     """All active projects. Archived projects and tasks are not counted."""
 
     active_projects: int = Field(description="Projects with status 'active'.")
     projects_total: int = Field(description="Non-archived projects, any status.")
     summary: TaskSummary
+    status_breakdown: list[StatusCategoryCount] = Field(
+        description="Tasks per status category over the same projects as `summary` (open and "
+        "done). Always every category, in workflow order: backlog, todo, in_progress, blocked, "
+        "done; the counts add up to `summary.total`."
+    )
     projects: list[ProjectCard]
     blocked: AttentionList = Field(description="Longest without an update first.")
     overdue: AttentionList = Field(description="Oldest due date first.")

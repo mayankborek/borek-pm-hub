@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.common.enums import EstimateUnit, StatusCategory, TaskPriority
 from app.common.validation import check_date, clean_optional_text, clean_text
 from app.manager.schemas import NextMilestone
+from app.sprints.schemas import SprintBrief
 
 MAX_LABELS = 10
 MAX_LABEL_INPUT = 50  # raw list size accepted before de-duplication
@@ -73,6 +74,12 @@ class LabelOut(BaseModel):
 class StatusOut(StatusBrief):
     position: int
     task_count: int = Field(description="Tasks in this status, archived ones excluded.")
+    archived_task_count: int = Field(
+        description=(
+            "Archived tasks in this status. Deleting the status needs `move_to` when "
+            "task_count + archived_task_count > 0."
+        )
+    )
 
 
 # --- tasks ------------------------------------------------------------------------------------
@@ -264,6 +271,13 @@ class UserBrief(BaseModel):
     email: str
 
 
+class MilestoneBrief(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    due_date: date
+
+
 class TaskOut(BaseModel):
     id: uuid.UUID
     key: str
@@ -285,6 +299,12 @@ class TaskOut(BaseModel):
     sprint_id: uuid.UUID | None = Field(
         default=None,
         description="The sprint it is in (a completed one for done tasks); null = backlog.",
+    )
+    milestone: MilestoneBrief | None = Field(
+        default=None, description="Name and date of `milestone_id`; null when there is none."
+    )
+    sprint: SprintBrief | None = Field(
+        default=None, description="Number, name and state of `sprint_id`; null = backlog."
     )
     blocked_reason: str | None
     blocked_at: datetime | None

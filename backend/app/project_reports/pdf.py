@@ -7,7 +7,7 @@ from datetime import date
 from fpdf import FPDF
 
 from app.project_reports.schemas import ReportContent
-from app.tasks.pdf_export import DATE, printable
+from app.tasks.pdf_export import DATE, ENCODING, printable
 
 INDIGO = (13, 18, 64)
 GREY = (92, 97, 120)
@@ -50,6 +50,9 @@ def build_pdf(
     ),
 ) -> bytes:
     pdf = _Pdf(orientation="portrait", unit="mm", format="A4")
+    # printable() keeps text in windows-1252 (– “ ” € …); the core fonts must use the same
+    # encoding, or fpdf2 falls back to latin-1 and those characters raise (500 on download).
+    pdf.core_fonts_encoding = ENCODING
     pdf.footer_text = f"Borek Flow · {project_name}    {generated_on:{DATE}} · {audience}"
     pdf.set_title(printable(f"{project_name} - {title}"))
     pdf.set_auto_page_break(auto=True, margin=16)
@@ -147,9 +150,12 @@ def build_pdf(
             pdf.cell(width, 6, "Nothing in this reporting period.", new_x="LMARGIN", new_y="NEXT")
             pdf.set_text_color(*INDIGO)
             continue
-        first = width * (0.42 if len(table.columns) > 4 else 0.46)
-        rest = (width - first) / (len(table.columns) - 1)
-        widths = [first] + [rest] * (len(table.columns) - 1)
+        others = len(table.columns) - 1
+        if others:
+            first = width * (0.42 if others > 3 else 0.46)
+            widths = [first] + [(width - first) / others] * others
+        else:  # a single column takes the full width
+            widths = [width]
         pdf.set_font("Helvetica", style="B", size=8)
         pdf.set_fill_color(243, 244, 248)
         for column, w in zip(table.columns, widths, strict=True):

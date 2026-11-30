@@ -19,15 +19,19 @@ from app.common.enums import (
 from app.common.validation import like_escape
 from app.core.errors import AppError
 from app.milestones import service as milestones
+from app.milestones.models import Milestone
 from app.notifications import events as notifications
 from app.projects.membership import visible_project_ids
 from app.projects.models import Project, ProjectMember
 from app.sprints import service as sprints
+from app.sprints.models import Sprint
+from app.sprints.schemas import SprintBrief
 from app.tasks import activity, statuses
 from app.tasks.models import Task, WorkflowStatus
 from app.tasks.schemas import (
     BoardColumn,
     BoardOut,
+    MilestoneBrief,
     StatusBrief,
     TaskCreate,
     TaskOut,
@@ -93,11 +97,13 @@ def _invalid(field: str, issue: str, message: str) -> AppError:
 
 def _select_rows() -> Select[Any]:
     return (
-        select(Task, WorkflowStatus, Project, Assignee, Reporter)
+        select(Task, WorkflowStatus, Project, Assignee, Reporter, Milestone, Sprint)
         .join(WorkflowStatus, WorkflowStatus.id == Task.status_id)
         .join(Project, Project.id == Task.project_id)
         .outerjoin(Assignee, Assignee.id == Task.assignee_id)
         .join(Reporter, Reporter.id == Task.reporter_id)
+        .outerjoin(Milestone, Milestone.id == Task.milestone_id)
+        .outerjoin(Sprint, Sprint.id == Task.sprint_id)
         .execution_options(populate_existing=True)  # never return a stale object after commit
     )
 
@@ -107,7 +113,13 @@ def _brief(user: User) -> UserBrief:
 
 
 def _to_out(
-    task: Task, status: WorkflowStatus, project: Project, assignee: User | None, reporter: User
+    task: Task,
+    status: WorkflowStatus,
+    project: Project,
+    assignee: User | None,
+    reporter: User,
+    milestone: Milestone | None = None,
+    sprint: Sprint | None = None,
 ) -> TaskOut:
     return TaskOut(
         id=task.id,
@@ -128,6 +140,21 @@ def _to_out(
         reporter=_brief(reporter),
         milestone_id=task.milestone_id,
         sprint_id=task.sprint_id,
+        milestone=(
+            MilestoneBrief(
+                id=milestone.id,
+                code=milestone.code,
+                name=milestone.name,
+                due_date=milestone.due_date,
+            )
+            if milestone
+            else None
+        ),
+        sprint=(
+            SprintBrief(id=sprint.id, number=sprint.number, name=sprint.name, state=sprint.state)
+            if sprint
+            else None
+        ),
         blocked_reason=task.blocked_reason,
         blocked_at=task.blocked_at,
         completed_at=task.completed_at,
