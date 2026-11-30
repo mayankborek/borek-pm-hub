@@ -100,7 +100,7 @@ function PersonAccess() {
           <div className="bf-seg" role="group" aria-label={t('Project')}>
             <button type="button" className={!projectId ? 'on' : undefined} aria-pressed={!projectId} onClick={() => choose('')}>{t('All projects')}</button>
             {projects.map((p) => (
-              <button key={p.id} type="button" className={projectId === p.id ? 'on' : undefined} aria-pressed={projectId === p.id} onClick={() => choose(p.id)}>{p.name}</button>
+              <button key={p.id} type="button" className={projectId === p.id ? 'on' : undefined} aria-pressed={projectId === p.id} onClick={() => choose(p.id)} title={p.name}>{p.name}</button>
             ))}
           </div>
           {peopleMenu.open && projectId && (

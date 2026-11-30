@@ -185,6 +185,10 @@
 .bf-pa .bf-sub{font-size:16px;margin-top:5px}
 .bf-pa .bf-tabs{gap:18px;margin:36px 0 23px;font-size:16px}
 .bf-pa .bf-seg{padding:5px;gap:4px;border-radius:10px}
+.bf-pa .bf-head{height:auto;align-items:flex-start}
+.bf-pa .bf-head>.bf-anchor{display:block;max-width:100%;min-width:0}
+.bf-pa .bf-seg{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;height:auto;box-sizing:border-box}
+.bf-pa .bf-seg button{flex:0 0 auto;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bf-pa .bf-seg button{height:36px;line-height:34px;padding:0 19px;font-size:14px;border-radius:7px}
 .bf-pa .bf-row .bf-input{height:41px;border-radius:8px;font-size:15px}
 .bf-pa .bf-row>.bf-anchor>.bf-btn{width:41px;height:41px;padding:0;border-radius:8px;font-size:20px;font-weight:700}
