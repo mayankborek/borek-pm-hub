@@ -159,7 +159,8 @@ async def accept_invite_link(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AcceptInviteOut:
     """Public. Set the password with the one-use link an administrator handed over.
-    Shares the sign-in rate limit per client IP."""
+    400 `INVITE_EXPIRED` when the link is past its date, 400 `INVALID_INVITE` for anything else
+    (unknown, used, replaced, account inactive). Shares the sign-in rate limit per client IP."""
     if settings.auth_mode != "local":
         raise AppError(404, "NOT_FOUND", "Not found.")
     _check_rate_limit(request, settings)
@@ -176,7 +177,8 @@ async def invite_info(
 ) -> InviteInfoOut:
     """Public. Who an invite link is for, so the page can greet the person before they set a
     password. Does not use the link up. The token travels in the body, never in the URL, so it
-    stays out of access logs. Every failure is the same 400 `INVALID_INVITE` as accept-invite.
+    stays out of access logs. Failures are the same as accept-invite: 400 `INVITE_EXPIRED` for a
+    real, unused link of an active account past its date, otherwise 400 `INVALID_INVITE`.
     Shares the sign-in rate limit per client IP."""
     if settings.auth_mode != "local":
         raise AppError(404, "NOT_FOUND", "Not found.")

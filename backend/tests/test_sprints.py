@@ -380,3 +380,25 @@ async def test_a_stale_version_is_refused(client: httpx.AsyncClient, world: Worl
         client, world.pm, "PATCH", sp(world, f"/{sprint['id']}"), {"version": 1, "goal": "B"}
     )
     assert stale.status_code == 409 and stale.json()["error"]["code"] == "VERSION_CONFLICT"
+
+
+async def test_task_responses_carry_the_sprint_name_and_state(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    sprint = await new_sprint(client, world, name="Sprint Alpha")
+    task = await make_task(session, world.project, world.pm.id)
+    loose = await make_task(session, world.project, world.pm.id)
+    await move(client, world, [task], sprint["id"])
+
+    detail = await ok(client, world.pm, "GET", f"/tasks/{task.id}")
+    assert detail["sprint_id"] == sprint["id"]
+    assert detail["sprint"] == {
+        "id": sprint["id"], "number": sprint["number"], "name": "Sprint Alpha", "state": "planned",
+    }  # fmt: skip
+    assert (await ok(client, world.pm, "GET", f"/tasks/{loose.id}"))["sprint"] is None
+
+    assert (await start(client, world, sprint)).status_code == 200
+    board = await ok(client, world.dev, "GET", f"/projects/{world.project.id}/tasks?view=board")
+    on_board = {t["id"]: t for c in board["columns"] for t in c["tasks"]}
+    assert on_board[str(task.id)]["sprint"]["state"] == "active"
+    assert on_board[str(loose.id)]["sprint"] is None

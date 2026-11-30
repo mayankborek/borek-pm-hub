@@ -85,18 +85,25 @@ async def project_statuses(session: AsyncSession, project_id: uuid.UUID) -> list
 
 async def list_statuses(session: AsyncSession, project_id: uuid.UUID) -> list[StatusOut]:
     rows = await session.execute(
-        select(Task.status_id, func.count(Task.id))
-        .where(Task.project_id == project_id, Task.archived_at.is_(None))
+        select(
+            Task.status_id,
+            func.count(Task.id).filter(Task.archived_at.is_(None)),
+            func.count(Task.id).filter(Task.archived_at.is_not(None)),
+        )
+        .where(Task.project_id == project_id)
         .group_by(Task.status_id)
     )
-    counts: dict[uuid.UUID, int] = {status_id: count for status_id, count in rows.all()}
+    counts: dict[uuid.UUID, tuple[int, int]] = {
+        status_id: (active, archived) for status_id, active, archived in rows.all()
+    }
     return [
         StatusOut(
             id=s.id,
             name=s.name,
             category=s.category,
             position=s.position,
-            task_count=counts.get(s.id, 0),
+            task_count=counts.get(s.id, (0, 0))[0],
+            archived_task_count=counts.get(s.id, (0, 0))[1],
         )
         for s in await project_statuses(session, project_id)
     ]
@@ -295,17 +302,21 @@ async def delete_status(
     status = await get_status(session, project_id, status_id)
     if status.category == StatusCategory.DONE.value and await _done_count(session, project_id) < 2:
         raise _last_done()
-    in_use = await session.scalar(
-        select(func.count(Task.id)).where(
-            Task.project_id == project_id, Task.status_id == status_id
+    in_use, archived = (
+        await session.execute(
+            select(
+                func.count(Task.id),
+                func.count(Task.id).filter(Task.archived_at.is_not(None)),
+            ).where(Task.project_id == project_id, Task.status_id == status_id)
         )
-    )
+    ).one()
     if in_use:
         if move_to is None:
+            note = f" ({archived} archived)" if archived else ""
             raise AppError(
                 422,
                 "MOVE_TO_REQUIRED",
-                f"{in_use} task(s) use this status. Choose a status to move them to.",
+                f"{in_use} task(s){note} use this status. Choose a status to move them to.",
                 [
                     {
                         "field": "move_to",

@@ -391,6 +391,28 @@ async def test_invite_info_refuses_every_bad_link_the_same_way(
         assert response.json()["error"]["code"] == "INVALID_INVITE"
 
 
+async def test_invite_info_says_expired_without_naming_the_person(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    admin = await make_admin(session)
+    organisation = await make_org(session)
+    late = await add(client, admin, organisation, "late@acme.example")
+    invite = await session.scalar(
+        select(UserInvite)
+        .join(User, User.id == UserInvite.user_id)
+        .where(User.email == "late@acme.example")
+    )
+    assert invite is not None
+    invite.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+    await session.flush()
+
+    response = await client.post(INFO, json={"token": token_of(late)})
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVITE_EXPIRED"
+    assert "late@acme.example" not in response.text and "Acme" not in response.text
+
+
 async def test_invite_info_for_internal_people_has_no_organisation(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

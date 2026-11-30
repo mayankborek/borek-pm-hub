@@ -289,7 +289,38 @@ async def test_task_count_ignores_archived_tasks(
 
     listing = (await client.get(url(project), headers=as_user(pm.id))).json()
 
-    assert {s["name"]: s["task_count"] for s in listing}["Testing"] == 1
+    testing = {s["name"]: s for s in listing}["Testing"]
+    assert (testing["task_count"], testing["archived_task_count"]) == (1, 1)
+
+
+async def test_status_used_only_by_archived_tasks_still_needs_a_move_target(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The board shows 0 tasks, but the archived task still points at the status (FE-20)."""
+    from datetime import UTC, datetime
+
+    pm = await make_user(session, GlobalRole.PM)
+    project = await make_project(session, pm.id)
+    headers = as_user(pm.id)
+    testing = await status_by_name(session, project.id, "Testing")
+    done = await status_by_name(session, project.id, "Done")
+    task = await make_task(session, project, pm.id, status="Testing", archived_at=datetime.now(UTC))
+
+    listing = (await client.get(url(project), headers=headers)).json()
+    row = {s["name"]: s for s in listing}["Testing"]
+    assert (row["task_count"], row["archived_task_count"]) == (0, 1)
+
+    missing = await client.delete(url(project, f"/{testing.id}"), headers=headers)
+    assert missing.status_code == 422
+    assert missing.json()["error"]["code"] == "MOVE_TO_REQUIRED"
+    assert "(1 archived)" in missing.json()["error"]["message"]
+
+    moved = await client.delete(
+        url(project, f"/{testing.id}"), headers=headers, params={"move_to": str(done.id)}
+    )
+    assert moved.status_code == 204
+    await session.refresh(task)
+    assert task.status_id == done.id
 
 
 async def test_status_of_another_project_is_404_and_archived_project_is_409(

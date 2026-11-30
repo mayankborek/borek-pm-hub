@@ -58,7 +58,8 @@ async def issue_invite(
 
 
 def invalid_invite() -> AppError:
-    # One message for every failure (unknown, used, replaced, expired, account inactive).
+    # One message for unknown, used, replaced and inactive-account links (and expired ones of
+    # inactive accounts): the page learns nothing about whether the person exists.
     return AppError(
         400,
         "INVALID_INVITE",
@@ -66,22 +67,35 @@ def invalid_invite() -> AppError:
     )
 
 
-async def usable_invite(session: AsyncSession, token: str) -> tuple[UserInvite, User]:
-    """The open link and its active account, or the one `invalid_invite` error. Reads only."""
-    invite = await session.scalar(
-        select(UserInvite).where(UserInvite.token_hash == hash_token(token))
+def expired_invite() -> AppError:
+    # A real, unused link of an active account whose date passed (Mayank, 27.11.2026). Carries
+    # nothing about the person; the token is unguessable, so this reveals nothing either.
+    return AppError(
+        400,
+        "INVITE_EXPIRED",
+        "This link has expired. Ask your administrator for a new one.",
     )
-    if (
-        invite is None
-        or invite.used_at is not None
-        or invite.revoked_at is not None
-        or invite.expires_at <= datetime.now(UTC)
-    ):
+
+
+async def _open_invite(
+    session: AsyncSession, invite: UserInvite | None, now: datetime
+) -> tuple[UserInvite, User]:
+    if invite is None or invite.used_at is not None or invite.revoked_at is not None:
         raise invalid_invite()
     user = await session.get(User, invite.user_id)
     if user is None or not user.is_active:
         raise invalid_invite()
+    if invite.expires_at <= now:
+        raise expired_invite()
     return invite, user
+
+
+async def usable_invite(session: AsyncSession, token: str) -> tuple[UserInvite, User]:
+    """The open link and its active account, or `invalid_invite` / `expired_invite`. Reads only."""
+    invite = await session.scalar(
+        select(UserInvite).where(UserInvite.token_hash == hash_token(token))
+    )
+    return await _open_invite(session, invite, datetime.now(UTC))
 
 
 async def accept_invite(session: AsyncSession, token: str, password: str) -> User:
@@ -90,16 +104,7 @@ async def accept_invite(session: AsyncSession, token: str, password: str) -> Use
         select(UserInvite).where(UserInvite.token_hash == hash_token(token)).with_for_update()
     )
     now = datetime.now(UTC)
-    if (
-        invite is None
-        or invite.used_at is not None
-        or invite.revoked_at is not None
-        or invite.expires_at <= now
-    ):
-        raise invalid_invite()
-    user = await session.get(User, invite.user_id)
-    if user is None or not user.is_active:
-        raise invalid_invite()
+    invite, user = await _open_invite(session, invite, now)
     user.password_hash = hash_password(password)
     user.failed_login_count = 0
     user.locked_until = None

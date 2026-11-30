@@ -14,6 +14,7 @@ from app.dashboard.schemas import (
     MyDashboard,
     PmDashboard,
     ProjectCard,
+    StatusCategoryCount,
 )
 from app.projects import service as project_service
 from app.projects.membership import visible_project_ids
@@ -75,6 +76,25 @@ async def _attention(
     return AttentionList(total=total, items=items)
 
 
+async def _status_breakdown(
+    session: AsyncSession, project_ids: list[uuid.UUID]
+) -> list[StatusCategoryCount]:
+    """One grouped query; categories without tasks are returned as 0."""
+    counts: dict[str, int] = {}
+    if project_ids:
+        rows = await session.execute(
+            select(WorkflowStatus.category, func.count(Task.id))
+            .join(WorkflowStatus, WorkflowStatus.id == Task.status_id)
+            .where(Task.project_id.in_(project_ids), Task.archived_at.is_(None))
+            .group_by(WorkflowStatus.category)
+        )
+        counts = {category: count for category, count in rows.all()}
+    return [
+        StatusCategoryCount(category=category, count=counts.get(category.value, 0))
+        for category in StatusCategory
+    ]
+
+
 async def pm_dashboard(session: AsyncSession, user: User, limit: int) -> PmDashboard:
     """A Manager sees every active project, a PM the ones they are a member of."""
     scope = None if sees_all_projects(user) else task_service.scope_for_member(user)
@@ -90,6 +110,7 @@ async def pm_dashboard(session: AsyncSession, user: User, limit: int) -> PmDashb
         active_projects=sum(p.status == ProjectStatus.ACTIVE.value for p in live),
         projects_total=len(live),
         summary=_total(list(summaries.values())),
+        status_breakdown=await _status_breakdown(session, [p.id for p in live]),
         projects=[_card(p, summaries.get(p.id)) for p in projects],
         blocked=await _attention(session, limit, category=StatusCategory.BLOCKED, scope=scope),
         overdue=await _attention(session, limit, overdue=True, scope=scope),

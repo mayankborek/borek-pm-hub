@@ -246,11 +246,14 @@ async def test_pm_links_a_task_and_filters_by_milestone(
         client, world.pm, "PATCH", f"/tasks/{task.id}", {"version": 1, "milestone_id": m["id"]}
     )
     assert out["milestone_id"] == m["id"]
+    brief = {"id": m["id"], "code": m["code"], "name": "Ship", "due_date": m["due_date"]}
+    assert out["milestone"] == brief
 
     listed = await ok(
         client, world.pm, "GET", f"/projects/{world.project.id}/tasks?milestone_id={m['id']}"
     )
     assert [t["id"] for t in listed["items"]] == [str(task.id)]
+    assert listed["items"][0]["milestone"] == brief
     shown = await ok(client, world.pm, "GET", f"/projects/{world.project.id}/milestones/{m['id']}")
     assert (shown["progress"], shown["tasks_total"]) == (100, 1)
 

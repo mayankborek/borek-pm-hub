@@ -6,6 +6,7 @@ Everything runs in AUTH_MODE=local with real bearer tokens, like the live system
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -143,27 +144,32 @@ async def test_a_link_works_only_once(client: httpx.AsyncClient, session: AsyncS
     assert second.status_code == 400 and second.json()["error"]["code"] == "INVALID_INVITE"
 
 
+async def _expire(session: AsyncSession, created: dict[str, Any]) -> None:
+    row = await session.scalar(
+        select(UserInvite).where(UserInvite.user_id == uuid.UUID(created["user"]["id"]))
+    )
+    assert row is not None
+    row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    await session.flush()
+
+
 async def test_every_bad_link_gets_the_same_answer(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     admin = await make_admin(session)
     h = headers(admin)
-    expired = await create(client, admin, email="a@test.example")
     replaced = await create(client, admin, email="b@test.example")
     deactivated = await create(client, admin, email="c@test.example")
-    row = await session.scalar(
-        select(UserInvite).where(UserInvite.user_id == uuid.UUID(expired["user"]["id"]))
-    )
-    assert row is not None
-    row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
-    await session.flush()
+    expired_and_off = await create(client, admin, email="d@test.example")
+    await _expire(session, expired_and_off)
     newer = await client.post(f"{URL}/{replaced['user']['id']}/invite", headers=h)
     await client.post(f"{URL}/{deactivated['user']['id']}/deactivate", headers=h)
+    await client.post(f"{URL}/{expired_and_off['user']['id']}/deactivate", headers=h)
 
     responses = [
-        await accept(client, token_of(expired)),  # expired
         await accept(client, token_of(replaced)),  # replaced by a newer link
         await accept(client, token_of(deactivated)),  # account switched off
+        await accept(client, token_of(expired_and_off)),  # expired, but the account is off
         await accept(client, "x" * 43),  # never issued
     ]
 
@@ -171,6 +177,24 @@ async def test_every_bad_link_gets_the_same_answer(
     assert {r.json()["error"]["code"] for r in responses} == {"INVALID_INVITE"}
     assert len({r.json()["error"]["message"] for r in responses}) == 1
     assert (await accept(client, token_of(newer.json()))).status_code == 200  # the newer one works
+
+
+async def test_an_expired_link_says_so_and_sets_no_password(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    admin = await make_admin(session)
+    created = await create(client, admin, email="late@test.example")
+    await _expire(session, created)
+
+    response = await accept(client, token_of(created))
+
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "INVITE_EXPIRED"
+    assert "late@test.example" not in response.text
+    assert (await login(client, "late@test.example", PASSWORD)).status_code == 401
+    fresh = await client.post(f"{URL}/{created['user']['id']}/invite", headers=headers(admin))
+    assert (await accept(client, token_of(fresh.json()))).status_code == 200
 
 
 async def test_the_password_rule_applies_to_the_link(
