@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { initialsOf } from '@/features/projects/MemberPicker';
 import { useMemberCandidates, useProjectMembers } from '@/features/tasks/tasksApi';
-import { describeApiError } from '@/shared/api/client';
+import { api, describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
@@ -18,12 +19,13 @@ import './pmSettings.css';
 const ROLE_LABEL: Record<string, string> = { pm: 'Project Manager', manager: 'Manager', developer: 'Developer', account_manager: 'Account Manager' };
 
 /** Sub-navigation shared by both Settings pages (Figma "Settings"). */
-function SettingsTabs({ project }: { project: Project }) {
+function SettingsTabs({ project, className = 'set-tabs' }: { project: Project; className?: string }) {
   const { t } = usePrefs();
   return (
-    <nav className="set-tabs" aria-label={t('Settings')}>
+    <nav className={className} aria-label={t('Settings')}>
       <NavLink end to={paths.projectSettings(project.id)} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project details')}</NavLink>
       <NavLink to={paths.projectSettingsPeople(project.id)} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('People & access')}</NavLink>
+      {project.type === 'external' && <NavLink to={paths.projectSettingsClients(project.id)} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Client access')}</NavLink>}
     </nav>
   );
 }
@@ -219,18 +221,38 @@ export function ProjectPeoplePage() {
   const add = (userId: string) =>
     addMember.mutate(userId, { onError: (e) => toast.error(describeApiError(e, t('Could not add this person.'))) });
 
+  const row = (id: string, name: string, role: string, access: string, you: boolean, tone?: string) => (
+    <tr key={id}>
+      <td>
+        <div className="pa-who">
+          <span className="pa-av" style={tone ? { color: tone } : undefined} aria-hidden="true">{initialsOf(name)}</span>
+          <div>
+            <strong>{you ? `${name} (${t('you')})` : <Link to={paths.projectMember(project.id, id)}>{name}</Link>}</strong>
+            <small>{t('Internal')}</small>
+          </div>
+        </div>
+      </td>
+      <td>{t(role)}</td>
+      <td>{t(access)}</td>
+      <td><span className="pa-badge">{t('Active')}</span></td>
+      <td>
+        {you ? '—' : <button type="button" className="pa-remove" aria-label={`${t('Remove')} ${name}`} disabled={removeMember.isPending} onClick={() => remove(id)}>{t('Remove')}</button>}
+      </td>
+    </tr>
+  );
+
   return (
-    <div className="set">
-      <SettingsTabs project={project} />
-      <div className="set-head">
+    <div className="pa">
+      <SettingsTabs project={project} className="pa-subtabs" />
+      <div className="pa-head">
         <div>
           <h2>{t('People & access')}</h2>
           <p>{t('Manage the people involved in this project and what they can access.')}</p>
         </div>
-        <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t('Add member')}</button>
+        <button type="button" className="pa-btn" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t('Add developer')}</button>
       </div>
       {adding && (
-        <section className="card set-add" aria-label={t('Add member')}>
+        <section className="card set-add" aria-label={t('Add developer')}>
           <input className="input" autoFocus autoComplete="off" placeholder={t('Search people and add members')} value={search} onChange={(e) => setSearch(e.target.value)} />
           <ul>
             {options.length === 0 && <li className="muted">{t(candidates.isPending ? 'Loading…' : 'No people found')}</li>}
@@ -248,43 +270,29 @@ export function ProjectPeoplePage() {
       ) : members.isError ? (
         <ErrorState title={t('We couldn’t load the team')} text={t('Check your connection and try again.')} onRetry={() => void members.refetch()} />
       ) : (
-        <section className="card set-people" aria-label={t('Project people')}>
-          <header>
-            <h3>{t('Project people')} <span className="set-count">{t(total === 1 ? '{n} person' : '{n} people', { n: total })}</span></h3>
-            <span>{t('{n} active members', { n: total })}</span>
-          </header>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('Person')}</th>
-                <th>{t('Project role')}</th>
-                <th>{t('Access')}</th>
-                <th>{t('Status')}</th>
-                <th>{t('Actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><Link className="set-person" to={paths.projectMember(project.id, user.id)}><span className="set-avatar">{initialsOf(user.name)}</span><span><b>{user.name} ({t('you')})</b><small>{t('Internal')}</small></span></Link></td>
-                <td>{t('Project Manager')}</td>
-                <td className="muted">{t('Manage project')}</td>
-                <td><span className="set-status">{t('Active')}</span></td>
-                <td className="muted">—</td>
-              </tr>
-              {people.map((m) => (
-                <tr key={m.user_id}>
-                  <td><Link className="set-person" to={paths.projectMember(project.id, m.user_id)}><span className="set-avatar">{initialsOf(m.name)}</span><span><b>{m.name}</b><small>{t('Internal')}</small></span></Link></td>
-                  <td>{t('Developer')}</td>
-                  <td className="muted">{t('Assigned project work')}</td>
-                  <td><span className="set-status">{t('Active')}</span></td>
-                  <td>
-                    <button type="button" className="set-remove" disabled={removeMember.isPending} onClick={() => remove(m.user_id)}>{t('Remove')}</button>
-                  </td>
+        <section className="pa-panel" aria-label={t('Project people')}>
+          <div className="pa-top">
+            {t('Project people')} <span className="pa-chip">{t(total === 1 ? '{n} person' : '{n} people', { n: total })}</span>
+            <span className="pa-count">{t('{n} active members', { n: total })}</span>
+          </div>
+          <div className="pa-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ width: '24.1%' }}>{t('Person')}</th>
+                  <th style={{ width: '17.3%' }}>{t('Project role')}</th>
+                  <th style={{ width: '25.9%' }}>{t('Access')}</th>
+                  <th style={{ width: '13.8%' }}>{t('Status')}</th>
+                  <th>{t('Actions')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <footer>{t(total === 1 ? '{n} person in this project' : '{n} people in this project', { n: total })}</footer>
+              </thead>
+              <tbody>
+                {row(user.id, user.name, 'Project Manager', 'Manage project', true)}
+                {people.map((m) => row(m.user_id, m.name, 'Developer', 'Assigned project work', false, '#13795f'))}
+              </tbody>
+            </table>
+          </div>
+          <div className="pa-foot">{t(total === 1 ? '{n} person in this project' : '{n} people in this project', { n: total })}</div>
         </section>
       )}
     </div>
@@ -311,28 +319,66 @@ export function ProjectMemberPage() {
   const lead = isYou; // the signed-in Project Manager owns the project; everyone else is a developer
 
   return (
-    <div className="set">
-      <SettingsTabs project={project} />
-      <h2 className="mem-h2">{name}</h2>
-      <p className="mem-lead">{t('Project membership and responsibility')}</p>
-      <section className="card mem-card" aria-label={t('Member access details')}>
-        <table>
-          <thead>
-            <tr><th>{t('Person')}</th><th>{t('Project role')}</th><th>{t('Scope')}</th><th>{t('Status')}</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>{name}</b></td>
-              <td>{lead ? t('Project Manager') : t('Developer')}</td>
-              <td>{project.name}</td>
-              <td><span className="set-status">{t('Active')}</span></td>
-            </tr>
-          </tbody>
-        </table>
-        <p>{lead ? t('Project planning, delivery and access.') : t('Assigned project work.')}</p>
-        <p className="mem-note">{lead ? t('Assign another Project Manager before removing the current owner.') : t('Remove this person from People & access when they leave the project.')}</p>
-        <Link className="ps-btn mem-back" to={back}>{t('Back to team')}</Link>
+    <div className="ma">
+      <SettingsTabs project={project} className="pa-subtabs" />
+      <h2 className="ma-title">{t('Member access details')}</h2>
+      <section className="ma-card" aria-label={t('Member access details')}>
+        <div className="ma-head">
+          <span className="ma-av" aria-hidden="true">{initialsOf(name)}</span>
+          <div><strong>{name}</strong><small>{t('Project member')}</small></div>
+        </div>
+        <h3>{t('Access details')}</h3>
+        <dl className="ma-facts">
+          <div><dt>{t('Role')}</dt><dd>{lead ? t('Project Manager') : t('Developer')}</dd></div>
+          <div><dt>{t('Project access')}</dt><dd>{lead ? t('Manage project') : t('Project work')}</dd></div>
+          <div><dt>{t('Membership')}</dt><dd>{t('Active')}</dd></div>
+        </dl>
       </section>
+      <Link className="ma-back" to={back}><span aria-hidden="true">←</span>{t('Back to members')}</Link>
+    </div>
+  );
+}
+
+interface Stakeholder { id: string; name: string; role_title: string | null; email: string | null }
+const SQUARE = ['#4d46a8', '#13795f', '#144e94', '#a2461f'];
+
+/** Settings → Client access (client-access.html): the client contacts listed for the project. */
+export function ProjectClientAccessPage() {
+  const project = useProjectContext();
+  const { user } = useAuth();
+  const { t } = usePrefs();
+  const contacts = useQuery({ queryKey: ['stakeholders', project.id], queryFn: () => api<Stakeholder[]>(`/projects/${project.id}/stakeholders`) });
+  if (user?.role !== 'pm') return <Navigate to={paths.project(project.id)} replace />;
+  const list = contacts.data ?? [];
+
+  return (
+    <div className="ca">
+      <SettingsTabs project={project} className="pa-subtabs" />
+      <h2 className="ca-title">{t('Client access')}</h2>
+      <p className="ca-sub">{t('{n} client contacts listed for this project. Internal project members are managed separately.', { n: list.length })}</p>
+      {contacts.isPending ? (
+        <LoadingState title={t('Loading contacts')} text={t('Fetching the client contacts.')} />
+      ) : contacts.isError ? (
+        <ErrorState title={t('We couldn’t load the contacts')} text={t('Check your connection and try again.')} onRetry={() => void contacts.refetch()} />
+      ) : (
+        <section className="ca-panel" aria-label={t('Client contacts')}>
+          <header><span>{t('Client contacts')} ({list.length})</span><span>{t('CONTACT EMAIL')}</span></header>
+          <ul>
+            {list.map((c, i) => (
+              <li key={c.id}>
+                <div className="pa-who">
+                  <span className="ca-sq" style={{ background: SQUARE[i % SQUARE.length] }} aria-hidden="true">{initialsOf(c.name)}</span>
+                  <div><strong>{c.name}</strong><small>{t('Client contact')}</small></div>
+                </div>
+                <div>
+                  <small className="ca-k">{t('EMAIL')}</small>
+                  <div className="ca-v" style={c.email ? undefined : { color: '#5f6479' }}>{c.email || t('Not provided')}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

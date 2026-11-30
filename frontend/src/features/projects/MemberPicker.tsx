@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { useAssignableUsers, type AssignableUser } from '@/features/tasks/tasksApi';
+import { useMemberCandidates, type AssignableUser } from '@/features/tasks/tasksApi';
 
 interface Props {
   selected: AssignableUser[];
@@ -28,7 +28,7 @@ export function MemberPicker({ selected, onChange }: Props) {
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const root = useRef<HTMLDivElement>(null);
-  const users = useAssignableUsers(term, open);
+  const users = useMemberCandidates(term, open);
   const chosen = new Set(selected.map((u) => u.id));
   const options = (users.data?.items ?? []).filter((u) => !chosen.has(u.id));
 

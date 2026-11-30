@@ -14,3 +14,21 @@
 .rqd-btn.secondary { width: 297px; }
 .req-title { margin: 28px 0 0; font-size: var(--fs-18); font-weight: 600; }
 @media (max-width: 600px) { .rqd-card { padding: 22px 18px; } .rqd-btn { width: 100%; } }
+
+/* Requirements list: follows requirements.html. */
+.rql { color: #0d1040; }
+.rql-intro { padding: 31px 0 0 18px; }
+.rql-intro h2 { margin: 0; color: #144e94; font-size: 19px; font-weight: 600; }
+.rql-intro p { margin: 10px 0 0; color: #5f6479; font-size: 16.5px; }
+.rql-table { margin-top: 42px; border: 1px solid #e0e2ea; overflow-x: auto; }
+.rql-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.rql-table th { height: 54px; padding: 0 19px; font-size: 14px; font-weight: 600; color: #5f6479; }
+.rql-table td { height: 58px; padding: 0 19px; font-size: 16.5px; color: #5f6479; background: #fff; border-top: 1px solid #e0e2ea; white-space: nowrap; }
+.rql-table td:first-child { color: #0e1240; font-weight: 500; }
+.rql-table td a { color: inherit; text-decoration: none; }
+.rql-table td a:hover { text-decoration: underline; }
+.rql-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 14px; margin: 28px 0; }
+.rql-btn { display: inline-flex; align-items: center; justify-content: center; height: 50px; min-width: 206px; padding: 0 22px; border: 1px solid #0e1240; border-radius: 7px; background: #fff; color: #0e1240; font: inherit; font-size: 16.5px; font-weight: 500; text-decoration: none; cursor: pointer; }
+.rql-btn.primary { background: #0e1240; color: #fff; }
+.rql-btn:disabled { opacity: .5; cursor: default; }
+.rql .req-form { margin-top: 24px; }

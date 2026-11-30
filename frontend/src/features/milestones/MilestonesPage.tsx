@@ -49,11 +49,11 @@ export function MilestonesPage() {
       </header>
       <Timeline r={r} onOpen={isPm ? setEditing : undefined} />
       <ul className="ms-legend">
-        <li><i className="done" />{t('Completed share')}</li>
-        <li><i className="rest" />{t('Remaining work')}</li>
-        <li><i className="dia on" />{t('Milestone reached')}</li>
-        <li><i className="dia" />{t('Milestone ahead')}</li>
-        <li><i className="today" />{t('Today')}</li>
+        <li><i className="key blue" />{t('Completed share')}</li>
+        <li><i className="key" />{t('Remaining work')}</li>
+        <li><i className="key blue dia" />{t('Milestone reached')}</li>
+        <li><i className="key dia" />{t('Milestone ahead')}</li>
+        <li><i className="key line" />{t('Today')}</li>
       </ul>
       <p className="ms-note">{t('Phase bars show duration. Diamonds mark milestone due dates. Progress comes from linked tasks.')}</p>
       {phases && <ManagePhases projectId={project.id} onClose={() => setPhases(false)} />}
@@ -79,44 +79,61 @@ function Timeline({ r, onOpen }: { r: Roadmap; onOpen?: (id: string) => void }) 
   const pos = (d: string) => `${((day(d) - start) / span) * 100}%`;
   const ticks = Array.from({ length: 5 }, (_, i) => iso(start + (span * i) / 4));
 
-  const diamond = (m: Milestone) => (
-    <button type="button" className="ms-dia" key={m.id} style={{ left: pos(m.due_date) }} aria-label={onOpen ? t('Edit milestone {name}', { name: m.name }) : m.name} disabled={!onOpen} onClick={() => onOpen?.(m.id)}>
-      <i className={m.done ? 'on' : ''} />
-      <span className="ms-dia-name">{m.name}</span>
-      <span className={`ms-dia-date${m.state === 'late' ? ' late' : ''}`}>{short(m.due_date)}{m.state === 'late' ? ` · ${t('Running late')}` : ''}</span>
-    </button>
-  );
+  const rows = r.phases.length + (r.unphased_milestones.length > 0 ? 1 : 0);
+  const fraction = (d: string) => (day(d) - start) / span;
+
+  const diamond = (m: Milestone) => {
+    const cls = m.state === 'late' ? ' late' : m.done ? ' reached' : '';
+    return (
+      <button type="button" className="ms-mark" key={m.id} style={{ left: pos(m.due_date) }} aria-label={onOpen ? t('Edit milestone {name}', { name: m.name }) : m.name} disabled={!onOpen} onClick={() => onOpen?.(m.id)}>
+        <span className={`ms-diamond${cls}`} />
+        <span className={`ms-name${fraction(m.due_date) > 0.8 ? ' flip' : ''}`}>
+          <strong>{m.name}</strong>
+          <span className={m.state === 'late' ? 'late' : undefined}>{short(m.due_date)}{m.state === 'late' ? ` · ${t('Running late')}` : ''}</span>
+        </span>
+      </button>
+    );
+  };
 
   return (
-    <div className="ms-chart">
-      <div className="ms-axis">
-        {ticks.map((d) => (
-          <span key={d} style={{ left: `calc(var(--ms-label) + (100% - var(--ms-label)) * ${(day(d) - start) / span})` }}>{short(d)}</span>
-        ))}
-      </div>
-      {r.phases.map((p) => {
-        const share = Math.round(p.status === 'completed' ? 100 : p.progress ?? 0);
-        const range = `${short(p.start_date)}–${short(p.end_date)}`;
-        return (
-          <div className="ms-row" key={p.id}>
-            <div className="ms-label"><b>{p.name}</b><span className={p.is_late ? 'late' : undefined}>{p.is_late ? t('Running late') : t(PHASE_LABEL[p.status])} · {share}%</span></div>
-            <div className="ms-track">
-              <div className="ms-bar" role="img" title={`${p.name}: ${range} · ${t('Completed share')} ${share}%`} aria-label={`${p.name}, ${range}, ${t('Completed share')} ${share}%`} style={{ left: pos(p.start_date), width: `calc(${pos(p.end_date)} - ${pos(p.start_date)})` }}>
-                <i style={{ width: `${share}%` }} />
-              </div>
-              {p.milestones.map(diamond)}
-            </div>
+    <div className="ms-scroll">
+      <div className="ms-chart" style={{ ['--ms-rows' as string]: rows }}>
+        <div className="ms-axis">
+          <div />
+          <div className="ms-dates">
+            {ticks.map((d, i) => (
+              <span key={d} className={i === 0 ? 'first' : undefined} style={{ left: `${(i / 4) * 100}%` }}>{short(d)}</span>
+            ))}
+            <span className="ms-today-label" style={{ left: pos(r.today) }}>{t('Today')} · {short(r.today)}</span>
           </div>
-        );
-      })}
-      {r.unphased_milestones.length > 0 && (
-        <div className="ms-row">
-          <div className="ms-label"><b>{t('Other milestones')}</b><span>{t('Not in a phase')}</span></div>
-          <div className="ms-track">{r.unphased_milestones.map(diamond)}</div>
         </div>
-      )}
-      <div className="ms-today" style={{ left: `calc(var(--ms-label) + (100% - var(--ms-label)) * ${(day(r.today) - start) / span})` }}>
-        <span>{t('Today')} · {short(r.today)}</span>
+        <div className="ms-body">
+          <ul className="ms-names">
+            {r.phases.map((p) => (
+              <li key={p.id}><strong>{p.name}</strong><span>{p.is_late ? t('Running late') : t(PHASE_LABEL[p.status])}</span></li>
+            ))}
+            {r.unphased_milestones.length > 0 && <li><strong>{t('Other milestones')}</strong><span>{t('Not in a phase')}</span></li>}
+          </ul>
+          <div className="ms-track">
+            {ticks.map((d, i) => <div className="ms-grid" key={d} style={{ left: `${(i / 4) * 100}%` }} />)}
+            <div className="ms-today" style={{ left: pos(r.today) }} />
+            {r.phases.map((p, i) => {
+              const share = Math.round(p.status === 'completed' ? 100 : p.progress ?? 0);
+              const range = `${short(p.start_date)}–${short(p.end_date)}`;
+              return (
+                <div className="ms-row" key={p.id} style={{ ['--r' as string]: i }}>
+                  <div className="ms-bar" role="img" title={`${p.name}: ${range} · ${t('Completed share')} ${share}%`} aria-label={`${p.name}, ${range}, ${t('Completed share')} ${share}%`} style={{ left: pos(p.start_date), width: `calc(${pos(p.end_date)} - ${pos(p.start_date)})` }}>
+                    <i style={{ width: `${share}%` }} />
+                  </div>
+                  {p.milestones.map(diamond)}
+                </div>
+              );
+            })}
+            {r.unphased_milestones.length > 0 && (
+              <div className="ms-row" style={{ ['--r' as string]: r.phases.length }}>{r.unphased_milestones.map(diamond)}</div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

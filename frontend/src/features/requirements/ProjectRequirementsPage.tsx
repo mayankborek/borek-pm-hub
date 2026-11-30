@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { Pill, type Tone } from '@/shared/ui/Pill';
-import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
+import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import { useProjectContext } from '@/features/projects/ProjectLayout';
 import {
@@ -14,68 +13,65 @@ import {
   useUpdateRequirement,
   type Requirement,
   type RequirementDraft,
-  type RequirementStatus,
 } from './requirementsApi';
 import './requirements.css';
+import './requirementDetail.css';
 
-const PILL: Record<RequirementStatus, Tone> = {
-  draft: 'neutral',
-  awaiting_acceptance: 'risk',
-  changes_requested: 'progress',
-  accepted: 'track',
-  rejected: 'overdue',
-};
-const FILTERS: (RequirementStatus | 'all')[] = ['all', 'draft', 'awaiting_acceptance', 'changes_requested', 'accepted', 'rejected'];
 
 const toCriteria = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
 
-/** Requirements tab: create and publish requirements for client acceptance, and track the answers. */
-/** Requirements list under the Change Requests tab; each row opens the requirement details page. */
+/** Requirements list under the Change Requests tab (requirements.html); each row opens the requirement details page. */
 export function RequirementsSection() {
   const project = useProjectContext();
   const { t } = usePrefs();
   const list = useRequirements(project.id);
-  const [filter, setFilter] = useState<RequirementStatus | 'all'>('all');
   const [composing, setComposing] = useState(false);
 
   if (list.isError) return <ErrorState title="We couldn’t load the requirements" onRetry={() => void list.refetch()} />;
   if (!list.data) return <LoadingState title="Loading requirements" />;
 
-  const { items, counts } = list.data;
-  const shown = filter === 'all' ? items : items.filter((r) => r.status === filter);
+  const { items } = list.data;
 
   return (
-    <section className="req" aria-label={t('Requirements')}>
-      <h2 className="req-title">{t('Requirements')}</h2>
-      <div className="req-head">
-        <p>{t('Publish a requirement for the client to accept, then follow their answer here.')}</p>
-        {!composing && (
-          <button type="button" className="btn" onClick={() => setComposing(true)}>
-            {t('New requirement')}
-          </button>
-        )}
+    <section className="rql" aria-label={t('Requirements')}>
+      <div className="rql-intro">
+        <h2>{t('Requirements and acceptance')}</h2>
+        <p>{t('Define the outcome first, then link the work and milestone.')}</p>
       </div>
 
       {composing && <RequirementForm projectId={project.id} onDone={() => setComposing(false)} />}
 
-      <div className="req-filters" role="tablist" aria-label={t('Filter by status')}>
-        {FILTERS.map((f) => (
-          <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'req-on' : undefined} onClick={() => setFilter(f)}>
-            {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{f === 'all' ? (counts.total ?? items.length) : (counts[f] ?? 0)}</span>
-          </button>
-        ))}
+      <div className="rql-table">
+        <table>
+          <thead>
+            <tr>
+              <th style={{ width: '44.5%' }}>{t('Requirement')}</th>
+              <th style={{ width: '11.7%' }}>{t('Version')}</th>
+              <th style={{ width: '18.6%' }}>{t('Owner')}</th>
+              <th>{t('Status')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.length === 0 ? (
+              <tr><td colSpan={4}>{t('No requirements yet')}</td></tr>
+            ) : (
+              items.map((r) => (
+                <tr key={r.id}>
+                  <td><Link to={paths.projectRequirement(project.id, r.id)}>{r.code} · {r.title}</Link></td>
+                  <td>{t('Version')} {r.published_version ?? r.current_version}.0</td>
+                  <td>{r.owner?.name ?? '—'}</td>
+                  <td>{t(STATUS[r.status].label)}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
-      {shown.length === 0 ? (
-        <EmptyState
-          title={items.length === 0 ? 'No requirements yet' : 'Nothing with this status'}
-          text={items.length === 0 ? 'Use “New requirement” to add the first one.' : 'Choose another status to see more.'}
-        />
-      ) : (
-        <ul className="req-list">
-          {shown.map((r) => <RequirementCard key={r.id} requirement={r} projectId={project.id} />)}
-        </ul>
-      )}
+      <div className="rql-actions">
+        <button type="button" className="rql-btn outline" onClick={() => setComposing(true)} disabled={composing}>{t('Create requirement')}</button>
+        <Link className="rql-btn primary" to={paths.projectMilestones(project.id)}>{t('Plan milestones')}</Link>
+      </div>
     </section>
   );
 }
@@ -139,19 +135,5 @@ export function RequirementForm({ projectId, requirement, onDone }: { projectId:
         <button type="button" className="btn secondary" onClick={onDone} disabled={pending}>{t('Cancel')}</button>
       </div>
     </form>
-  );
-}
-
-function RequirementCard({ requirement: r, projectId }: { requirement: Requirement; projectId: string }) {
-  const shownVersion = r.published_version ?? r.current_version;
-  return (
-    <li className="req-card">
-      <Link className="req-summary" to={paths.projectRequirement(projectId, r.id)}>
-        <span className="req-code">{r.code}</span>
-        <b>{r.title}</b>
-        <span className="req-ver">v{shownVersion}</span>
-        <Pill tone={PILL[r.status]}>{STATUS[r.status].label}</Pill>
-      </Link>
-    </li>
   );
 }

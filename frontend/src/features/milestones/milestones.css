@@ -1,41 +1,52 @@
 /* ---- Milestones (Figma "Milestones"): roadmap card and New milestone dialog ---- */
-.ms { --ms-label: 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 30px 29px 27px; display: flex; flex-direction: column; gap: 8px; }
-.ms-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.ms-head h2 { margin: 0; font-size: var(--fs-18); font-weight: 600; color: var(--ink); }
-.ms-head p { margin: 4px 0 0; font-size: var(--fs-12); color: var(--muted); }
-.ms-head { min-height: 76px; padding-right: 75px; flex-wrap: wrap; }
-.ms-head h2 { font-size: 24px; line-height: 28px; }
-.ms-head p { margin-top: 12px; font-size: 15px; line-height: 21px; }
-.ms-actions { display: flex; gap: 12px; align-items: flex-start; margin-top: 7px; }
-.ms-head .btn { height: 43px; padding: 0 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 15px; cursor: pointer; }
-.ms-head .btn.primary { height: 45px; padding: 0 22px; border-color: var(--ink); background: var(--ink); color: var(--surface); font-weight: 500; }
-@media (max-width: 600px) { .ms-head { padding-right: 0; } .ms-actions { flex-wrap: wrap; } }
-.ms-empty { margin: 32px 0; color: var(--muted); font-size: var(--fs-14); }
-.ms-chart { position: relative; margin-top: 12px; padding-bottom: 12px; }
-.ms-axis { position: relative; height: 28px; font-size: var(--fs-11); color: var(--muted); }
-.ms-axis span { position: absolute; top: 4px; transform: translateX(-50%); }
-.ms-row { display: grid; grid-template-columns: var(--ms-label) 1fr; align-items: center; min-height: 76px; }
-.ms-label { display: flex; flex-direction: column; gap: 2px; }
-.ms-label b { font-size: var(--fs-12); font-weight: 600; color: var(--ink); }
-.ms-label span { font-size: var(--fs-11); color: var(--muted); }
-.ms-label span.late { color: #c4281c; }
-.ms-track { position: relative; height: 76px; }
-.ms-bar { position: absolute; top: 18px; height: 12px; background: #65708a; overflow: hidden; }
-.ms-bar i { display: block; height: 100%; background: #175dba; }
-.ms-dia { position: absolute; top: 12px; transform: translateX(-6px); display: flex; flex-direction: column; gap: 2px; white-space: nowrap; font-size: var(--fs-11); }
-.ms-dia i, .ms-legend .dia { width: 9px; height: 9px; transform: rotate(45deg); border: 1.5px solid #175dba; background: var(--surface); box-sizing: border-box; display: inline-block; }
-.ms-dia i.on, .ms-legend .dia.on { background: #175dba; }
-.ms-dia-name { margin: 12px 0 0 10px; font-weight: 600; color: var(--ink); }
-.ms-dia-date { margin-left: 10px; color: var(--muted); }
-.ms-dia-date.late { color: #c4281c; }
-.ms-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid #c4281c; pointer-events: none; }
-.ms-today span { position: absolute; top: 0; left: 0; transform: translateX(-50%); font-size: var(--fs-11); font-weight: 500; color: #c4281c; white-space: nowrap; }
-.ms-legend { display: flex; flex-wrap: wrap; gap: 28px; margin: 24px 0 0; padding: 0; list-style: none; font-size: var(--fs-11); color: var(--muted); }
-.ms-legend li { display: flex; align-items: center; gap: 8px; }
-.ms-legend .done, .ms-legend .rest { width: 9px; height: 9px; display: inline-block; background: #175dba; }
-.ms-legend .rest { background: #65708a; }
-.ms-legend .today { width: 2px; height: 10px; background: #c4281c; display: inline-block; }
-.ms-note { margin: 8px 0 0; font-size: var(--fs-11); color: var(--muted); }
+.ms { --ms-label: 297px; --ms-row: 82.4px; background: #fff; border: 1px solid #e0e2ea; border-radius: 12px; padding: 29px 71px 29px 28px; color: #0e1240; }
+.ms-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ms-head h2 { margin: 0; font-size: 23px; font-weight: 600; }
+.ms-head p { margin: 8px 0 0; font-size: 16.5px; color: #5f6479; }
+.ms-actions { display: flex; gap: 12px; margin-top: 6px; }
+.ms-head .btn { height: 42px; padding: 0 22px; border: 1px solid #e0e2ea; border-radius: 7px; background: #fff; color: #0e1240; font-size: 15px; cursor: pointer; }
+.ms-head .btn.primary { height: 44px; border-color: #0e1240; background: #0e1240; color: #fff; font-weight: 500; font-size: 16.5px; }
+.ms-empty { margin: 32px 0; color: #5f6479; font-size: var(--fs-14); }
+
+/* Timeline follows milestones.html: 297px name column, 82.4px rows, bars 23px, 14px diamonds. */
+.ms-scroll { overflow-x: auto; }
+.ms-chart { min-width: 900px; margin-top: 29px; padding-right: 31px; }
+.ms-axis, .ms-body { display: grid; grid-template-columns: var(--ms-label) 1fr; }
+.ms-dates, .ms-track { position: relative; }
+.ms-dates { height: 60px; font-size: 14px; color: #5f6479; }
+.ms-dates span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.ms-dates span.first { transform: translateX(-24px); }
+.ms-dates .ms-today-label { top: 27px; color: #c9472f; font-weight: 600; font-size: 13px; }
+.ms-names { list-style: none; margin: 0; padding: 0; }
+.ms-names li { height: var(--ms-row); padding-top: 9px; }
+.ms-names strong { display: block; font-size: 16.5px; font-weight: 600; }
+.ms-names span { font-size: 14.5px; color: #5f6479; }
+.ms-track { height: calc(var(--ms-rows) * var(--ms-row)); }
+.ms-grid, .ms-today { position: absolute; top: 0; bottom: 0; width: 1px; background: #e0e2ea; }
+.ms-today { background: #c9472f; width: 2px; top: -3px; margin-left: -1px; z-index: 1; }
+.ms-row { position: absolute; left: 0; right: 0; height: var(--ms-row); top: calc(var(--r) * var(--ms-row) + 9px); }
+.ms-bar { position: absolute; top: 0; height: 23px; border-radius: 4px; background: #5c6178; overflow: hidden; }
+.ms-bar i { display: block; height: 100%; background: #144e94; border-radius: 4px; }
+button.ms-mark { position: absolute; top: 0; padding: 0; margin: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; z-index: 2; }
+button.ms-mark:disabled { cursor: default; }
+button.ms-mark:focus-visible { outline: 2px solid #144e94; outline-offset: 4px; }
+.ms-diamond { position: absolute; top: 4px; left: -5px; width: 14px; height: 14px; background: #5c6178; transform: rotate(45deg); border-left: 2px solid #fff; border-bottom: 2px solid #fff; box-shadow: -2px 2px 0 #fff; }
+.ms-diamond.reached { background: #144e94; }
+.ms-diamond.late { background: transparent; border: 2.5px solid #fff; width: 15px; height: 15px; left: -7px; box-shadow: none; }
+.ms-name { position: absolute; top: 32px; left: 7px; white-space: nowrap; line-height: 1.45; }
+.ms-name.flip { left: auto; right: -7px; text-align: right; }
+.ms-name strong { display: block; font-size: 14px; font-weight: 600; color: #0e1240; }
+.ms-name span { display: block; font-size: 13px; color: #5f6479; }
+.ms-name span.late { color: #c9472f; }
+
+.ms-legend { display: flex; flex-wrap: wrap; gap: 12px 41px; list-style: none; margin: 40px 0 0; padding: 0; font-size: 14px; color: #5f6479; }
+.ms-legend li { display: flex; align-items: center; gap: 9px; }
+.ms-legend .key { width: 14px; height: 14px; border-radius: 3px; background: #5c6178; display: inline-block; }
+.ms-legend .key.blue { background: #144e94; }
+.ms-legend .key.dia { width: 11px; height: 11px; border-radius: 0; transform: rotate(45deg); }
+.ms-legend .key.line { width: 2px; height: 16px; border-radius: 0; background: #c9472f; }
+.ms-note { margin: 34px 0 0; font-size: 13px; color: #5f6479; }
+@media (max-width: 700px) { .ms { padding: 20px; } }
 
 .ms-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(13, 18, 64, .35); }
 .ms-dialog { width: min(480px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; background: var(--surface); border-radius: 8px; box-shadow: 0 16px 48px rgba(13, 18, 64, .25); }
@@ -49,5 +60,3 @@
 .ms-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-12); color: var(--ink); }
 .ms-dialog footer { display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ms-dialog footer .btn { height: 36px; padding: 0 20px; }
-button.ms-dia { border: 0; background: none; padding: 0; margin: 0; font: inherit; text-align: left; cursor: pointer; }
-button.ms-dia:focus-visible { outline: 2px solid #175dba; outline-offset: 4px; }
