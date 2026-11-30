@@ -5,6 +5,7 @@ import unicodedata
 from datetime import date
 from typing import Annotated
 
+import phonenumbers
 from fastapi import Query
 
 MAX_PAGE = 100_000
@@ -54,17 +55,33 @@ def clean_optional_text(
     return value
 
 
-_PHONE = re.compile(r"^[0-9+()\-./ ]{3,50}$")
+# Characters people type in a phone number. Checked before parsing, because the parser would
+# also accept letters (vanity numbers such as +1 800 FLOWERS) and extensions.
+_PHONE_CHARS = re.compile(r"^[0-9+()\-./ ]{3,50}$")
+PHONE_EXAMPLE = "+49 151 23456789"
 
 
 def clean_phone(value: str | None) -> str | None:
-    """Trimmed; blank means no number. Digits, spaces and + ( ) - . / only, 3-50 characters."""
+    """Blank means no number. Otherwise a real number for its country, written with `+` and the
+    country code (no country is guessed), returned in E.164 (`+4915123456789`). Rules per
+    country come from Google's libphonenumber (BE-04, Mayank 27.11.2026)."""
     if value is None or not value.strip():
         return None
     value = value.strip()
-    if not _PHONE.fullmatch(value):
+    if not _PHONE_CHARS.fullmatch(value):
         raise ValueError("Use digits, spaces and + ( ) - . / in a phone number.")
-    return value
+    if not value.startswith("+"):
+        raise ValueError(f"Start with + and the country code, e.g. {PHONE_EXAMPLE}.")
+    try:
+        number = phonenumbers.parse(value, None)
+    except phonenumbers.NumberParseException:
+        number = None
+    if number is None or number.extension or not phonenumbers.is_valid_number(number):
+        raise ValueError(
+            f"Enter a valid phone number for its country, with + and the country code, "
+            f"e.g. {PHONE_EXAMPLE}."
+        )
+    return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
 
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$")

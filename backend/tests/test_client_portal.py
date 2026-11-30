@@ -312,8 +312,8 @@ async def test_everyone_reads_their_profile_and_sets_only_their_phone(
     assert profile["organisation"] == {"id": str(world.acme.id), "name": "Acme"}
     assert profile["phone"] is None
     assert changed.status_code == 200, changed.text
-    assert changed.json()["phone"] == "+49 (30) 555-12"
-    assert kept.json()["phone"] == "+49 (30) 555-12"
+    assert changed.json()["phone"] == "+493055512"  # stored as E.164
+    assert kept.json()["phone"] == "+493055512"
     assert cleared.json()["phone"] is None
 
 
@@ -321,7 +321,14 @@ async def test_profile_refuses_bad_phones_and_other_fields(
     client: httpx.AsyncClient, world: World
 ) -> None:
     url = f"{API}/me/profile"
-    for body in ({"phone": "call me"}, {"phone": "1" * 51}, {"name": "New"}, {"email": "a@b.c"}):
+    for body in (
+        {"phone": "call me"},
+        {"phone": "1" * 51},
+        {"phone": "030 555 12"},  # no + and country code
+        {"phone": "+49 151 2345 6789 0000"},  # too long for Germany
+        {"name": "New"},
+        {"email": "a@b.c"},
+    ):
         response = await client.patch(url, json=body, headers=as_user(world.pm))
         assert response.status_code == 422, body
 
@@ -405,9 +412,9 @@ async def test_whole_client_flow_with_real_sign_in(session: AsyncSession) -> Non
         )
         assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
         profile = await http.patch(
-            f"{API}/me/profile", headers=as_client, json={"phone": "+44 20 7946"}
+            f"{API}/me/profile", headers=as_client, json={"phone": "+44 20 7946 0958"}
         )
-        assert profile.json()["phone"] == "+44 20 7946"
+        assert profile.json()["phone"] == "+442079460958"
 
         assert (await http.get(f"{API}/projects", headers=as_client)).status_code == 403
         assert (await http.get(f"{API}/tasks", headers=as_client)).status_code == 403

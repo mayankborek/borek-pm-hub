@@ -38,7 +38,14 @@ class ProfileUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    phone: str | None = Field(default=None, max_length=50, description='null or "" clears it.')
+    phone: str | None = Field(
+        default=None,
+        max_length=50,
+        description=(
+            "With + and the country code, a real number for that country (e.g. +49 151 23456789). "
+            'Returned in E.164 (+4915123456789). null or "" clears it.'
+        ),
+    )
 
     @field_validator("phone")
     @classmethod

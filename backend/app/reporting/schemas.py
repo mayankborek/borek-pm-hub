@@ -119,7 +119,14 @@ class StakeholderFields(BaseModel):
     organisation: str | None = None
     role_title: str | None = None
     email: str | None = Field(default=None, max_length=320)
-    phone: str | None = Field(default=None, max_length=50)
+    phone: str | None = Field(
+        default=None,
+        max_length=50,
+        description=(
+            "With + and the country code, a real number for that country (e.g. +49 151 23456789). "
+            'Returned in E.164 (+4915123456789). null or "" clears it.'
+        ),
+    )
     influence: StakeholderInfluence | None = None
     raci: RaciRole | None = Field(
         default=None, description="responsible, accountable, consulted or informed."
