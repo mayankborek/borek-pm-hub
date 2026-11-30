@@ -148,6 +148,14 @@ export function SprintPlanningPage() {
     onSuccess: refresh,
     onError: (e) => toast.error(describeApiError(e, t('Could not update the sprint.'))),
   });
+  const complete = useMutation({
+    mutationFn: (s: Sprint) => api(`/projects/${project.id}/sprints/${s.id}/complete`, { method: 'POST', body: JSON.stringify({ version: s.version }) }),
+    onSuccess: refresh,
+    onError: (e) => toast.error(describeApiError(e, t('Could not complete the sprint.'))),
+  });
+  const confirmComplete = (s: Sprint) => {
+    if (window.confirm(t('Complete {name}? Unfinished tasks move back to the backlog.', { name: s.name }))) complete.mutate(s);
+  };
 
   if (sprints.isPending || tasks.isPending) return <LoadingState title="Loading sprint planning" text="Fetching this project’s sprints and tasks." />;
   if (sprints.isError || tasks.isError)
@@ -169,7 +177,10 @@ export function SprintPlanningPage() {
 
       {active && (
         <section className="sp-card" aria-label={active.name}>
-          <h3>{active.name} · {t('Active')}</h3>
+          <div className="sp-card-top">
+            <h3>{active.name} · {t('Active')}</h3>
+            {isPm && <button type="button" className="btn" disabled={complete.isPending} onClick={() => confirmComplete(active)}>{t('Complete sprint')}</button>}
+          </div>
           <p>{range(active)}</p>
           {active.goal && <p>{t('Goal: {goal}', { goal: active.goal })}</p>}
         </section>
