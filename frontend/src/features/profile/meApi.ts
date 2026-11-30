@@ -35,11 +35,15 @@ export function useUpdatePhone() {
   });
 }
 
-/** GET /me/notification-settings: only the topics that apply to the signed-in role. */
+/** The only notification topics shown, for every role: project reports, milestones and change requests. */
+const SHOWN_SETTINGS = ['reports', 'milestones', 'change_requests'];
+
+/** GET /me/notification-settings: the topics that apply to the signed-in role, limited to the three shown. */
 export const useNotificationSettings = () =>
   useQuery({
     queryKey: keys.settings,
     queryFn: async () => (await api<{ settings: NotificationSetting[] }>('/me/notification-settings')).settings,
+    select: (list) => SHOWN_SETTINGS.map((key) => list.find((s) => s.key === key)).filter((s): s is NotificationSetting => !!s),
   });
 
 /** PUT /me/notification-settings with the one key that changed; the list shows the change at once and rolls back on failure. */
