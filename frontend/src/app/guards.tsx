@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { Role } from '@/features/auth/types';
 import { useMyPermissions } from '@/features/auth/permissionsApi';
@@ -35,9 +35,11 @@ export function RedirectIfAuthed() {
 /** UX gate only. The backend is the real enforcement of permissions. */
 export function RequireRole({ roles }: { roles: Role[] }) {
   const { user } = useAuth();
+  // Pass the parent layout's context through
+  const context = useOutletContext();
   if (!user) return null;
   if (!roles.includes(user.role)) return <Navigate to={paths.forbidden} replace />;
-  return <Outlet />;
+  return <Outlet context={context} />;
 }
 
 /** Waits for GET /me/permissions, then lets the user in only when the role matrix switch `key` is on. UX gate only. */
