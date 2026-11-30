@@ -1,5 +1,6 @@
 """Application settings, loaded from environment variables (and a local .env file)."""
 
+import uuid
 from functools import lru_cache
 from typing import Literal, Self
 
@@ -16,10 +17,25 @@ class Settings(BaseSettings):
 
     environment: Literal["local", "test", "staging", "production"] = "local"
     # "dev" = pick a seeded user (local only). "local" = email + password, signed bearer token.
-    # "entra" = Microsoft Entra ID (later).
+    # "entra" = Microsoft sign-in for Borek staff AND email + password for everyone else (clients,
+    # outside people, the break-glass admin), side by side (Mayank 30.11.2026).
     auth_mode: Literal["dev", "local", "entra"] = "dev"
-    # Signs the access tokens of AUTH_MODE=local. At least 32 characters; keep it secret.
+    # Signs the access tokens of the password sign-in (AUTH_MODE=local and entra). At least 32
+    # characters; keep it secret.
     secret_key: str = ""
+
+    # Microsoft Entra ID (AUTH_MODE=entra). None of these are secrets: the backend only checks
+    # Microsoft's signature with Microsoft's public keys.
+    # Directory (tenant) ID of Borek's Microsoft 365. Only accounts of this tenant can sign in.
+    entra_tenant_id: str = ""
+    # Application (client) ID of the "Borek Flow API" app registration: the token audience.
+    entra_api_client_id: str = ""
+    # Application (client) ID of the "Borek Flow Web" app registration (the frontend's MSAL).
+    entra_spa_client_id: str = ""
+    # Scope the frontend asks for. Empty = api://<entra_api_client_id>/access_as_user.
+    entra_api_scope: str = ""
+    # Only changed by tests.
+    entra_authority_host: str = "https://login.microsoftonline.com"
     access_token_minutes: int = 480
     # Sign-in is blocked for `lockout_minutes` after `max_failed_logins` wrong passwords in a row.
     max_failed_logins: int = 5
@@ -61,6 +77,37 @@ class Settings(BaseSettings):
         )
         return base.rstrip("/")
 
+    @property
+    def password_sign_in(self) -> bool:
+        """Email + password sign-in, invite links and change password are available."""
+        return self.auth_mode in ("local", "entra")
+
+    @property
+    def microsoft_sign_in(self) -> bool:
+        return self.auth_mode == "entra"
+
+    @property
+    def entra_scope(self) -> str:
+        return self.entra_api_scope.strip() or f"api://{self.entra_api_client_id}/access_as_user"
+
+    @property
+    def entra_authority(self) -> str:
+        return f"{self.entra_authority_host.rstrip('/')}/{self.entra_tenant_id}"
+
+    @property
+    def entra_issuer(self) -> str:
+        """Issuer of v2.0 access tokens (the API app registration must ask for version 2)."""
+        return f"{self.entra_authority}/v2.0"
+
+    @property
+    def entra_jwks_url(self) -> str:
+        return f"{self.entra_authority}/discovery/v2.0/keys"
+
+    @property
+    def entra_audiences(self) -> list[str]:
+        """Microsoft writes either the client ID or the Application ID URI into `aud`."""
+        return [self.entra_api_client_id, f"api://{self.entra_api_client_id}"]
+
     @model_validator(mode="after")
     def _forbid_dev_auth_in_production(self) -> Self:
         if self.environment == "production" and self.auth_mode == "dev":
@@ -69,9 +116,35 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _require_secret_for_local_auth(self) -> Self:
-        if self.auth_mode == "local" and len(self.secret_key) < 32:
-            raise ValueError("AUTH_MODE=local needs SECRET_KEY with at least 32 characters")
+        if self.password_sign_in and len(self.secret_key) < 32:
+            raise ValueError(
+                f"AUTH_MODE={self.auth_mode} needs SECRET_KEY with at least 32 characters"
+            )
         return self
+
+    @model_validator(mode="after")
+    def _require_entra_settings(self) -> Self:
+        if not self.microsoft_sign_in:
+            return self
+        missing = [
+            name.upper()
+            for name in ("entra_tenant_id", "entra_api_client_id", "entra_spa_client_id")
+            if not _is_uuid(getattr(self, name))
+        ]
+        if missing:
+            raise ValueError(
+                "AUTH_MODE=entra needs these set to the IDs from the Entra admin center: "
+                + ", ".join(missing)
+            )
+        return self
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(value.strip())
+    except ValueError:
+        return False
+    return True
 
 
 @lru_cache

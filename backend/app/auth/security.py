@@ -36,7 +36,8 @@ def burn_password_check(password: str) -> None:
     verify_password(password, _DUMMY_HASH)
 
 
-_ISSUER = "borek-pm-hub"
+# `iss` of our own password sign-in tokens; Microsoft tokens carry Microsoft's issuer.
+LOCAL_ISSUER = "borek-pm-hub"
 
 
 def create_access_token(
@@ -53,7 +54,7 @@ def create_access_token(
     claims = {
         "sub": str(user_id),
         "ver": token_version,
-        "iss": _ISSUER,
+        "iss": LOCAL_ISSUER,
         "aud": settings.environment,
         "iat": now,
         "exp": now + timedelta(seconds=expires_in),
@@ -68,7 +69,7 @@ def read_access_token(token: str, settings: Settings) -> tuple[uuid.UUID, int] |
             token,
             settings.secret_key,
             algorithms=[_ALGORITHM],
-            issuer=_ISSUER,
+            issuer=LOCAL_ISSUER,
             audience=settings.environment,
             options={"require": ["sub", "exp", "iss", "aud", "ver"]},
         )

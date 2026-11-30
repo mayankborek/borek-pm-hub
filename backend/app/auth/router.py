@@ -8,10 +8,12 @@ from sqlalchemy import func, select
 from app.auth.dependencies import CurrentUser
 from app.auth.events import email_hash, security_event
 from app.auth.invites import accept_invite, usable_invite
+from app.auth.providers.entra import use_microsoft_sign_in
 from app.auth.rate_limit import SlidingWindowLimiter, client_ip
 from app.auth.schemas import (
     AcceptInviteIn,
     AcceptInviteOut,
+    AuthConfigOut,
     ChangePasswordIn,
     InviteInfoIn,
     InviteInfoOut,
@@ -19,6 +21,7 @@ from app.auth.schemas import (
     LoginOut,
     MembershipOut,
     MeOut,
+    MicrosoftConfigOut,
     UserOut,
 )
 from app.auth.security import (
@@ -42,6 +45,27 @@ def _to_user_out(user: User) -> UserOut:
     return UserOut(id=user.id, name=user.name, email=user.email, role=user.global_role)
 
 
+@router.get("/config", response_model=AuthConfigOut)
+async def auth_config(settings: Annotated[Settings, Depends(get_settings)]) -> AuthConfigOut:
+    """Public. Which sign-in methods this installation offers, and what the frontend's MSAL
+    needs for Microsoft sign-in (none of it is secret). Read once when the app starts, so one
+    frontend build works on every environment."""
+    microsoft = None
+    if settings.microsoft_sign_in:
+        microsoft = MicrosoftConfigOut(
+            tenant_id=settings.entra_tenant_id,
+            client_id=settings.entra_spa_client_id,
+            authority=settings.entra_authority,
+            scopes=[settings.entra_scope],
+        )
+    return AuthConfigOut(
+        dev_user_picker=settings.auth_mode == "dev",
+        password_sign_in=settings.password_sign_in,
+        microsoft_sign_in=settings.microsoft_sign_in,
+        microsoft=microsoft,
+    )
+
+
 @router.get("/dev-users", response_model=list[UserOut])
 async def dev_users(
     session: SessionDep, settings: Annotated[Settings, Depends(get_settings)]
@@ -61,6 +85,7 @@ async def me(user: CurrentUser, session: SessionDep) -> MeOut:
     return MeOut(
         **_to_user_out(user).model_dump(),
         is_active=user.is_active,
+        sign_in_method="microsoft" if user.external_id is not None else "password",
         memberships=[
             MembershipOut(
                 project_id=m.project_id,
@@ -99,14 +124,19 @@ async def login(
     session: SessionDep,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> LoginOut:
-    """Email + password sign-in. Only available when AUTH_MODE=local."""
-    if settings.auth_mode != "local":
+    """Email + password sign-in (AUTH_MODE=local or entra). An account linked to Microsoft has
+    no password: it gets 409 `USE_MICROSOFT_SIGN_IN` so the person is told to use the Microsoft
+    button (Mayank 30.11.2026: no confusion). Every other failure is INVALID_CREDENTIALS."""
+    if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
     _check_rate_limit(request, settings)
     # Row lock: parallel wrong guesses must not overwrite each other's failure count.
     user = await session.scalar(
         select(User).where(func.lower(User.email) == body.email.strip().lower()).with_for_update()
     )
+    if user is not None and user.is_active and user.external_id is not None:
+        security_event("login_refused", request, user_id=user.id, reason="microsoft_account")
+        raise use_microsoft_sign_in()
     now = datetime.now(UTC)
     if (
         user is None
@@ -161,7 +191,7 @@ async def accept_invite_link(
     """Public. Set the password with the one-use link an administrator handed over.
     400 `INVITE_EXPIRED` when the link is past its date, 400 `INVALID_INVITE` for anything else
     (unknown, used, replaced, account inactive). Shares the sign-in rate limit per client IP."""
-    if settings.auth_mode != "local":
+    if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
     _check_rate_limit(request, settings)
     user = await accept_invite(session, body.token, body.password)
@@ -180,7 +210,7 @@ async def invite_info(
     stays out of access logs. Failures are the same as accept-invite: 400 `INVITE_EXPIRED` for a
     real, unused link of an active account past its date, otherwise 400 `INVALID_INVITE`.
     Shares the sign-in rate limit per client IP."""
-    if settings.auth_mode != "local":
+    if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
     _check_rate_limit(request, settings)
     invite, user = await usable_invite(session, body.token)
@@ -211,8 +241,10 @@ async def change_password(
     """Signed-in users change their own password. Wrong attempts count towards the lockout.
 
     Ends every session of the user, including the one that made the change (sign in again)."""
-    if settings.auth_mode != "local":
+    if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
+    if user.external_id is not None:
+        raise use_microsoft_sign_in()
     now = datetime.now(UTC)
     locked = user.locked_until is not None and user.locked_until > now
     if (

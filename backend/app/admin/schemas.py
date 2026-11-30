@@ -112,6 +112,10 @@ class AdminUserOut(BaseModel):
     job_title: str | None
     organisation: OrganisationBrief | None
     password_set: bool = Field(description="False until the person has used an invite link.")
+    microsoft_sign_in: bool = Field(
+        description="Signs in with Microsoft (linked on first Microsoft sign-in); never has a "
+        "password here, so no invite links."
+    )
     invite_pending: bool = Field(description="A link exists that has not been used or expired.")
     projects: list[AdminProjectOut] = Field(description="Active projects the person belongs to.")
     created_at: datetime

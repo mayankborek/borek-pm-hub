@@ -28,9 +28,16 @@ def build_app(session: AsyncSession, auth_mode: str = "dev") -> FastAPI:
         yield session
 
     application.dependency_overrides[get_session] = override_session
-    application.dependency_overrides[get_settings] = lambda: Settings(
-        auth_mode=auth_mode, environment="test"
-    )
+    extra: dict[str, str] = {}
+    if auth_mode == "entra":  # placeholder IDs; tests/test_entra.py covers real tokens
+        extra = {
+            "secret_key": "k" * 40,
+            "entra_tenant_id": str(uuid.UUID(int=1)),
+            "entra_api_client_id": str(uuid.UUID(int=2)),
+            "entra_spa_client_id": str(uuid.UUID(int=3)),
+        }
+    settings = Settings(auth_mode=auth_mode, environment="test", **extra)  # type: ignore[arg-type]
+    application.dependency_overrides[get_settings] = lambda: settings
 
     @application.post("/_test/projects")
     async def create_project(user: CurrentUser) -> dict[str, str]:
@@ -147,7 +154,7 @@ async def test_entra_mode_does_not_accept_the_dev_header(session: AsyncSession) 
     user = await make_user(session, GlobalRole.PM)
     async with client_for(build_app(session, auth_mode="entra")) as http:
         response = await http.get("/api/v1/auth/me", headers={HEADER: str(user.id)})
-    assert response.status_code == 501
+    assert response.status_code == 401
 
 
 async def test_developer_is_forbidden_from_pm_only_endpoint_pm_is_allowed(

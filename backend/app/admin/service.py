@@ -126,6 +126,7 @@ async def to_out(session: AsyncSession, users: list[User]) -> list[AdminUserOut]
             job_title=u.job_title,
             organisation=organisations.get(u.organisation_id),
             password_set=u.password_hash is not None,
+            microsoft_sign_in=u.external_id is not None,
             invite_pending=u.id in pending,
             projects=projects[u.id],
             created_at=u.created_at,

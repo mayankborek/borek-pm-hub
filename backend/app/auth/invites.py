@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.providers.entra import use_microsoft_sign_in
 from app.auth.security import hash_password
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -33,6 +34,8 @@ async def issue_invite(
     session: AsyncSession, user: User, created_by: User, settings: Settings
 ) -> tuple[str, datetime]:
     """Make a new link for `user`; any older unused link stops working. Does not commit."""
+    if user.external_id is not None:
+        raise use_microsoft_sign_in()  # signs in with Microsoft: never a password here
     now = datetime.now(UTC)
     await session.execute(
         update(UserInvite)
@@ -83,7 +86,7 @@ async def _open_invite(
     if invite is None or invite.used_at is not None or invite.revoked_at is not None:
         raise invalid_invite()
     user = await session.get(User, invite.user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.external_id is not None:
         raise invalid_invite()
     if invite.expires_at <= now:
         raise expired_invite()

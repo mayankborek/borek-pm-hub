@@ -531,6 +531,11 @@
             ],
             "title": "Join Date"
           },
+          "microsoft_sign_in": {
+            "description": "Signs in with Microsoft (linked on first Microsoft sign-in); never has a password here, so no invite links.",
+            "title": "Microsoft Sign In",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -573,6 +578,7 @@
           "job_title",
           "organisation",
           "password_set",
+          "microsoft_sign_in",
           "invite_pending",
           "projects",
           "created_at"
@@ -869,6 +875,40 @@
           "email"
         ],
         "title": "AuditPerson",
+        "type": "object"
+      },
+      "AuthConfigOut": {
+        "properties": {
+          "dev_user_picker": {
+            "title": "Dev User Picker",
+            "type": "boolean"
+          },
+          "microsoft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MicrosoftConfigOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "microsoft_sign_in": {
+            "title": "Microsoft Sign In",
+            "type": "boolean"
+          },
+          "password_sign_in": {
+            "title": "Password Sign In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dev_user_picker",
+          "password_sign_in",
+          "microsoft_sign_in",
+          "microsoft"
+        ],
+        "title": "AuthConfigOut",
         "type": "object"
       },
       "BoardColumn": {
@@ -4821,6 +4861,14 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "sign_in_method": {
+            "enum": [
+              "microsoft",
+              "password"
+            ],
+            "title": "Sign In Method",
+            "type": "string"
           }
         },
         "required": [
@@ -4829,6 +4877,7 @@
           "email",
           "role",
           "is_active",
+          "sign_in_method",
           "memberships"
         ],
         "title": "MeOut",
@@ -4969,6 +5018,38 @@
           "project_role"
         ],
         "title": "MembershipOut",
+        "type": "object"
+      },
+      "MicrosoftConfigOut": {
+        "description": "What MSAL needs: PublicClientApplication({auth: {clientId, authority}}), then\nloginPopup / acquireTokenSilent with `scopes`.",
+        "properties": {
+          "authority": {
+            "title": "Authority",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "tenant_id": {
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "client_id",
+          "authority",
+          "scopes"
+        ],
+        "title": "MicrosoftConfigOut",
         "type": "object"
       },
       "MilestoneBrief": {
@@ -16400,6 +16481,28 @@
         ]
       }
     },
+    "/api/v1/auth/config": {
+      "get": {
+        "description": "Public. Which sign-in methods this installation offers, and what the frontend's MSAL\nneeds for Microsoft sign-in (none of it is secret). Read once when the app starts, so one\nfrontend build works on every environment.",
+        "operationId": "auth_config_api_v1_auth_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfigOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Config",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/dev-users": {
       "get": {
         "description": "Phase 1 user picker. Not available once real sign-in (AUTH_MODE=entra) is on.",
@@ -16470,7 +16573,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
-        "description": "Email + password sign-in. Only available when AUTH_MODE=local.",
+        "description": "Email + password sign-in (AUTH_MODE=local or entra). An account linked to Microsoft has\nno password: it gets 409 `USE_MICROSOFT_SIGN_IN` so the person is told to use the Microsoft\nbutton (Mayank 30.11.2026: no confusion). Every other failure is INVALID_CREDENTIALS.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {

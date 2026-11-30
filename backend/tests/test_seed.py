@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from sqlalchemy import func, select
@@ -55,8 +56,18 @@ async def test_seed_refuses_to_run_twice(session: AsyncSession) -> None:
     assert (await session.execute(select(func.count()).select_from(User))).scalar_one() == 7
 
 
+# A valid production auth setup (placeholder Microsoft IDs).
+PRODUCTION_AUTH: dict[str, Any] = {
+    "auth_mode": "entra",
+    "secret_key": "k" * 40,
+    "entra_tenant_id": "11111111-1111-4111-8111-111111111111",
+    "entra_api_client_id": "22222222-2222-4222-8222-222222222222",
+    "entra_spa_client_id": "33333333-3333-4333-8333-333333333333",
+}
+
+
 def test_seed_refuses_production(monkeypatch: pytest.MonkeyPatch) -> None:
-    settings = Settings(_env_file=None, environment="production", auth_mode="entra")
+    settings = Settings(_env_file=None, environment="production", **PRODUCTION_AUTH)
     monkeypatch.setattr(seed_module, "get_settings", lambda: settings)
     with pytest.raises(SystemExit):
         seed_module.check_environment()
@@ -65,7 +76,7 @@ def test_seed_refuses_production(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_seed_in_production_needs_the_flag_and_never_resets(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    settings = Settings(_env_file=None, environment="production", auth_mode="entra")
+    settings = Settings(_env_file=None, environment="production", **PRODUCTION_AUTH)
     monkeypatch.setattr(seed_module, "get_settings", lambda: settings)
     seed_module.check_environment(allow_production=True)  # allowed with the flag
     with pytest.raises(SystemExit):
