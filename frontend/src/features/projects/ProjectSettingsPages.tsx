@@ -25,7 +25,6 @@ function SettingsTabs({ project, className = 'set-tabs' }: { project: Project; c
     <nav className={className} aria-label={t('Settings')}>
       <NavLink end to={paths.projectSettings(project.id)} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project details')}</NavLink>
       <NavLink to={paths.projectSettingsPeople(project.id)} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('People & access')}</NavLink>
-      {project.type === 'external' && <NavLink to={paths.projectSettingsClients(project.id)} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Client access')}</NavLink>}
     </nav>
   );
 }
@@ -296,6 +295,7 @@ export function ProjectPeoplePage() {
           <div className="pa-foot">{t(total === 1 ? '{n} person in this project' : '{n} people in this project', { n: total })}</div>
         </section>
       )}
+      {project.type === 'external' && <ClientContactsPanel projectId={project.id} />}
     </div>
   );
 }
@@ -343,43 +343,30 @@ export function ProjectMemberPage() {
 interface Stakeholder { id: string; name: string; role_title: string | null; email: string | null }
 const SQUARE = ['#4d46a8', '#13795f', '#144e94', '#a2461f'];
 
-/** Settings → Client access (client-access.html): the client contacts listed for the project. */
-export function ProjectClientAccessPage() {
-  const project = useProjectContext();
-  const { user } = useAuth();
+/** Client contacts listed for an external project, shown under People & access. */
+function ClientContactsPanel({ projectId }: { projectId: string }) {
   const { t } = usePrefs();
-  const contacts = useQuery({ queryKey: ['stakeholders', project.id], queryFn: () => api<Stakeholder[]>(`/projects/${project.id}/stakeholders`) });
-  if (user?.role !== 'pm') return <Navigate to={paths.project(project.id)} replace />;
+  const contacts = useQuery({ queryKey: ['stakeholders', projectId], queryFn: () => api<Stakeholder[]>(`/projects/${projectId}/stakeholders`) });
   const list = contacts.data ?? [];
-
+  if (contacts.isPending) return <LoadingState title={t('Loading contacts')} text={t('Fetching the client contacts.')} />;
+  if (contacts.isError) return <ErrorState title={t('We couldn’t load the contacts')} text={t('Check your connection and try again.')} onRetry={() => void contacts.refetch()} />;
   return (
-    <div className="ca">
-      <SettingsTabs project={project} className="pa-subtabs" />
-      <h2 className="ca-title">{t('Client access')}</h2>
-      <p className="ca-sub">{t('{n} client contacts listed for this project. Internal project members are managed separately.', { n: list.length })}</p>
-      {contacts.isPending ? (
-        <LoadingState title={t('Loading contacts')} text={t('Fetching the client contacts.')} />
-      ) : contacts.isError ? (
-        <ErrorState title={t('We couldn’t load the contacts')} text={t('Check your connection and try again.')} onRetry={() => void contacts.refetch()} />
-      ) : (
-        <section className="ca-panel" aria-label={t('Client contacts')}>
-          <header><span>{t('Client contacts')} ({list.length})</span><span>{t('CONTACT EMAIL')}</span></header>
-          <ul>
-            {list.map((c, i) => (
-              <li key={c.id}>
-                <div className="pa-who">
-                  <span className="ca-sq" style={{ background: SQUARE[i % SQUARE.length] }} aria-hidden="true">{initialsOf(c.name)}</span>
-                  <div><strong>{c.name}</strong><small>{t('Client contact')}</small></div>
-                </div>
-                <div>
-                  <small className="ca-k">{t('EMAIL')}</small>
-                  <div className="ca-v" style={c.email ? undefined : { color: '#5f6479' }}>{c.email || t('Not provided')}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+    <section className="ca-panel" aria-label={t('Client contacts')}>
+      <header><span>{t('Client contacts')} ({list.length})</span><span>{t('CONTACT EMAIL')}</span></header>
+      <ul>
+        {list.map((c, i) => (
+          <li key={c.id}>
+            <div className="pa-who">
+              <span className="ca-sq" style={{ background: SQUARE[i % SQUARE.length] }} aria-hidden="true">{initialsOf(c.name)}</span>
+              <div><strong>{c.name}</strong><small>{t('Client contact')}</small></div>
+            </div>
+            <div>
+              <small className="ca-k">{t('EMAIL')}</small>
+              <div className="ca-v" style={c.email ? undefined : { color: '#5f6479' }}>{c.email || t('Not provided')}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

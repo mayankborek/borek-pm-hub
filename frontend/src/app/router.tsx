@@ -55,7 +55,7 @@ import { ProjectBoardPage } from '@/features/projects/ProjectBoardPage';
 import { SprintPlanningPage } from '@/features/projects/SprintPlanningPage';
 import { ProjectListPage, ProjectMembersPage } from '@/features/projects/ProjectViews';
 import { MilestonesPage } from '@/features/milestones/MilestonesPage';
-import { ProjectClientAccessPage, ProjectMemberPage, ProjectPeoplePage, ProjectSettingsPage } from '@/features/projects/ProjectSettingsPages';
+import { ProjectMemberPage, ProjectPeoplePage, ProjectSettingsPage } from '@/features/projects/ProjectSettingsPages';
 import { TasksPage } from '@/features/tasks/TaskPages';
 import { TaskCreatePage } from '@/features/tasks/TaskCreatePage';
 import { MyWorkPage } from '@/features/tasks/MyWorkPage';
@@ -270,7 +270,6 @@ export const router = createBrowserRouter([
                   { path: 'reports/:reportId', element: <ProjectReportPage /> },
                   { path: 'settings', element: <ProjectSettingsPage /> },
                   { path: 'settings/people', element: <ProjectPeoplePage /> },
-                  { path: 'settings/clients', element: <ProjectClientAccessPage /> },
                   { path: 'settings/people/:userId', element: <ProjectMemberPage /> },
                 ],
               },

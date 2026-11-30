@@ -18,7 +18,6 @@ export const paths = {
   projectMilestones: (id: string) => `/projects/${id}/milestones`,
   projectSettings: (id: string) => `/projects/${id}/settings`,
   projectSettingsPeople: (id: string) => `/projects/${id}/settings/people`,
-  projectSettingsClients: (id: string) => `/projects/${id}/settings/clients`,
   projectMember: (id: string, userId: string) => `/projects/${id}/settings/people/${userId}`,
   projectChangeRequests: (id: string) => `/projects/${id}/change-requests`,
   projectRequirement: (id: string, requirementId: string) => `/projects/${id}/change-requests/requirements/${requirementId}`,

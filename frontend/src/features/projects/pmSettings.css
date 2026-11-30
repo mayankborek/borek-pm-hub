@@ -139,8 +139,6 @@ a.set-person:hover b { text-decoration: underline; }
 
 /* ---- Client access: follows client-access.html ---- */
 .ca { color: #0e1240; }
-.ca-title { margin: 34px 0 0; font-size: 24px; font-weight: 600; }
-.ca-sub { margin-top: 8px; color: #5f6479; font-size: 15px; }
 .ca-panel { margin-top: 17px; background: #fff; border: 1px solid #e0e2ea; }
 .ca-panel header, .ca-panel li { display: grid; grid-template-columns: 1fr 423px; align-items: center; gap: 16px; padding: 0 23px; }
 .ca-panel header { height: 56px; font-size: 15px; font-weight: 600; }
