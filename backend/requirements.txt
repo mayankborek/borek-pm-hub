@@ -15,3 +15,4 @@ PyJWT==2.15.1
 openpyxl==3.1.5  # XLSX task import/export (BB-05)
 defusedxml==0.7.1  # makes openpyxl refuse XML attacks in uploaded workbooks
 fpdf2==2.8.1  # PDF task list export (BB-05)
+phonenumbers==9.0.43  # phone numbers valid per country, stored as E.164 (BE-04)

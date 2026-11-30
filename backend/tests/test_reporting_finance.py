@@ -224,6 +224,7 @@ async def test_stakeholder_lifecycle_without_contact_details_in_the_log(
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["name"] == "Sam Sponsor" and body["email"] == "sam@acme.example"
+    assert body["phone"] == "+4930123456"  # stored as E.164
     url = f"{base}/{body['id']}"
 
     edited = await client.patch(
@@ -257,7 +258,14 @@ async def test_changing_contact_details_keeps_them_out_of_the_log(
 
 
 @pytest.mark.parametrize(
-    "bad", [{"name": ""}, {"name": "x", "phone": "call me"}, {"name": "x", "email": "nope"}]
+    "bad",
+    [
+        {"name": ""},
+        {"name": "x", "phone": "call me"},
+        {"name": "x", "phone": "0151 23456789"},  # no + and country code
+        {"name": "x", "phone": "+1 555"},  # not a real US number
+        {"name": "x", "email": "nope"},
+    ],
 )
 async def test_invalid_stakeholders_are_refused(
     client: httpx.AsyncClient, world: World, bad: dict[str, object]
