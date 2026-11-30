@@ -198,6 +198,7 @@ export function AmNotificationsPage() {
 export function AmPreferencesPage() {
   const { lang, setLang, theme, setTheme, t } = usePrefs();
   const dark = theme === 'dark';
+  const isManager = useIsManager();
   return (
     <Settings title="Preferences" sub="Set the language and appearance for your account.">
       <div className="sect">
@@ -215,7 +216,7 @@ export function AmPreferencesPage() {
         <div className="setrow">
           <b>{t('Dark theme')}</b>
           <div className="tg" style={{ margin: 0 }}>
-            <button className="switch" type="button" role="switch" aria-checked={dark} aria-label={t('Dark theme')} onClick={() => setTheme(dark ? 'light' : 'dark')} />
+            <button className={isManager ? 'switch switch-admin' : 'switch'} type="button" role="switch" aria-checked={dark} aria-label={t('Dark theme')} onClick={() => setTheme(dark ? 'light' : 'dark')} />
           </div>
         </div>
       </div>

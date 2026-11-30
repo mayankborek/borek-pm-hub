@@ -1,7 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useMyPermissions } from '@/features/auth/permissionsApi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import flowLogo from '@/assets/borek-flow-nav-white.svg';
 import solutionsLogo from '@/assets/borek-solutions-nav-white.svg';
@@ -32,9 +31,6 @@ export function ManagerLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { t } = usePrefs();
-  const flags = useMyPermissions().data;
-  const canCreate = !!flags?.create_projects;
-  const myTasks = !!flags?.my_tasks;
   if (!user) return null;
 
   return (
@@ -46,7 +42,6 @@ export function ManagerLayout() {
           </Link>
           <nav className="nav" aria-label={t('Main')}>
             <NavLink to={paths.managerHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
-            {myTasks && <NavLink to={paths.managerMyTasks} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('My tasks')}</NavLink>}
             <NavLink to={paths.managerProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
             <NavLink to={paths.managerTeam} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Team')}</NavLink>
           </nav>
@@ -56,11 +51,6 @@ export function ManagerLayout() {
           <header className="topbar">
             <h2>{t(titleFor(pathname))}</h2>
             <div className="right">
-              {canCreate && (
-                <Link className="cx-btn" to={paths.managerProjectNew}>
-                  + {t('New project')}
-                </Link>
-              )}
               <span className="cp cp-tools">
                 <Notifications />
               </span>
