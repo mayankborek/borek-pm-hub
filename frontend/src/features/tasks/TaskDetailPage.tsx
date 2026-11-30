@@ -502,6 +502,7 @@ export function TaskDetailPage() {
                     <Avatar user={e.c.author} round />
                     <div>
                       <strong>{e.c.author.name}</strong> <span>{stamp(e.c.created_at)}</span>
+                      {e.c.edited_at && <span title={stamp(e.c.edited_at)}>{t('(edited {time})', { time: stamp(e.c.edited_at) })}</span>}
                       {editing?.id === e.c.id ? (
                         <form
                           className="td-composer"

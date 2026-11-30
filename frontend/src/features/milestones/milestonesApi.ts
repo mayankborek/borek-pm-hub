@@ -16,6 +16,8 @@ export interface Milestone {
   owner: { id: string; name: string } | null;
   at_risk: boolean;
   client_visible: boolean;
+  /** What is handed over when the milestone is reached. */
+  deliverable: string | null;
   /** For optimistic locking on PATCH. */
   version: number;
 }
@@ -47,6 +49,7 @@ export interface MilestoneInput {
   owner_id?: string | null;
   at_risk?: boolean;
   client_visible?: boolean;
+  deliverable?: string | null;
 }
 
 export const roadmapKey = (projectId: string) => ['projects', 'roadmap', projectId] as const;

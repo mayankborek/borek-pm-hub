@@ -40,6 +40,8 @@ export interface Project {
   category?: string | null;
   priority?: 'highest' | 'high' | 'medium' | 'low' | 'lowest';
   client_organisation?: { id: string; name: string } | null;
+  /** Only on the detail read (GET /projects/{id}). */
+  members?: { user_id: string; project_role: 'project_lead' | 'developer' }[];
 }
 
 export interface ProjectInput {

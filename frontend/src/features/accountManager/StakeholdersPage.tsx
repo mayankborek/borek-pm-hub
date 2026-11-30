@@ -3,15 +3,16 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { initialsOf } from '@/features/client/format';
 import { useProjectContext } from '@/features/client/ClientProjectLayout';
 import { EmptyCard } from '@/features/client/ui';
-import { StakeholderDialog } from '@/features/client/StakeholderDialog';
+import { RemoveStakeholderDialog, StakeholderDialog } from '@/features/client/StakeholderDialog';
 import type { ClientContact } from '@/features/client/types';
 
-/** Stakeholders tab: the project's contacts. Stakeholders of the register can be added and edited. */
+/** Stakeholders tab: the project's contacts. Stakeholders of the register can be added, edited and removed. */
 export function StakeholdersPage() {
   const { project } = useProjectContext();
   const { t } = usePrefs();
   // `null` = closed, `{}` = adding, a contact = editing it.
   const [dialog, setDialog] = useState<{ person?: ClientContact } | null>(null);
+  const [removing, setRemoving] = useState<ClientContact | null>(null);
 
   return (
     <>
@@ -30,12 +31,18 @@ export function StakeholdersPage() {
                 {t('Edit')}
               </button>
             )}
+            {c.stakeholderId && (
+              <button type="button" className="ad-link am-sh-edit" onClick={() => setRemoving(c)}>
+                {t('Remove')}
+              </button>
+            )}
           </div>
           {c.email ? <a className="am-sh-email" href={`mailto:${c.email}`}>{c.email}</a> : <span className="am-sh-email">–</span>}
           <p className="am-sh-tel">{t('Tel: {phone}', { phone: c.phone || '-' })}</p>
         </article>
       ))}
       {dialog && <StakeholderDialog projectId={project.id} person={dialog.person} onClose={() => setDialog(null)} />}
+      {removing && <RemoveStakeholderDialog projectId={project.id} person={removing} onClose={() => setRemoving(null)} />}
     </>
   );
 }

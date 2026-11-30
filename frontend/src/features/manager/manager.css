@@ -23,6 +23,7 @@
 .mg-foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;font-size:var(--fs-11);opacity:.9}
 .mg-btn{background:#4a50b8;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:var(--fs-11);font-weight:600;cursor:pointer}
 .mg-btn:hover{filter:brightness(1.1)}
+.mg-btns{display:flex;gap:8px}
 @media(max-width:800px){.mg-people{grid-template-columns:1fr}}
 .mg-tabs{display:flex;gap:20px;margin-top:20px;border-bottom:1px solid var(--line,#26324a)}
 .mg-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:inherit;opacity:.7;padding:8px 2px;font-size:var(--fs-13);cursor:pointer}

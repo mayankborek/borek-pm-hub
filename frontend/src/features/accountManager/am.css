@@ -281,3 +281,10 @@
 .am .am-pj-side dl div{display:flex;justify-content:space-between;padding:8px 0;font-size:var(--fs-12)}
 .am .am-pj-side dd{margin:0;font-weight:600}
 @media(max-width:1100px){.am .am-pj{grid-template-columns:1fr}.am .am-pj-grid{grid-template-columns:1fr}}
+
+/* Project actions under the title: status and join (Account Manager role guide). */
+.am .am-actions{display:flex;align-items:flex-end;gap:16px;margin-top:12px;flex-wrap:wrap}
+.am .am-actions label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-11);color:var(--muted)}
+.am .am-actions .input{height:36px;min-width:160px;font-size:var(--fs-12)}
+.am .am-actions .am-member{font-size:var(--fs-12);color:var(--muted);padding-bottom:9px}
+.am .am-sh-edit + .am-sh-edit{margin-left:0}

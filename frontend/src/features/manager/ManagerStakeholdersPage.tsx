@@ -4,18 +4,19 @@ import { initialsOf } from '@/features/client/format';
 import { useProjectContext } from '@/features/client/ClientProjectLayout';
 import { Icon } from '@/features/client/icons';
 import { EmptyCard } from '@/features/client/ui';
-import { StakeholderDialog } from '@/features/client/StakeholderDialog';
+import { RemoveStakeholderDialog, StakeholderDialog } from '@/features/client/StakeholderDialog';
 import type { ClientContact } from '@/features/client/types';
 import './manager.css';
 
 const isBorek = (c: ClientContact) => c.email.toLowerCase().endsWith('@boreksolutions.com');
 
-/** Stakeholders tab (borek_screens.html): a Borek team card and a client contact card. Stakeholders of the register can be added and edited. */
+/** Stakeholders tab (borek_screens.html): a Borek team card and a client contact card. Stakeholders of the register can be added, edited and removed. */
 export function ManagerStakeholdersPage() {
   const { project } = useProjectContext();
   const { t } = usePrefs();
   // `null` = closed, a contact = editing it.
   const [dialog, setDialog] = useState<{ person?: ClientContact } | null>(null);
+  const [removing, setRemoving] = useState<ClientContact | null>(null);
 
   return (
     <>
@@ -52,13 +53,21 @@ export function ManagerStakeholdersPage() {
               <div className="mg-foot">
                 <span>{t(borek ? 'Delivery contact' : 'Client organisation contact')}</span>
                 {c.stakeholderId && (
-                  <button type="button" className="mg-btn" onClick={() => setDialog({ person: c })}>{t('Edit contact')}</button>
+                  <span className="mg-btns">
+                    <button type="button" className="mg-btn" onClick={() => setDialog({ person: c })}>{t('Edit contact')}</button>
+                    <button type="button" className="mg-btn" onClick={() => setRemoving(c)}>{t('Remove')}</button>
+                  </span>
                 )}
               </div>
             </article>
           );
         })}
       </div>
+      {removing && (
+        <div className="mg-dlg">
+          <RemoveStakeholderDialog projectId={project.id} person={removing} onClose={() => setRemoving(null)} />
+        </div>
+      )}
       {dialog && (
         <div className="mg-dlg">
           <StakeholderDialog projectId={project.id} person={dialog.person} onClose={() => setDialog(null)} />

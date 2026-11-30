@@ -6,6 +6,7 @@ import { useClientPortal } from '@/features/client/clientPortalApi';
 import type { ProjectContext } from '@/features/client/ClientProjectLayout';
 import type { ClientProject } from '@/features/client/types';
 import { EmptyCard, PortalPending } from '@/features/client/ui';
+import { AmProjectActions } from './AmProjectActions';
 import '@/features/client/clientPortal.css';
 import '@/features/admin/adminLegacy.css';
 
@@ -74,6 +75,7 @@ export function AmProjectLayout() {
     <div className="am-page">
       <div className="crumb"><Link to={paths.amProjects}>{t('Projects')}</Link> / {project.name}</div>
       <Switcher current={project} projects={data.projects} />
+      <AmProjectActions projectId={project.id} />
       <nav className="tabs" aria-label={t('Project sections')}>
         {tabs.map(([to, label, end]) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t(label)}</NavLink>

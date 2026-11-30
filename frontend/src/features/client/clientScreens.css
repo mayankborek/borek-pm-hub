@@ -373,3 +373,6 @@
   .cr-open-btn{display:inline-flex;align-items:center;height:40px;padding:0 20px;border-radius:6px;background:var(--cx-primary);color:#fff;font-size:var(--fs-13);font-weight:500}
   .cr-foot-line{grid-column:1/-1;color:var(--slate);font-size:var(--fs-12)}
 }
+.cr-addfile{color:var(--blue);text-decoration:underline;cursor:pointer;font-size:var(--fs-13)}
+.cr-addfile input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.cr-addfile:focus-within{outline:2px solid var(--blue);outline-offset:2px}

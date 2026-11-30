@@ -80,3 +80,42 @@ export function StakeholderDialog({ projectId, person, onClose }: { projectId: s
     </Dialog>
   );
 }
+
+/** DELETE /projects/{id}/stakeholders/{stakeholder_id}: removes the contact from the register. */
+function useRemoveStakeholder(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (stakeholderId: string) => api(`/projects/${projectId}/stakeholders/${stakeholderId}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['client-portal'] }),
+  });
+}
+
+/** Asks before removing a stakeholder of the register; stays open with the server's message when it fails. */
+export function RemoveStakeholderDialog({ projectId, person, onClose }: { projectId: string; person: ClientContact; onClose: () => void }) {
+  const { t } = usePrefs();
+  const toast = useToast();
+  const remove = useRemoveStakeholder(projectId);
+  const [error, setError] = useState<string>();
+
+  const submit = () => {
+    setError(undefined);
+    remove.mutate(person.stakeholderId!, {
+      onSuccess: () => {
+        toast.success(t('Stakeholder removed'));
+        onClose();
+      },
+      onError: (err) => setError(describeApiError(err, t('The stakeholder could not be removed.'))),
+    });
+  };
+
+  return (
+    <Dialog title="Remove stakeholder" confirm onClose={onClose} onSubmit={submit}>
+      <p>{t('Remove {name} from the stakeholders of this project?', { name: person.name })}</p>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      <div className="ad-actions">
+        <button type="button" className="ad-btn ad-btn--ghost" onClick={onClose} disabled={remove.isPending}>{t('Cancel')}</button>
+        <button type="submit" className="ad-btn ad-btn--danger" disabled={remove.isPending}>{remove.isPending ? t('Removing…') : t('Remove')}</button>
+      </div>
+    </Dialog>
+  );
+}

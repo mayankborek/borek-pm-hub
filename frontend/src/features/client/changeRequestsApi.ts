@@ -143,6 +143,19 @@ export function useSubmitChangeRequest(projectId: string | undefined) {
   });
 }
 
+/** POST /client/projects/{id}/change-requests/{request_id}/attachments: adds one file to a request already raised. */
+export function useUploadAttachment(projectId: string | undefined, requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      return api<CrAttachment>(`${base(projectId!)}/change-requests/${requestId}/attachments`, { method: 'POST', body: form });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key(projectId, requestId, 'files') }),
+  });
+}
+
 export function useAddComment(projectId: string | undefined, requestId: string) {
   const qc = useQueryClient();
   return useMutation({

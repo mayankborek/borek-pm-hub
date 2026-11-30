@@ -11,6 +11,7 @@ import {
   useAddComment,
   useApiProjectId,
   useAttachments,
+  useUploadAttachment,
   useChangeRequests,
   useComments,
   useShareableMilestones,
@@ -280,6 +281,7 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
   const files = useAttachments(projectId, cr.id);
   const comments = useComments(projectId, cr.id);
   const add = useAddComment(projectId, cr.id);
+  const upload = useUploadAttachment(projectId, cr.id);
   const [reply, setReply] = useState('');
   const open = cr.status === 'pending' || cr.status === 'in_review';
 
@@ -290,6 +292,18 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
       onSuccess: () => setReply(''),
       onError: (err) => toast.error(describeApiError(err, t('Your message could not be sent.'))),
     });
+  };
+
+  const addFiles = async (list: FileList | null) => {
+    const failed: string[] = [];
+    for (const file of Array.from(list ?? [])) {
+      try {
+        await upload.mutateAsync(file);
+      } catch (err) {
+        failed.push(`${file.name} (${describeApiError(err, t('The file could not be uploaded.'))})`);
+      }
+    }
+    if (failed.length) toast.error(t('These files could not be uploaded: {files}', { files: failed.join(', ') }));
   };
 
   const steps: Step[] = [
@@ -335,6 +349,12 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
                 </ul>
               ) : (
                 <span>{t('No files attached')}</span>
+              )}
+              {canReply && (
+                <label className="cr-addfile">
+                  <input type="file" multiple disabled={upload.isPending} onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
+                  {upload.isPending ? t('Uploading…') : t('Add file')}
+                </label>
               )}
             </div>
           </div>

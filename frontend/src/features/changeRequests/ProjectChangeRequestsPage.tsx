@@ -437,7 +437,7 @@ function DiscussionPrep({ cr, projectId, onSend }: { cr: StaffCr; projectId: str
         <textarea value={optionB} onChange={(e) => setOptionB(e.target.value)} rows={2} placeholder={t('How could the team hold the date? For example, defer non-critical items.')} />
       </label>
       <div className="req-actions">
-        <button type="button" className="btn" onClick={send} disabled={save.isPending}>{t('Send for client approval')}</button>
+        <button type="button" className="btn" onClick={send} disabled={save.isPending}>{t('Continue')}</button>
       </div>
     </div>
   );

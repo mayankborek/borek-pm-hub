@@ -122,7 +122,7 @@ function Timeline({ r, onOpen }: { r: Roadmap; onOpen?: (id: string) => void }) 
   );
 }
 
-/** Figma "New milestone": title, phase, status, due date, owner, client visibility. With `milestone` it edits that milestone and can delete it. The backend keeps a single due date per milestone. */
+/** Figma "New milestone": title, phase, status, due date, owner, deliverable, client visibility. With `milestone` it edits that milestone and can delete it. The backend keeps a single due date per milestone. */
 function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: string; r: Roadmap; milestone?: Milestone; onClose: () => void }) {
   const { t } = usePrefs();
   const create = useCreateMilestone(projectId);
@@ -135,6 +135,7 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
     status: milestone?.at_risk ? 'at_risk' : 'planned',
     due_date: milestone?.due_date ?? '',
     owner_id: milestone?.owner?.id ?? '',
+    deliverable: milestone?.deliverable ?? '',
     client_visible: milestone?.client_visible ?? true,
     done: milestone?.done ?? false,
   });
@@ -152,7 +153,7 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.due_date) return setError(t('Enter a title and a date.'));
-    const body = { name: form.name.trim(), due_date: form.due_date, phase_id: form.phase_id || null, owner_id: form.owner_id || null, at_risk: form.status === 'at_risk', client_visible: form.client_visible };
+    const body = { name: form.name.trim(), due_date: form.due_date, phase_id: form.phase_id || null, owner_id: form.owner_id || null, at_risk: form.status === 'at_risk', client_visible: form.client_visible, deliverable: form.deliverable.trim() || null };
     const handlers = { onSuccess: onClose, onError: (err: unknown) => setError(parseApiError(err).message) };
     if (!milestone) return create.mutate(body, handlers);
     // Only what changed goes to the server.
@@ -161,6 +162,7 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
     if (body.due_date !== milestone.due_date) patch.due_date = body.due_date;
     if (body.phase_id !== milestone.phase_id) patch.phase_id = body.phase_id;
     if (body.owner_id !== (milestone.owner?.id ?? null)) patch.owner_id = body.owner_id;
+    if (body.deliverable !== milestone.deliverable) patch.deliverable = body.deliverable;
     if (body.at_risk !== milestone.at_risk) patch.at_risk = body.at_risk;
     if (body.client_visible !== milestone.client_visible) patch.client_visible = body.client_visible;
     if (form.done !== milestone.done) patch.done = form.done;
@@ -192,6 +194,7 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
               {(members.data ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
             </select></div>
         </div>
+        <div className="field"><label htmlFor="ms-deliverable">{t('Deliverable')}</label><textarea id="ms-deliverable" className="input ms-text" rows={3} placeholder={t('What is handed over when the milestone is reached')} value={form.deliverable} onChange={(e) => set('deliverable', e.target.value)} /></div>
         <label className="ms-check"><input type="checkbox" checked={form.client_visible} onChange={(e) => set('client_visible', e.target.checked)} />{t('Visible to the client')}</label>
         {milestone && <label className="ms-check"><input type="checkbox" checked={form.done} onChange={(e) => set('done', e.target.checked)} />{t('Milestone reached')}</label>}
         {confirming && milestone && (
