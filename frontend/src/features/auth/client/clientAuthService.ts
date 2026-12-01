@@ -1,5 +1,4 @@
 import { api, ApiError } from '@/shared/api/client';
-import { ProviderUnavailableError } from '../authService';
 
 export class InvitationUnavailableError extends Error {}
 
@@ -49,9 +48,4 @@ export async function fetchInvitation(token: string): Promise<Invitation> {
     if (e instanceof ApiError && (e.status === 400 || e.status === 404 || e.status === 410)) throw new InvitationUnavailableError();
     throw e;
   }
-}
-
-/** Microsoft verifies the identity; needs the same Entra configuration as staff sign-in, so not available yet. */
-export async function createAccountWithMicrosoft(): Promise<void> {
-  throw new ProviderUnavailableError();
 }

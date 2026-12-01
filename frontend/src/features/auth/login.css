@@ -53,6 +53,7 @@
   .btn[disabled]{background:var(--disabled);cursor:not-allowed}
   .ms{display:block;width:18px;height:18px;flex:none;padding:0;gap:0;border:0;border-radius:0;background:none}
   .ms svg{display:block}
+  .alt{margin:12px 0;font-size:var(--fs-12);line-height:15px;color:var(--l-text-secondary);text-align:center}
   .field{margin-top:16px}
   .field:first-of-type{margin-top:20px}
   label{display:block;font-size:var(--fs-11);line-height:16px;font-weight:600;margin-bottom:4px;color:var(--l-navy)}

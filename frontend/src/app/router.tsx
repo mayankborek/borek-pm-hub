@@ -7,7 +7,6 @@ import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { ClientLoginPage } from '@/features/auth/client/ClientLoginPage';
 import {
   ClientAccessUnavailablePage,
-  ClientAccountReadyPage,
   ClientCreateAccountPage,
   ClientInvitePage,
 } from '@/features/auth/client/ClientPages';
@@ -78,7 +77,7 @@ export const router = createBrowserRouter([
       { path: 'client/invitation', element: <ClientInvitePage /> },
       { path: 'client/invitation/:token', element: <ClientInvitePage /> },
       { path: 'client/create-account', element: <ClientCreateAccountPage /> },
-      { path: 'client/account-ready', element: <ClientAccountReadyPage /> },
+      { path: 'client/account-ready', element: <ClientCreateAccountPage /> },
       { path: 'client/access-unavailable', element: <ClientAccessUnavailablePage /> },
     ],
   },

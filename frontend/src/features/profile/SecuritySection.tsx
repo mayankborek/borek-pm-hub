@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { api } from '@/shared/api/client';
 import { useAuth } from '@/features/auth/AuthContext';
+import { usePasswordReset } from '@/features/auth/authConfig';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import './securitySection.css';
 
@@ -34,7 +35,10 @@ export function SecuritySection() {
   const [open, setOpen] = useState<Which | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ text: string; error?: boolean }>({ text: '' });
+  const resetAvailable = usePasswordReset();
   if (!user) return null;
+  // Microsoft accounts have no password here, and a reset needs the server to be able to send email.
+  const showReset = resetAvailable && user.signInMethod === 'password';
 
   const show = (w: Which) => {
     setStatus({ text: '' });
@@ -59,6 +63,7 @@ export function SecuritySection() {
 
   return (
     <div className="sec">
+      {showReset && (<>
       <div className="sec-password">
         <h3>{t('Password')}</h3>
         <p className="sec-d">{t('Start a secure password reset for your account.')}</p>
@@ -71,6 +76,7 @@ export function SecuritySection() {
         </div>
       </div>
       <hr />
+      </>)}
       <div className="sec-session">
         <div>
           <h3>{t('Current session')}</h3>
@@ -80,10 +86,10 @@ export function SecuritySection() {
       </div>
       <p className={status.error ? 'sec-status err' : 'sec-status'} role="status">{status.text}</p>
 
-      <SecDialog open={open === 'reset'} title={t('Reset your password')} text={t('We’ll start a secure password reset for your account.')} onClose={() => setOpen(null)}>
+      {showReset && <SecDialog open={open === 'reset'} title={t('Reset your password')} text={t('We’ll start a secure password reset for your account.')} onClose={() => setOpen(null)}>
         <button type="button" className="sec-secondary" onClick={() => setOpen(null)}>{t('Close')}</button>
         <button type="button" className="sec-primary" disabled={busy} onClick={() => void sendReset()}>{t(busy ? 'Sending…' : 'Send reset instructions')}</button>
-      </SecDialog>
+      </SecDialog>}
       <SecDialog open={open === 'logout'} title={t('Log out?')} text={t('This ends your current session on this device.')} onClose={() => setOpen(null)}>
         <button type="button" className="sec-secondary" onClick={() => setOpen(null)}>{t('Cancel')}</button>
         <button type="button" className="sec-primary" onClick={logOut}>{t('Log out')}</button>

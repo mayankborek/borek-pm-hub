@@ -255,6 +255,8 @@ export const DE: Record<string, string> = {
   'Delete “{name}”? Its {n} tasks will move to “{target}”.': '„{name}“ löschen? Die {n} Aufgaben werden nach „{target}“ verschoben.',
   'Delete “{name}”?': '„{name}“ löschen?',
   'Drag to reorder': 'Zum Umsortieren ziehen',
+  'Link emailed to {email}.': 'Link per E-Mail an {email} gesendet.',
+  'You can also send it yourself: on mail or on Teams.': 'Sie können ihn auch selbst senden: per E-Mail oder in Teams.',
   'Due {date}': 'Fällig {date}',
   '+ Add task': '+ Aufgabe hinzufügen',
   'Showing {n} of {total} tasks': '{n} von {total} Aufgaben angezeigt',

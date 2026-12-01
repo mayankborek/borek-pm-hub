@@ -165,7 +165,7 @@ export function AdminUsersPage() {
       {adding === 'employee' && <NewEmployeeModal onClose={() => setAdding(null)} onCreated={(c) => { setAdding(null); setLink(c); }} />}
       {adding === 'invite' && <InviteMemberModal onClose={() => setAdding(null)} onCreated={(c) => { setAdding(null); setLink(c); }} />}
       {selected && <AccountModal key={selected.id} user={selected} onClose={() => navigate(paths.adminUsers)} onLink={setLink} />}
-      {link && <ShareLinkModal name={link.user.name} email={link.user.email} url={link.invite.url} expiresAt={link.invite.expires_at} onClose={() => setLink(null)} />}
+      {link && <ShareLinkModal name={link.user.name} email={link.user.email} url={link.invite.url} expiresAt={link.invite.expires_at} emailed={link.invite.emailed} onClose={() => setLink(null)} />}
     </main>
   );
 }
@@ -374,7 +374,7 @@ function AccountModal({ user, onClose, onLink }: { user: AdminUser; onClose: () 
       <div className="bf-acc">
         <span>{t('Account access')}</span>
         <button type="button" className="bf-btn danger" disabled={busy} onClick={user.is_active ? () => setConfirming(true) : toggle}>{t(user.is_active ? 'Deactivate' : 'Activate')}</button>
-        <button type="button" className="bf-btn" disabled={busy} onClick={signIn}>{t('Manage sign-in')}</button>
+        {!user.microsoft_sign_in && <button type="button" className="bf-btn" disabled={busy} onClick={signIn}>{t('Manage sign-in')}</button>}
       </div>
       {error && <p className="bf-error" role="alert">{error}</p>}
       <div className="foot">

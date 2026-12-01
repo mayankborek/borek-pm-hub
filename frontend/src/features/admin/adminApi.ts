@@ -16,6 +16,8 @@ export interface AdminUser {
   organisation: { id: string; name: string } | null;
   password_set: boolean;
   invite_pending: boolean;
+  /** Signs in with Microsoft: no password and no sign-in links. */
+  microsoft_sign_in?: boolean;
   projects: { id: string; code: string; name: string }[];
 }
 
@@ -30,7 +32,7 @@ interface AdminUserList {
 /** Shown to the administrator once: the server never returns the link again. */
 export interface CreatedUser {
   user: AdminUser;
-  invite: { url: string; expires_at: string };
+  invite: { url: string; expires_at: string; emailed?: boolean };
 }
 
 export interface UserInput {

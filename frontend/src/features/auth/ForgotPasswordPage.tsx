@@ -2,6 +2,7 @@ import { useLayoutEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { api } from '@/shared/api/client';
+import { useAuthConfig } from './authConfig';
 import borekLogo from '@/assets/borek-logo.png';
 import heroArt from '@/assets/login-hero.jpg';
 import './login.css';
@@ -15,6 +16,9 @@ export function ForgotPasswordPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const config = useAuthConfig();
+  // Not offered until the server can send the email.
+  const unavailable = config.isSuccess && config.data.password_reset !== true;
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -58,7 +62,12 @@ export function ForgotPasswordPage() {
 
         <main className="panel">
           <div className="form-wrap" aria-busy={busy}>
-            {sent ? (
+            {unavailable ? (
+              <>
+                <h2>Password reset isn’t available</h2>
+                <p className="sub">Ask your workspace administrator for a new sign-in link.</p>
+              </>
+            ) : sent ? (
               <>
                 <h2>Check your email</h2>
                 <p className="sub">If an account exists for this email, you’ll receive a password reset link.</p>
