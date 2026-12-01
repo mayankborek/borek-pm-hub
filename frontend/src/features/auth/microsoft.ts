@@ -1,4 +1,4 @@
-import { InteractionRequiredAuthError, PublicClientApplication } from '@azure/msal-browser';
+import type { PublicClientApplication } from '@azure/msal-browser';
 import { hasMicrosoftSession, setApiToken, setTokenRefresher } from '@/shared/api/client';
 import { loadAuthConfig } from './authConfig';
 import { fetchMe } from './authService';
@@ -12,8 +12,10 @@ function getApp() {
   appPromise ??= (async () => {
     const cfg = (await loadAuthConfig()).microsoft;
     if (!cfg) throw new Error('Microsoft sign-in is not configured');
+    // Loaded only here, so people who never use Microsoft sign-in never download MSAL.
+    const { PublicClientApplication } = await import('@azure/msal-browser');
     const app = new PublicClientApplication({
-      auth: { clientId: cfg.client_id, authority: cfg.authority, redirectUri: `${window.location.origin}/` },
+      auth: { clientId: cfg.client_id, authority: cfg.authority, redirectUri: window.location.origin },
       cache: { cacheLocation: 'sessionStorage' },
     });
     await app.initialize();
@@ -33,7 +35,7 @@ export async function acquireMicrosoftToken(): Promise<string | null> {
   try {
     return (await app.acquireTokenSilent({ scopes, account })).accessToken;
   } catch (e) {
-    if (e instanceof InteractionRequiredAuthError) return null;
+    if ((e as Error).name === 'InteractionRequiredAuthError') return null;
     throw e;
   }
 }

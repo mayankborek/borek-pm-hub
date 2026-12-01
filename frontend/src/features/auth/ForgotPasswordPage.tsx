@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { paths } from '@/app/routes';
-import { api } from '@/shared/api/client';
+import { api, ApiError, describeApiError } from '@/shared/api/client';
 import { useAuthConfig } from './authConfig';
 import borekLogo from '@/assets/borek-logo.png';
 import heroArt from '@/assets/login-hero.jpg';
@@ -35,8 +35,8 @@ export function ForgotPasswordPage() {
       // The answer is the same whether or not the address has an account.
       await api<void>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email: email.trim() }) });
       setSent(true);
-    } catch {
-      setError('We couldn’t send the link. Try again in a moment.');
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 429 ? describeApiError(e, 'Too many attempts.') : 'We couldn’t send the link. Try again in a moment.');
     } finally {
       setBusy(false);
     }
