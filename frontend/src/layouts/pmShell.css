@@ -41,6 +41,9 @@
 :root[data-theme=dark] .shell.pm .topbar .cp-usermenu-wrap > button.user[aria-expanded=true] { background: var(--surface-2); }
 .shell.pm .topbar .cp-usermenu-wrap > button.user::after { content: ""; width: 6px; height: 6px; margin: -3px 4px 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); opacity: .6; }
 .shell.pm .topbar .cp-usermenu-wrap > button.user[aria-expanded=true]::after { margin-top: 3px; transform: rotate(-135deg); }
+.shell.pm .topbar .cp-bell { width: 36px; height: 36px; padding: 0; background: none; border: 0; border-radius: 50%; color: inherit; cursor: pointer; }
+.shell.pm .topbar .cp-bell:hover { background: #e8eaf3; }
+:root[data-theme=dark] .shell.pm .topbar .cp-bell:hover { background: var(--surface-2); }
 .shell.pm .cp-menu,
 .shell.pm .cp-notif { border-radius: var(--pm-r-panel); box-shadow: 0 12px 32px rgba(13, 18, 64, .16); }
 .shell.pm .cp-menu { top: calc(100% + 10px); }
@@ -80,7 +83,7 @@
 .shell.pm .proj-eyebrow { font-size: var(--fs-12); font-weight: 500; color: #0b4fa0; }
 :root[data-theme=dark] .shell.pm .proj-eyebrow { color: var(--link); }
 .shell.pm .project-head .page-header { min-height: 0; }
-.shell.pm .project-head .page-title { margin: 2px 0 0; font-size: var(--fs-28); font-weight: 600; letter-spacing: -.2px; line-height: 1.2; }
+.shell.pm .project-head .page-title { margin: 2px 0 0; font-size: var(--fs-20); font-weight: 600; letter-spacing: -.2px; line-height: 1.2; }
 .shell.pm .project-head .btn { height: 38px; }
 .shell.pm .tabs { gap: 16px; margin: 30px 0 28px; font-size: var(--fs-15); }
 .shell.pm .tab { padding: 0; border-bottom: 0; font-size: var(--fs-15); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
