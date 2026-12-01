@@ -31,9 +31,15 @@ def invite_url(token: str, settings: Settings) -> str:
 
 
 async def issue_invite(
-    session: AsyncSession, user: User, created_by: User, settings: Settings
+    session: AsyncSession,
+    user: User,
+    created_by: User | None,
+    settings: Settings,
+    valid_for: timedelta | None = None,
 ) -> tuple[str, datetime]:
-    """Make a new link for `user`; any older unused link stops working. Does not commit."""
+    """Make a new link for `user`; any older unused link stops working. Does not commit.
+    `created_by` is None for a link the person asked for themselves (forgot password); then
+    `valid_for` is short."""
     if user.external_id is not None:
         raise use_microsoft_sign_in()  # signs in with Microsoft: never a password here
     now = datetime.now(UTC)
@@ -47,13 +53,13 @@ async def issue_invite(
         .values(revoked_at=now)
     )
     token = secrets.token_urlsafe(32)
-    expires_at = now + timedelta(days=settings.invite_valid_days)
+    expires_at = now + (valid_for or timedelta(days=settings.invite_valid_days))
     session.add(
         UserInvite(
             user_id=user.id,
             token_hash=hash_token(token),
             expires_at=expires_at,
-            created_by=created_by.id,
+            created_by=created_by.id if created_by else None,
         )
     )
     await session.flush()

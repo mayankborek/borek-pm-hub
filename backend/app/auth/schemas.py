@@ -44,8 +44,16 @@ class MicrosoftConfigOut(BaseModel):
 class AuthConfigOut(BaseModel):
     dev_user_picker: bool
     password_sign_in: bool
+    # "Forgot password" (POST /auth/forgot-password) works: show the link on the sign-in page.
+    password_reset: bool
     microsoft_sign_in: bool
     microsoft: MicrosoftConfigOut | None
+
+
+class ForgotPasswordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
 
 
 class LoginIn(BaseModel):

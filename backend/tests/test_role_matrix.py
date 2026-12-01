@@ -83,6 +83,7 @@ NO_ROLE_RULE = {
     ("GET", "/auth/me"),
     ("GET", "/me/permissions"),  # any signed-in user: their own role matrix row
     ("POST", "/auth/login"),
+    ("POST", "/auth/forgot-password"),  # public: emails a reset link
     ("POST", "/auth/accept-invite"),
     ("POST", "/auth/invite-info"),
     ("POST", "/auth/change-password"),

@@ -2,12 +2,14 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy import func, select
 
+from app.audit.service import record_audit
 from app.auth.dependencies import CurrentUser
+from app.auth.emails import reset_email
 from app.auth.events import email_hash, security_event
-from app.auth.invites import accept_invite, usable_invite
+from app.auth.invites import accept_invite, invite_url, issue_invite, usable_invite
 from app.auth.providers.entra import use_microsoft_sign_in
 from app.auth.rate_limit import SlidingWindowLimiter, client_ip
 from app.auth.schemas import (
@@ -15,6 +17,7 @@ from app.auth.schemas import (
     AcceptInviteOut,
     AuthConfigOut,
     ChangePasswordIn,
+    ForgotPasswordIn,
     InviteInfoIn,
     InviteInfoOut,
     LoginIn,
@@ -31,6 +34,7 @@ from app.auth.security import (
     verify_password,
 )
 from app.common.enums import GLOBAL_ROLE_LABELS, GlobalRole
+from app.core import mail
 from app.core.config import Settings, get_settings
 from app.core.database import SessionDep
 from app.core.errors import AppError
@@ -61,6 +65,7 @@ async def auth_config(settings: Annotated[Settings, Depends(get_settings)]) -> A
     return AuthConfigOut(
         dev_user_picker=settings.auth_mode == "dev",
         password_sign_in=settings.password_sign_in,
+        password_reset=settings.password_reset_available,
         microsoft_sign_in=settings.microsoft_sign_in,
         microsoft=microsoft,
     )
@@ -179,6 +184,52 @@ async def login(
     token, expires_in = create_access_token(user.id, settings, user.token_version)
     security_event("login_succeeded", request, level=logging.INFO, user_id=user.id)
     return LoginOut(access_token=token, expires_in=expires_in, user=_to_user_out(user))
+
+
+# Reset emails per address per hour.
+RESET_EMAILS_PER_HOUR = 3
+
+
+@router.post("/forgot-password", status_code=204)
+async def forgot_password(
+    body: ForgotPasswordIn,
+    request: Request,
+    session: SessionDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+    background: BackgroundTasks,
+) -> Response:
+    """Public. Emails a one-use link to choose a new password, valid `PASSWORD_RESET_MINUTES`
+    (60). Always 204, whether or not the email has an account, so the answer tells nothing.
+    Only password accounts get a link: Microsoft accounts reset their password at Microsoft,
+    deactivated accounts get nothing. A new link replaces older unused links of the person.
+    404 when this installation cannot send email (`password_reset` false in GET /auth/config).
+    Shares the sign-in rate limit per client IP; at most 3 emails per address per hour."""
+    if not settings.password_reset_available:
+        raise AppError(404, "NOT_FOUND", "Not found.")
+    _check_rate_limit(request, settings)
+    email = body.email.strip().lower()
+    reset_limiter: SlidingWindowLimiter = request.app.state.reset_limiter
+    if reset_limiter.hit(email_hash(email), RESET_EMAILS_PER_HOUR) is not None:
+        security_event("password_reset_limited", request, email_hash=email_hash(email))
+        return Response(status_code=204)
+    user = await session.scalar(select(User).where(func.lower(User.email) == email))
+    if user is None or not user.is_active or user.external_id is not None:
+        reason = "unknown_email" if user is None else "not_a_password_account"
+        security_event(
+            "password_reset_skipped", request, reason=reason, email_hash=email_hash(email)
+        )
+        return Response(status_code=204)
+    token, _ = await issue_invite(
+        session, user, None, settings, timedelta(minutes=settings.password_reset_minutes)
+    )
+    record_audit(session, None, "user.password_reset_requested", "user", user.id)
+    await session.commit()
+    url = invite_url(token, settings)
+    background.add_task(
+        mail.send, reset_email(user, url, settings.password_reset_minutes), settings
+    )
+    security_event("password_reset_requested", request, level=logging.INFO, user_id=user.id)
+    return Response(status_code=204)
 
 
 @router.post("/accept-invite", response_model=AcceptInviteOut)

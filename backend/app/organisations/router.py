@@ -4,11 +4,11 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import CurrentUser
-from app.auth.invites import invite_url
+from app.auth.emails import send_invite
 from app.auth.permissions import Action, require
 from app.common.enums import OrganisationType
 from app.common.validation import PageParam, PageSizeParam
@@ -45,11 +45,14 @@ async def _with_invite(
     user: User,
     token: str,
     expires_at: datetime,
+    background: BackgroundTasks,
+    actor: User,
 ) -> OrganisationMemberCreatedOut:
     response.headers["Cache-Control"] = "no-store"  # the link works once: keep it out of caches
+    link = send_invite(background, settings, user, token, expires_at, actor)
     return OrganisationMemberCreatedOut(
         member=(await members.to_out(session, [user]))[0],
-        invite=MemberInviteOut(url=invite_url(token, settings), expires_at=expires_at),
+        invite=MemberInviteOut(url=link.url, expires_at=link.expires_at, emailed=link.emailed),
     )
 
 
@@ -86,6 +89,7 @@ async def create_organisation(
     user: CurrentUser,
     session: SessionDep,
     response: Response,
+    background: BackgroundTasks,
     settings: SettingsDep,
 ) -> OrganisationCreatedOut:
     """Set up a client in one call: details, Account Managers, optional PM and the first client
@@ -96,7 +100,11 @@ async def create_organisation(
     out = (await service.to_out(session, [organisation]))[0]
     contacts: list[OrganisationMemberCreatedOut] = []
     for person, token, expires_at in created:
-        contacts.append(await _with_invite(session, response, settings, person, token, expires_at))
+        contacts.append(
+            await _with_invite(
+                session, response, settings, person, token, expires_at, background, user
+            )
+        )
     return OrganisationCreatedOut(**out.model_dump(), contacts_created=contacts)
 
 
@@ -183,6 +191,7 @@ async def add_member(
     session: SessionDep,
     settings: SettingsDep,
     response: Response,
+    background: BackgroundTasks,
 ) -> OrganisationMemberCreatedOut:
     """Creates a `client` account in this organisation and its invite link at once (shown only
     once; no email is sent yet). Clients see nothing in the hub until the client views exist."""
@@ -190,7 +199,9 @@ async def add_member(
     member, token, expires_at = await members.add_member(
         session, user, organisation_id, body, settings
     )
-    return await _with_invite(session, response, settings, member, token, expires_at)
+    return await _with_invite(
+        session, response, settings, member, token, expires_at, background, user
+    )
 
 
 @router.post(
@@ -203,13 +214,16 @@ async def renew_member_invite(
     session: SessionDep,
     settings: SettingsDep,
     response: Response,
+    background: BackgroundTasks,
 ) -> OrganisationMemberCreatedOut:
     """A new invite link (for example after the first expired); older unused links stop working."""
     require(user, Action.ORGANISATION_MANAGE)
     member, token, expires_at = await members.renew_invite(
         session, user, organisation_id, user_id, settings
     )
-    return await _with_invite(session, response, settings, member, token, expires_at)
+    return await _with_invite(
+        session, response, settings, member, token, expires_at, background, user
+    )
 
 
 @router.delete("/{organisation_id}/members/{user_id}", response_model=OrganisationMemberOut)
