@@ -227,6 +227,9 @@ def is_account_manager(user: User) -> bool:
 
 # The role given to contacts added to a client organisation.
 CLIENT_CONTACT_ROLE = GlobalRole.CLIENT
+# A Borek staff member signing in with Microsoft for the first time: no projects, the
+# administrator raises the role later (Mayank 30.11.2026).
+NEW_MICROSOFT_STAFF_ROLE = GlobalRole.DEVELOPER
 
 
 def is_client(user: User) -> bool:

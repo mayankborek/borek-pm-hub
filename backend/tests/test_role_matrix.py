@@ -78,6 +78,7 @@ LIST_USERS = PROJECT_PEOPLE | ACCOUNT_MANAGERS
 
 # No role rule to test: open to everyone, or to anyone signed in.
 NO_ROLE_RULE = {
+    ("GET", "/auth/config"),  # public: which sign-in methods the frontend shows
     ("GET", "/auth/dev-users"),
     ("GET", "/auth/me"),
     ("GET", "/me/permissions"),  # any signed-in user: their own role matrix row

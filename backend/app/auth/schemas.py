@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -26,7 +26,26 @@ class MembershipOut(BaseModel):
 
 class MeOut(UserOut):
     is_active: bool
+    # "microsoft": signs in with Microsoft and has no password here (hide password fields).
+    sign_in_method: Literal["microsoft", "password"]
     memberships: list[MembershipOut]
+
+
+class MicrosoftConfigOut(BaseModel):
+    """What MSAL needs: PublicClientApplication({auth: {clientId, authority}}), then
+    loginPopup / acquireTokenSilent with `scopes`."""
+
+    tenant_id: str
+    client_id: str
+    authority: str
+    scopes: list[str]
+
+
+class AuthConfigOut(BaseModel):
+    dev_user_picker: bool
+    password_sign_in: bool
+    microsoft_sign_in: bool
+    microsoft: MicrosoftConfigOut | None
 
 
 class LoginIn(BaseModel):

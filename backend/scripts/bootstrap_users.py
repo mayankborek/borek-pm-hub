@@ -1,5 +1,5 @@
 """Make sure one administrator, one PM and one developer account exist, with passwords, for
-AUTH_MODE=local.
+the password sign-in (AUTH_MODE=local or entra).
 
 Safe to run on every start: it only creates what is missing and never changes other data.
 Passwords come from the environment (never from the code); a missing or short password skips
@@ -10,6 +10,14 @@ that account.
   BOOTSTRAP_MANAGER_EMAIL / BOOTSTRAP_MANAGER_PASSWORD   (default email qa.manager@borek.test)
   BOOTSTRAP_PM_EMAIL / BOOTSTRAP_PM_PASSWORD     (default email qa.pm@borek.test)
   BOOTSTRAP_DEV_EMAIL / BOOTSTRAP_DEV_PASSWORD   (default email qa.dev@borek.test)
+  BOOTSTRAP_BREAKGLASS_EMAIL / BOOTSTRAP_BREAKGLASS_PASSWORD   (no default: skipped unless set)
+      An emergency administrator with a password, for when Microsoft sign-in is broken. Use an
+      address that is NOT a Microsoft account of the Borek tenant (it would be linked to
+      Microsoft and lose its password). Keep the password in a safe place.
+
+With AUTH_MODE=entra the administrator may have no password: set only BOOTSTRAP_ADMIN_EMAIL to
+your Borek Microsoft email; the account is linked on your first Microsoft sign-in. Accounts
+that are linked to Microsoft never get a password from this script.
   --reset-passwords   also set the password of accounts that already exist
 
 The administrator is the first account of a real installation: it creates everyone else through
@@ -67,6 +75,14 @@ ACCOUNTS = [
         "qa.manager@borek.test",
         "BOOTSTRAP_MANAGER_PASSWORD",
     ),
+    (
+        uuid.UUID("00000000-0000-4000-8000-000000000024"),
+        "Emergency Administrator",
+        GlobalRole.ADMIN,
+        "BOOTSTRAP_BREAKGLASS_EMAIL",
+        "",
+        "BOOTSTRAP_BREAKGLASS_PASSWORD",
+    ),
 ]
 
 
@@ -75,13 +91,34 @@ async def ensure_accounts(
 ) -> list[str]:
     """Create the missing accounts; returns one line per account saying what happened."""
     report: list[str] = []
+    microsoft = env.get("AUTH_MODE", "").strip().lower() == "entra"
     for user_id, name, role, email_var, default_email, password_var in ACCOUNTS:
         email = env.get(email_var, default_email).strip().lower()
         password = env.get(password_var, "")
-        if len(password) < MIN_PASSWORD_LENGTH:
-            report.append(f"skipped {email}: set {password_var} ({MIN_PASSWORD_LENGTH}+ chars)")
+        if not email:
+            report.append(f"skipped {email_var}: not set")
             continue
         user = await session.scalar(select(User).where(func.lower(User.email) == email))
+        if len(password) < MIN_PASSWORD_LENGTH:
+            if microsoft and email_var == "BOOTSTRAP_ADMIN_EMAIL" and not password:
+                if user is None:  # signs in with Microsoft; linked on the first sign-in
+                    session.add(
+                        User(
+                            id=user_id,
+                            name=env.get("BOOTSTRAP_ADMIN_NAME", name).strip() or name,
+                            email=email,
+                            global_role=role.value,
+                        )
+                    )
+                    report.append(f"created {email} ({role.value}), signs in with Microsoft")
+                else:
+                    report.append(f"kept {email}")
+                continue
+            report.append(f"skipped {email}: set {password_var} ({MIN_PASSWORD_LENGTH}+ chars)")
+            continue
+        if user is not None and user.external_id is not None:
+            report.append(f"kept {email}: signs in with Microsoft, no password")
+            continue
         if user is None:
             session.add(
                 User(

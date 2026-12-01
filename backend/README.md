@@ -27,7 +27,7 @@ flowchart LR
         RT --> SV["Service layer<br/>business rules"]
     end
 
-    ENTRA["Entra ID<br/>later, 501 stub"] -.-> AU
+    ENTRA["Microsoft Entra ID<br/>staff sign-in"] -.-> AU
     SV -- "SQL" --> PG[("PostgreSQL 16<br/>constraints")]
 
     style CAN fill:#f6e3dc,stroke:#bf4520
@@ -37,7 +37,7 @@ flowchart LR
 | Folder | Role |
 |---|---|
 | `app/main.py`, `app/api.py` | Create the app; mount routers under `/api/v1` |
-| `app/auth/` | `dependencies.py` (current user), `providers/dev.py` (Phase 1 login), `providers/entra.py` (stub), `permissions.py` (`can()`) |
+| `app/auth/` | `dependencies.py` (current user), `providers/dev.py` (Phase 1 login), `providers/entra.py` (Microsoft sign-in, staff), `permissions.py` (`can()`) |
 | `app/projects/` | `router.py` (HTTP + permission checks), `service.py` (rules), `models.py`, `schemas.py` |
 | `app/tasks/` | `router.py` (statuses, tasks, assignment, `/me/tasks`), `service.py` (task rules, filters, board, assignment), `statuses.py` (per-project statuses), `models.py`, `schemas.py` |
 | `app/tasks/details*.py` | Task history, comments (with @mentions), attachments and links |
@@ -77,7 +77,7 @@ erDiagram
         varchar_200 name
         varchar_320 email UK
         varchar_20 global_role "pm or developer"
-        varchar_128 external_id UK "Entra ID, later"
+        varchar_128 external_id UK "Microsoft object ID"
         boolean is_active
     }
     projects {
@@ -175,7 +175,7 @@ docker compose up --build
 |---|---|---|
 | `dev` | Pick a seeded user; no password (header `X-Dev-User-Id`). | Local only. The app refuses to start with it when `ENVIRONMENT=production`. |
 | `local` | Email + password. `POST /auth/login` returns a bearer token (Argon2 hashes, 5 wrong passwords lock the account for 15 minutes). Needs `SECRET_KEY` (32+ characters). | Staging, pilot, and for people outside the Microsoft tenant. |
-| `entra` | Microsoft Entra ID. Not built yet (returns 501). | Later. |
+| `entra` | Microsoft sign-in for Borek staff plus email + password for everyone else (clients, outside people, break-glass admin). Needs `ENTRA_TENANT_ID`, `ENTRA_API_CLIENT_ID`, `ENTRA_SPA_CLIENT_ID` and `SECRET_KEY`; see architecture doc 6.2. | Dev site, then live. |
 
 **QA accounts (one Manager, one PM, one developer).** Set `BOOTSTRAP_MANAGER_PASSWORD`,
 `BOOTSTRAP_PM_PASSWORD` and `BOOTSTRAP_DEV_PASSWORD` (12+ characters, your own choice) in

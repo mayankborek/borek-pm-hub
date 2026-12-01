@@ -196,10 +196,23 @@ You asked for no authentication in Phase 1: the login button just opens the main
 |---|---|---|
 | `dev` | Local development only | `X-Dev-User-Id` header, no password. The app refuses to start with it when `ENVIRONMENT=production`. |
 | `local` | Staging, pilot, and people **outside** the Microsoft tenant (later: clients), plus the QA accounts | `POST /auth/login` `{email, password}` returns `{access_token, token_type, expires_in, user}`. The frontend sends `Authorization: Bearer <token>`. Argon2 hashes, HS256 JWT (8 h, `SECRET_KEY` of 32+ characters is required), one generic error for every failure, lockout after repeated failures. |
-| `entra` | Staff, later | Microsoft Entra ID. Not built (501). |
+| `entra` | Live and dev site (from 30.11.2026) | Microsoft sign-in for Borek staff **and** the `local` password sign-in for everyone else, side by side. See 6.2. |
 
 Accounts are created by hand with SQL (hash from `python -m scripts.hash_password`); there is no sign-up, email, password-reset flow or admin UI in Phase 1. `python -m scripts.bootstrap_users` creates one QA PM and one QA developer from environment variables (`BOOTSTRAP_*`), and `docker compose up` runs it on every start. Tokens cannot be revoked before they expire, but deactivating a user (`is_active = false`) blocks them at once. A later change can allow `entra` and `local` side by side (try the bearer token issuer, then fall back); routers, services and `can()` do not change. **Scope addition: tell the PM.**
 
+
+### 6.2 Update 30.11.2026: Microsoft sign-in (`AUTH_MODE=entra`)
+
+Decided by Mayank: Microsoft sign-in is for **internal Borek people only**; clients always get an email account (invite link + password) and can never sign in with Microsoft.
+
+- **Token flow.** The frontend signs in with MSAL (app registration "Borek Flow Web", single-page app) and asks for the scope `api://<API client ID>/access_as_user` of the app registration "Borek Flow API" (access token version 2). It sends that access token as `Authorization: Bearer`. `GET /api/v1/auth/config` (public) gives the frontend the tenant, client ID, authority and scopes, so one frontend build works everywhere.
+- **Both methods on one API.** `get_current_user()` reads the token's issuer without checking it: our own issuer (`borek-pm-hub`) goes to the password checker, anything else to `providers/entra.py`. Each checker verifies everything itself.
+- **Checks.** RS256 signature with Microsoft's published keys (cached, fetched again when a new key ID appears), issuer `https://login.microsoftonline.com/<tenant>/v2.0`, `tid` = Borek's tenant, `aud` = API client ID or `api://<client ID>`, expiry (60 s leeway), and the delegated scope `access_as_user` (app-only tokens are refused). Keys not reachable: 503 `SIGN_IN_UNAVAILABLE`.
+- **Mapping to a user.** By `oid` in `users.external_id`; else once by email (`email` claim, else `preferred_username`): the existing account is linked, its password and open invite links are removed and older password sessions end; else a new account is created as **Developer with no projects** (the administrator raises the role later). Client accounts get 403 `USE_PASSWORD_SIGN_IN` and are never linked or created. Deactivated accounts get 401. Linking and creating write audit events (`user.microsoft_linked`, `user.created` with `via: microsoft`).
+- **No password for Microsoft accounts.** `POST /auth/change-password` and any invite link for them: 409 `USE_MICROSOFT_SIGN_IN`. `POST /auth/login` with the email of a linked account also returns 409 `USE_MICROSOFT_SIGN_IN`, so the person is told to use the Microsoft button (Mayank 30.11.2026: simple beats hiding which emails are staff accounts). `GET /auth/me` returns `sign_in_method` (`microsoft` | `password`); the admin user list returns `microsoft_sign_in`.
+- **Sign-out.** Microsoft tokens cannot be ended by `POST /auth/logout` (they expire after about an hour); the frontend signs out of MSAL. Deactivating a user still blocks them at once.
+- **Settings.** `ENTRA_TENANT_ID`, `ENTRA_API_CLIENT_ID`, `ENTRA_SPA_CLIENT_ID` (all required in this mode, the app refuses to start otherwise), optional `ENTRA_API_SCOPE`; `SECRET_KEY` stays required for the password sign-in. None of the Entra values is a secret.
+- **Bootstrap.** With `AUTH_MODE=entra`, `BOOTSTRAP_ADMIN_EMAIL` without a password creates the first administrator, linked on their first Microsoft sign-in. `BOOTSTRAP_BREAKGLASS_EMAIL` / `_PASSWORD` creates an emergency administrator with a password (an address outside the Microsoft tenant). Linked accounts never get a password from the script.
 ---
 
 ## 7. Data model (Phase 1)
