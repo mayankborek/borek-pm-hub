@@ -66,6 +66,7 @@ export function Notifications() {
             <span>{t('{n} unread', { n: unread })}</span>
             <button type="button" onClick={() => feed.markAllRead()}>{t('Mark all as read')}</button>
           </div>
+          {items.length === 0 && <p className="cp-notif-sub">{t('No notifications yet.')}</p>}
           <ul className="cp-notif-list">
             {items.map((n) => (
               <li key={n.id}>

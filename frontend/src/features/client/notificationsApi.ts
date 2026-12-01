@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import { paths } from '@/app/routes';
+import { ago } from '@/features/developer/devNotifications';
 import type { ClientNotification } from './types';
 
 type Role = 'client' | 'account_manager' | 'manager' | 'pm';
@@ -14,6 +15,7 @@ interface ApiNotification {
   entity_id: string;
   params: Record<string, unknown>;
   actor?: { id: string; name: string } | null;
+  created_at?: string;
   read_at: string | null;
 }
 interface ApiNotificationList {
@@ -55,6 +57,14 @@ function headline(n: ApiNotification, role: Role): string {
       return `${n.actor?.name ?? 'Someone'} mentioned you in “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
     case 'task.assigned':
       return `${n.actor?.name ?? 'Someone'} assigned “${String(n.params.title ?? n.params.key ?? 'a task')}” to you`;
+    case 'task.unassigned':
+      return `${n.actor?.name ?? 'Someone'} unassigned you from “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
+    case 'task.attachment_added':
+      return `${n.actor?.name ?? 'Someone'} attached ${String(n.params.name ?? 'a file')} to “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
+    case 'task.updated':
+      return n.params.status
+        ? `“${String(n.params.title ?? n.params.key ?? 'A task')}” moved to ${String(n.params.status)}`
+        : `${n.actor?.name ?? 'Someone'} updated “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
     case 'project.member_added':
       return `You were added to ${String(n.params.name ?? 'a project')}`;
     default:
@@ -124,7 +134,7 @@ function toItem(n: ApiNotification, role: Role): ClientNotification {
   return {
     id: n.id,
     headline: headline(n, role),
-    meta: [n.project?.name, what].filter(Boolean).join(' · '),
+    meta: [n.project?.name, what, n.created_at && ago(n.created_at)].filter(Boolean).join(' · '),
     to: target(n, role),
     unread: n.read_at === null,
   };
