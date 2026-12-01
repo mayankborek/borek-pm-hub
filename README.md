@@ -49,8 +49,8 @@ borek-pm-hub/
 | Environment | Purpose | Deployed from |
 |---|---|---|
 | Local | Development on your machine | Docker Compose |
-| Staging | Team testing, demos, acceptance | Every merge to `dev` |
-| Production | Real use | Release tag on `main`, with manual approval |
+| Dev site | Team testing, demos, acceptance (dev VM, `docker-compose.prod.yml`) | Every push to `dev` (`deploy-dev.yml`) |
+| Live | Real use (own VM, own database, `docker-compose.live.yml`) | Every push/merge to `main` (`deploy-live.yml`), database backup first |
 
 ### Running the production-style stack (one Docker host)
 
@@ -64,11 +64,45 @@ curl http://localhost:8000/ready
 The API runs with `ENVIRONMENT=production` and `AUTH_MODE=local` (email + password; the dev user
 picker is refused in production). On start it applies migrations, loads the demo data once (only
 into an empty database) and creates the QA accounts. The demo users `pm@`, `dev1@`, `dev2@`,
-`dev3@borek.test` sign in with `SEED_USER_PASSWORD`. **Before real go-live** remove the demo data and
-these accounts, and replace local login with Entra ID. The frontend is the `web` service
+`dev3@borek.test` sign in with `SEED_USER_PASSWORD`. The live site does not use this stack: see
+"Going live" below. The frontend is the `web` service
 (`frontend/Dockerfile`): Vite builds the bundle, nginx serves it and proxies `/api` to the `api`
 container, so the browser uses one origin. Set `CORS_ORIGINS` to the address users open (for example
 `http://<server-host>:3000`, or the `https://` hostname if a TLS proxy sits in front; terminate TLS
 there and forward to `WEB_PORT`). To point the bundle at a separately hosted API instead, build with
 `--build-arg VITE_API_BASE_URL=https://api.example.com/api/v1`; `CORS_ORIGINS` must still list the
 frontend address.
+
+### Going live (`main` -> live VM)
+
+The live site runs `docker-compose.live.yml` on its own Azure VM (`prod-borek-flow-vm`), separate
+from the dev VM: own containers, own database, own volumes (project name `borek-pm-hub-live`).
+Differences from the dev stack:
+
+- `AUTH_MODE=entra`: Borek staff sign in with Microsoft (a new person becomes Developer with no
+  projects until the administrator changes the role); clients and outside people sign in with
+  email + password through the admin invite flow. Clients can never sign in with Microsoft.
+- A fresh database: **no demo data, no QA accounts**. Only two accounts are created: the
+  administrator (`BOOTSTRAP_ADMIN_EMAIL`, your Borek Microsoft email, no password, linked on the
+  first Microsoft sign-in) and optionally a break-glass administrator with a password
+  (`BOOTSTRAP_BREAKGLASS_*`, an address outside the Microsoft tenant).
+- The API and web ports listen on `127.0.0.1` only; Caddy on the VM serves HTTPS on 80/443
+  (`deploy/live/Caddyfile`, certificate from Let's Encrypt).
+
+One-time setup of the VM:
+
+1. Create the VM (Ubuntu 24.04, ports 80 + 443 open, no SSH from the internet) and give its public
+   IP a DNS name; add `https://<live address>` as a single-page application redirect URI of the
+   "Borek Flow Web" app registration.
+2. Run `deploy/live/setup-vm.sh` once (Azure portal -> VM -> Run command -> RunShellScript):
+   installs Docker and creates `/etc/borek-flow-live` and `/var/backups/borek-flow-live`.
+3. Put the settings on the VM, readable by root only: `live.env.example` filled in as
+   `/etc/borek-flow-live/env.live`, and `deploy/live/Caddyfile` with the live address as
+   `/etc/borek-flow-live/Caddyfile`. Never commit either file.
+4. Give GitHub Actions a deploy identity for the live resource group (OIDC federated credential
+   for `refs/heads/main`) and add `.github/workflows/deploy-live.yml`.
+
+Every push or merge to `main` then: saves a `pg_dump` backup (newest 30 kept), pulls `main`,
+rebuilds and restarts the containers (migrations run on start), and checks `/ready` and the public
+site. Releases are PRs from `dev` into `main` (merge commit, then a tag such as `v1.0.0`). A hotfix
+goes from a `fix/...` branch into `main` and afterwards `main` is merged back into `dev`.
