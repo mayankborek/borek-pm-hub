@@ -59,9 +59,7 @@ def upgrade() -> None:
             "project_id", "user_id", name=op.f("uq_project_client_contacts_project_id_user_id")
         ),
     )
-    op.create_index(
-        "ix_project_client_contacts_user_id", "project_client_contacts", ["user_id"]
-    )
+    op.create_index("ix_project_client_contacts_user_id", "project_client_contacts", ["user_id"])
     # Projects onboarded with a first contact (BB-13): that contact becomes the named contact
     # when they are the organisation's only client contact. Others show "needs assignment".
     op.execute(
