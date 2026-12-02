@@ -311,6 +311,8 @@ export interface TaskInput {
   priority?: TaskPriority;
   due_date?: string | null;
   assignee_id: string | null;
+  /** Project leads only; the Board shows just the active sprint's tasks, so the board composer sends it. */
+  sprint_id?: string;
 }
 
 /** POST /projects/{id}/tasks, used by the board's inline quick create and the Add Task page. */
@@ -320,7 +322,7 @@ export const useCreateTask = (projectId: string) => {
     mutationFn: (input: TaskInput) =>
       api<Task>(`/projects/${projectId}/tasks`, { method: 'POST', body: JSON.stringify(input) }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['projects', 'members'] }); // a new assignee joins the project
+      void qc.invalidateQueries({ queryKey: ['projects', 'sprints', projectId] });
       return qc.invalidateQueries({ queryKey: taskKeys.all });
     },
   });
