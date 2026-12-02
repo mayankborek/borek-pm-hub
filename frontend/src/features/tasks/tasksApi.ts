@@ -296,10 +296,16 @@ export const usePatchTask = () => {
 export const useMoveTask = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ task, statusId, reason }: { task: Task; statusId: string; reason?: string }) =>
+    // sprintId: a sprint puts the task on that sprint's Board, null sends it back to the Backlog, undefined leaves it alone.
+    mutationFn: ({ task, statusId, reason, sprintId }: { task: Task; statusId: string; reason?: string; sprintId?: string | null }) =>
       api<TaskDetail>(`/tasks/${task.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status_id: statusId, version: task.version, ...(reason ? { blocked_reason: reason } : {}) }),
+        body: JSON.stringify({
+          status_id: statusId,
+          version: task.version,
+          ...(reason ? { blocked_reason: reason } : {}),
+          ...(sprintId !== undefined ? { sprint_id: sprintId } : {}),
+        }),
       }),
     onSettled: () => qc.invalidateQueries({ queryKey: taskKeys.all }),
   });

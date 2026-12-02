@@ -100,13 +100,13 @@ export function ProjectListPage() {
   const target = boardStatuses.find((s) => s.category === 'todo') ?? boardStatuses[0];
   const backlogStatus = [...(statuses ?? [])].filter((s) => s.category === 'backlog').sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
 
-  const moveTo = (task: Task, status: { id: string } | undefined, ok: string, missing: string, failed: string) => {
+  const moveTo = (task: Task, status: { id: string } | undefined, sprintId: string | null, ok: string, missing: string, failed: string) => {
     if (!status) {
       toast.error(tr(missing));
       return;
     }
     moveTask.mutate(
-      { task, statusId: status.id },
+      { task, statusId: status.id, sprintId },
       {
         onSuccess: () => toast.success(tr(ok, { key: task.key })),
         onError: (e) => toast.error(describeApiError(e, tr(failed))),
@@ -114,9 +114,12 @@ export function ProjectListPage() {
     );
   };
   const moveToBacklog = (task: Task) =>
-    moveTo(task, backlogStatus, '{key} moved to the Backlog.', 'This project has no Backlog status to move the task to.', 'Could not move the task to the Backlog.');
+    moveTo(task, backlogStatus, null, '{key} moved to the Backlog.', 'This project has no Backlog status to move the task to.', 'Could not move the task to the Backlog.');
+  // The Board shows only the active sprint, so a task needs that sprint as well as a Board status.
   const moveToBoard = (task: Task) =>
-    moveTo(task, target, '{key} moved to the Board.', 'This project has no Board status to move the task to.', 'Could not move the task to the Board.');
+    active
+      ? moveTo(task, target, active.id, '{key} moved to the Board.', 'This project has no Board status to move the task to.', 'Could not move the task to the Board.')
+      : toast.error(tr('Start a sprint first. The Board shows only the active sprint.'));
   const busy = moveTask.isPending ? moveTask.variables?.task.id : undefined;
 
   if (isPending) return <LoadingState title="Loading tasks" text="Fetching this project’s tasks." />;
