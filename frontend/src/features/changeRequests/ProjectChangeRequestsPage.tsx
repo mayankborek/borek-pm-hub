@@ -18,6 +18,8 @@ import {
   type CrDelivery,
   type StaffCr,
 } from './changeRequestsStaffApi';
+import { paths } from '@/app/routes';
+import { useProjectContext } from '@/features/projects/ProjectLayout';
 import { RequirementsSection } from '@/features/requirements/ProjectRequirementsPage';
 import '@/features/requirements/requirements.css';
 import './changeRequests.css';
@@ -38,7 +40,13 @@ const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
 /** Change Requests tab: the queue of requests clients raise, with impact, decision and the shared conversation. */
 export function ProjectChangeRequestsPage() {
-  return <RequirementsSection />;
+  const project = useProjectContext();
+  return (
+    <>
+      <ChangeRequestsView projectId={project.id} requestPath={paths.projectChangeRequest} />
+      <RequirementsSection />
+    </>
+  );
 }
 
 /** The queue for one project; `requestPath` is where "Review request" goes, so the Manager's shell can reuse it. */
