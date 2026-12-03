@@ -60,8 +60,7 @@ export async function completeMicrosoftRedirect(): Promise<void> {
   if (!/[#&](code|error)=/.test(window.location.hash)) return;
   try {
     const { app } = await getApp();
-    const result = await app.handleRedirectPromise();
-    if (!result) return;
+    const result = await app.handleRedirectPromise({ navigateToLoginRequestUrl: false });    if (!result) return;
     app.setActiveAccount(result.account);
     setApiToken(result.accessToken);
     activateMicrosoftSession();
