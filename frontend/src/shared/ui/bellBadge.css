@@ -1,0 +1,8 @@
+.bell-wrap { position: relative; display: inline-grid; place-items: center; vertical-align: top; }
+.bell-badge {
+  position: absolute; top: -6px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 8px; background: #d92d20; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+  pointer-events: none; animation: bell-pop .3s ease-out;
+}
+@keyframes bell-pop { from { transform: scale(0); } 70% { transform: scale(1.2); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .bell-badge { animation: none; } }

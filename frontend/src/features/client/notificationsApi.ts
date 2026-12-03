@@ -148,7 +148,8 @@ export function useNotificationFeed(role: Role | undefined) {
     queryKey: KEY,
     enabled,
     queryFn: () => api<ApiNotificationList>('/me/notifications?limit=10'),
-    refetchInterval: 60_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
   const readOne = useMutation({

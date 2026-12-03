@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useAuth } from '@/features/auth/AuthContext';
+import { BellIcon } from '@/shared/ui/BellBadge';
 import { useNotificationFeed } from './notificationsApi';
 
 const bell = (
@@ -57,7 +58,7 @@ export function Notifications() {
         aria-controls="cp-notifications"
         onClick={() => setOpen((v) => !v)}
       >
-        {bell}
+        <BellIcon unread={unread}>{bell}</BellIcon>
       </button>
       {open && (
         <div className="cp-notif" id="cp-notifications" role="region" aria-label={t('Notifications')}>

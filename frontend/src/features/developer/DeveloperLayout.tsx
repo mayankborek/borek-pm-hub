@@ -5,6 +5,7 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { initials, usePopover } from '@/features/admin/AdminUi';
 import flowLogo from '@/assets/bf-flow-logo.svg';
 import borekLogo from '@/assets/bf-borek-logo.svg';
+import { BellIcon } from '@/shared/ui/BellBadge';
 import { useDevNotifications } from './devNotifications';
 import '@/features/admin/admin.css';
 import './developer.css';
@@ -39,7 +40,7 @@ function NotificationsMenu() {
         aria-expanded={bell.open}
         onClick={() => bell.setOpen((o) => !o)}
       >
-        <Bell />
+        <BellIcon unread={feed.unread}><Bell /></BellIcon>
       </button>
       {bell.open && (
         <div className="dv-notif" role="region" aria-label={t('Notifications')}>
