@@ -34,7 +34,15 @@ services:
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
-      AUTH_MODE: local
+      # local = email + password only. entra = Microsoft sign-in for Borek staff + email/password
+      # for everyone else; needs the three ENTRA_* IDs below (none are secrets).
+      AUTH_MODE: ${AUTH_MODE:-local}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID:-}
+      ENTRA_SPA_CLIENT_ID: ${ENTRA_SPA_CLIENT_ID:-}
+      ENTRA_API_SCOPE: ${ENTRA_API_SCOPE:-}
+      BOOTSTRAP_BREAKGLASS_EMAIL: ${BOOTSTRAP_BREAKGLASS_EMAIL:-}
+      BOOTSTRAP_BREAKGLASS_PASSWORD: ${BOOTSTRAP_BREAKGLASS_PASSWORD:-}
       DATABASE_URL: postgresql+asyncpg://pmhub:${POSTGRES_PASSWORD}@db:5432/pmhub
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY (32+ chars) in .env.prod}
       CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS (frontend address) in .env.prod}
