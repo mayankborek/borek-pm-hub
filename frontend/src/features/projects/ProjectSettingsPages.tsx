@@ -265,10 +265,10 @@ export function ProjectPeoplePage() {
           <h2>{t('People & access')}</h2>
           <p>{t('Manage the people involved in this project and what they can access.')}</p>
         </div>
-        <button type="button" className="pa-btn" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t('Add developer')}</button>
+        <button type="button" className="pa-btn" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t('Add people')}</button>
       </div>
       {adding && (
-        <section className="card set-add" aria-label={t('Add developer')}>
+        <section className="card set-add" aria-label={t('Add people')}>
           <input className="input" autoFocus autoComplete="off" placeholder={t('Search people and add members')} value={search} onChange={(e) => setSearch(e.target.value)} />
           <ul>
             {options.length === 0 && <li className="muted">{t(candidates.isPending ? 'Loading…' : 'No people found')}</li>}
@@ -304,7 +304,7 @@ export function ProjectPeoplePage() {
               </thead>
               <tbody>
                 {row(user.id, user.name, 'Project Manager', 'Manage project', true)}
-                {people.map((m) => row(m.user_id, m.name, 'Developer', 'Assigned project work', false, '#13795f'))}
+                {people.map((m) => row(m.user_id, m.name, 'Team member', 'Assigned project work', false, '#13795f'))}
               </tbody>
             </table>
           </div>
@@ -346,7 +346,7 @@ export function ProjectMemberPage() {
         </div>
         <h3>{t('Access details')}</h3>
         <dl className="ma-facts">
-          <div><dt>{t('Role')}</dt><dd>{lead ? t('Project Manager') : t('Developer')}</dd></div>
+          <div><dt>{t('Role')}</dt><dd>{lead ? t('Project Manager') : t('Team member')}</dd></div>
           <div><dt>{t('Project access')}</dt><dd>{lead ? t('Manage project') : t('Project work')}</dd></div>
           <div><dt>{t('Membership')}</dt><dd>{t('Active')}</dd></div>
         </dl>
