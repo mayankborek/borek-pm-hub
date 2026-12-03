@@ -37,6 +37,8 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if show_docs else None,
     )
     application.state.login_limiter = SlidingWindowLimiter()
+    # "Forgot password" emails per address per hour, so nobody can flood someone's mailbox.
+    application.state.reset_limiter = SlidingWindowLimiter(window_seconds=3600)
 
     # Middleware added first runs innermost. Order, outside in: request ID, no-store, security
     # headers, CORS, body size (so a 413 still gets CORS headers and the browser can read it).

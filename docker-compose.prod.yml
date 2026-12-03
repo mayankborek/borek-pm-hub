@@ -57,6 +57,12 @@ services:
       BOOTSTRAP_PM_PASSWORD: ${BOOTSTRAP_PM_PASSWORD:-}
       BOOTSTRAP_DEV_EMAIL: ${BOOTSTRAP_DEV_EMAIL:-qa.dev@borek.test}
       BOOTSTRAP_DEV_PASSWORD: ${BOOTSTRAP_DEV_PASSWORD:-}
+      # Email (invite links, password reset); log = not sent. See backend/.env.example.
+      MAIL_MODE: ${MAIL_MODE:-log}
+      MAIL_SENDER: ${MAIL_SENDER:-}
+      MAIL_CLIENT_ID: ${MAIL_CLIENT_ID:-}
+      MAIL_CLIENT_SECRET: ${MAIL_CLIENT_SECRET:-}
+      MAIL_TENANT_ID: ${MAIL_TENANT_ID:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Read the visitor's IP from X-Forwarded-For (set by nginx / the host proxy), so the
       # sign-in rate limit counts per visitor, not per proxy. Safe only because the API port
