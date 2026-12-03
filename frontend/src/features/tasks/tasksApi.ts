@@ -296,10 +296,16 @@ export const usePatchTask = () => {
 export const useMoveTask = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ task, statusId, reason }: { task: Task; statusId: string; reason?: string }) =>
+    // sprintId: a sprint puts the task on that sprint's Board, null sends it back to the Backlog, undefined leaves it alone.
+    mutationFn: ({ task, statusId, reason, sprintId }: { task: Task; statusId: string; reason?: string; sprintId?: string | null }) =>
       api<TaskDetail>(`/tasks/${task.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status_id: statusId, version: task.version, ...(reason ? { blocked_reason: reason } : {}) }),
+        body: JSON.stringify({
+          status_id: statusId,
+          version: task.version,
+          ...(reason ? { blocked_reason: reason } : {}),
+          ...(sprintId !== undefined ? { sprint_id: sprintId } : {}),
+        }),
       }),
     onSettled: () => qc.invalidateQueries({ queryKey: taskKeys.all }),
   });
@@ -311,6 +317,8 @@ export interface TaskInput {
   priority?: TaskPriority;
   due_date?: string | null;
   assignee_id: string | null;
+  /** Project leads only; the Board shows just the active sprint's tasks, so the board composer sends it. */
+  sprint_id?: string;
 }
 
 /** POST /projects/{id}/tasks, used by the board's inline quick create and the Add Task page. */
@@ -320,7 +328,7 @@ export const useCreateTask = (projectId: string) => {
     mutationFn: (input: TaskInput) =>
       api<Task>(`/projects/${projectId}/tasks`, { method: 'POST', body: JSON.stringify(input) }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['projects', 'members'] }); // a new assignee joins the project
+      void qc.invalidateQueries({ queryKey: ['projects', 'sprints', projectId] });
       return qc.invalidateQueries({ queryKey: taskKeys.all });
     },
   });

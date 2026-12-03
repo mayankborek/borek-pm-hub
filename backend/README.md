@@ -202,10 +202,19 @@ WHERE email = 'name@example.com';
 ruff check .
 ruff format --check .
 mypy app
-pytest
+pytest -n 4
 ```
 
 Fix formatting automatically with `ruff check . --fix` and `ruff format .`.
+
+Tests:
+- `pytest -n 4` runs the suite on 4 workers (pytest-xdist). Each worker gets its own database
+  (`<name>_test_gw0`, `_gw1`, ...), created and migrated on first use. Plain `pytest` runs in one
+  process on `<name>_test`.
+- While working on one area, run just that file without workers: `pytest tests/test_sprints.py`,
+  or `pytest -x --lf` (stop at the first failure, re-run only the last failures).
+- `tests/test_openapi_contract.py` fails when `docs/api/openapi.json` is out of date. Re-export it
+  with `python -m scripts.export_openapi` after any API change and commit it with the change.
 
 ## Dependencies
 

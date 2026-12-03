@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { homeFor, paths, withInvitation } from '@/app/routes';
+import { homeFor, paths } from '@/app/routes';
 import { useAuth } from '../AuthContext';
-import { InvalidCredentialsError, NoAccessError, signInWithMicrosoft, signInWithPassword } from '../authService';
+import { usePasswordReset } from '../authConfig';
+import { errorCode, InvalidCredentialsError, NoAccessError, signInWithPassword } from '../authService';
 import type { User } from '../types';
 import { ClientAuthShell, useClientLang } from './ClientAuthShell';
 import { useInvitation } from './useInvitation';
 
-type View = 'default' | 'error' | 'signing-in' | 'no-access';
+type View = 'default' | 'error' | 'signing-in' | 'no-access' | 'unavailable';
 type FieldErrors = { email?: string; password?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,6 +22,7 @@ export function ClientLoginPage() {
   const from = (useLocation().state as { from?: string } | null)?.from;
   const { lang, changeLang, t, login } = useClientLang();
   const invitation = useInvitation();
+  const canReset = usePasswordReset();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -46,7 +48,7 @@ export function ClientLoginPage() {
     try {
       finish(await action());
     } catch (e) {
-      setView(e instanceof NoAccessError ? 'no-access' : 'error');
+      setView(e instanceof NoAccessError ? 'no-access' : errorCode(e) === 'SIGN_IN_UNAVAILABLE' ? 'unavailable' : 'error');
       if (e instanceof InvalidCredentialsError) setErrors({});
     }
   };
@@ -68,20 +70,6 @@ export function ClientLoginPage() {
     <ClientAuthShell lang={lang} busy={busy} help={login.help}>
       <h2>{login.welcome}</h2>
       <p className="sub">{login.sub}</p>
-
-      <button type="button" className="btn" disabled={busy} onClick={() => void run(signInWithMicrosoft)}>
-        <span className="ms" aria-hidden="true">
-          <svg viewBox="0 0 21 21" width="18" height="18" focusable="false">
-            <rect x="0" y="0" width="10" height="10" fill="#F25022" />
-            <rect x="11" y="0" width="10" height="10" fill="#7FBA00" />
-            <rect x="0" y="11" width="10" height="10" fill="#00A4EF" />
-            <rect x="11" y="11" width="10" height="10" fill="#FFB900" />
-          </svg>
-        </span>
-        {login.microsoft}
-      </button>
-
-      <p className="alt">{t.altLabel}</p>
 
       <form noValidate onSubmit={onSubmit}>
         <div className="field">
@@ -141,7 +129,7 @@ export function ClientLoginPage() {
           <label className="check">
             <input type="checkbox" disabled={busy} /> {login.keepSignedIn}
           </label>
-          <a href="#forgot-password">{t.forgot}</a>
+          {canReset && <Link to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>}
         </div>
       </form>
 
@@ -157,6 +145,12 @@ export function ClientLoginPage() {
           <span>{login.noAccessText}</span>
         </div>
       )}
+      {view === 'unavailable' && (
+        <div className="status error" role="alert">
+          <strong>{login.errorTitle}</strong>
+          <span>{t.signInUnavailable}</span>
+        </div>
+      )}
       {busy && (
         <div className="progress" role="progressbar" aria-label={login.signingIn}>
           <span />
@@ -169,11 +163,6 @@ export function ClientLoginPage() {
         <a href="?lang=en" onClick={(e) => { e.preventDefault(); changeLang('en'); }}>English</a>
         <a href="?lang=de" onClick={(e) => { e.preventDefault(); changeLang('de'); }}>Deutsch</a>
       </div>
-
-      <p className="register" style={{ marginTop: 17 }}>
-        <span>{t.newToFlow}</span>
-        <Link to={withInvitation(paths.clientCreateAccount, invitation.token)}>{t.createAccount}</Link>
-      </p>
     </ClientAuthShell>
   );
 }

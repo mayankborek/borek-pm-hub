@@ -1,13 +1,10 @@
-import { useLayoutEffect, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, paths } from '@/app/routes';
 import { useAuth } from './AuthContext';
-import {
-  InvalidCredentialsError,
-  NoAccessError,
-  signInWithMicrosoft,
-  signInWithPassword,
-} from './authService';
+import { useAuthConfig } from './authConfig';
+import { errorCode, InvalidCredentialsError, NoAccessError, signInWithPassword } from './authService';
+import { startMicrosoftSignIn, takeSignInError } from './microsoft';
 import type { User } from './types';
 import borekLogo from '@/assets/borek-logo.png';
 import heroArt from '@/assets/login-hero.jpg';
@@ -15,8 +12,15 @@ import { writeCookie } from '@/shared/prefs/cookies';
 import { LOGIN_STRINGS, initialLang, type Lang } from './loginStrings';
 import './login.css';
 
-type View = 'default' | 'error' | 'signing-in' | 'no-access';
+type View = 'default' | 'error' | 'signing-in' | 'no-access' | 'use-microsoft' | 'use-password' | 'unavailable';
 type FieldErrors = { email?: string; password?: string };
+
+function viewForCode(code: string | undefined): View {
+  if (code === 'USE_MICROSOFT_SIGN_IN') return 'use-microsoft';
+  if (code === 'USE_PASSWORD_SIGN_IN') return 'use-password';
+  if (code === 'SIGN_IN_UNAVAILABLE') return 'unavailable';
+  return 'error';
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -31,6 +35,11 @@ export function LoginPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = LOGIN_STRINGS[lang];
+  const config = useAuthConfig();
+  // Until the server has answered, show only what is always safe: the password form.
+  const showPassword = config.data?.password_sign_in ?? true;
+  const showMicrosoft = config.data?.microsoft_sign_in === true;
+  const showForgot = showPassword && config.data?.password_reset === true;
 
   const changeLang = (l: Lang) => {
     setLang(l);
@@ -50,6 +59,12 @@ export function LoginPage() {
 
   const busy = view === 'signing-in';
 
+  // Coming back from Microsoft with a refusal (for example a client account) leaves a code behind.
+  useEffect(() => {
+    const code = takeSignInError();
+    if (code) setView(viewForCode(code));
+  }, []);
+
   const finish = (user: User) => {
     signIn(user);
     navigate(from ?? homeFor(user.role), { replace: true });
@@ -60,7 +75,7 @@ export function LoginPage() {
     try {
       finish(await action());
     } catch (e) {
-      setView(e instanceof NoAccessError ? 'no-access' : 'error');
+      setView(e instanceof NoAccessError ? 'no-access' : viewForCode(errorCode(e)));
       if (e instanceof InvalidCredentialsError) setErrors({});
     }
   };
@@ -76,6 +91,15 @@ export function LoginPage() {
       return;
     }
     void run(() => signInWithPassword(email, password));
+  };
+
+  const onMicrosoft = async () => {
+    setView('signing-in');
+    try {
+      await startMicrosoftSignIn(); // leaves the page; the answer is handled when Microsoft sends the browser back
+    } catch {
+      setView('unavailable');
+    }
   };
 
   return (
@@ -101,18 +125,23 @@ export function LoginPage() {
               {t.sub}
             </p>
 
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(signInWithMicrosoft)}>
-              <span className="ms" aria-hidden="true">
-                <svg viewBox="0 0 21 21" width="18" height="18" focusable="false">
-                  <rect x="0" y="0" width="10" height="10" fill="#F25022" />
-                  <rect x="11" y="0" width="10" height="10" fill="#7FBA00" />
-                  <rect x="0" y="11" width="10" height="10" fill="#00A4EF" />
-                  <rect x="11" y="11" width="10" height="10" fill="#FFB900" />
-                </svg>
-              </span>
-              {t.microsoft}
-            </button>
+            {showMicrosoft && (
+              <button type="button" className="btn" disabled={busy} onClick={() => void onMicrosoft()}>
+                <span className="ms" aria-hidden="true">
+                  <svg viewBox="0 0 21 21" width="18" height="18" focusable="false">
+                    <rect x="0" y="0" width="10" height="10" fill="#F25022" />
+                    <rect x="11" y="0" width="10" height="10" fill="#7FBA00" />
+                    <rect x="0" y="11" width="10" height="10" fill="#00A4EF" />
+                    <rect x="11" y="11" width="10" height="10" fill="#FFB900" />
+                  </svg>
+                </span>
+                {t.microsoft}
+              </button>
+            )}
 
+            {showPassword && showMicrosoft && <p className="alt">{t.or}</p>}
+
+            {showPassword && (
             <form noValidate onSubmit={onSubmit}>
               <div className="field">
                 <label htmlFor="email">{t.email}</label>
@@ -157,10 +186,13 @@ export function LoginPage() {
               <label className="check">
                 <input type="checkbox" disabled={busy} /> {t.keepSignedIn}
               </label>
-              <p className="help forgot">
-                <Link to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>
-              </p>
+              {showForgot && (
+                <p className="help forgot">
+                  <Link to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>
+                </p>
+              )}
             </form>
+            )}
 
             {view === 'error' && (
               <div className="status error" role="alert">
@@ -172,6 +204,24 @@ export function LoginPage() {
               <div className="status" role="alert">
                 <strong>{t.noAccessTitle}</strong>
                 <span>{t.noAccessText}</span>
+              </div>
+            )}
+            {view === 'use-microsoft' && (
+              <div className="status error" role="alert">
+                <strong>{t.useMicrosoftTitle}</strong>
+                <span>{t.useMicrosoftText}</span>
+              </div>
+            )}
+            {view === 'use-password' && (
+              <div className="status error" role="alert">
+                <strong>{t.usePasswordTitle}</strong>
+                <span>{t.usePasswordText}</span>
+              </div>
+            )}
+            {view === 'unavailable' && (
+              <div className="status error" role="alert">
+                <strong>{t.unavailableTitle}</strong>
+                <span>{t.unavailableText}</span>
               </div>
             )}
             {busy && (

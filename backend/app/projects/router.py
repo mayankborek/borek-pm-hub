@@ -4,12 +4,12 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import CurrentUser
-from app.auth.invites import invite_url
+from app.auth.emails import send_invite
 from app.auth.permissions import Action, require
 from app.change_requests.models import ChangeRequest, ChangeRequestStatus
 from app.common.enums import ProjectStatus, ProjectType, TaskPriority
@@ -53,12 +53,15 @@ async def _invite_out(
     kind: Literal["team", "client"],
     token: str,
     expires_at: datetime,
+    background: BackgroundTasks,
+    actor: User,
 ) -> ProjectInviteOut:
     response.headers["Cache-Control"] = "no-store"  # the link works once: keep it out of caches
+    link = send_invite(background, settings, person, token, expires_at, actor)
     return ProjectInviteOut(
         person=(await organisation_members.to_out(session, [person]))[0],
         kind=kind,
-        invite=MemberInviteOut(url=invite_url(token, settings), expires_at=expires_at),
+        invite=MemberInviteOut(url=link.url, expires_at=link.expires_at, emailed=link.emailed),
     )
 
 
@@ -127,6 +130,7 @@ async def create_project(
     session: SessionDep,
     settings: SettingsDep,
     response: Response,
+    background: BackgroundTasks,
 ) -> ProjectCreatedOut:
     """`type: external` needs `client_organisation_id` (an existing client) or `new_client`
     (a new client organisation, optionally with a first contact who gets a client account and
@@ -137,11 +141,12 @@ async def create_project(
     created = ProjectCreatedOut(**(await _detail(session, project)).model_dump())
     if contact is not None:
         response.headers["Cache-Control"] = "no-store"  # the link works once
+        link = send_invite(
+            background, settings, contact.user, contact.token, contact.expires_at, user
+        )
         created.client_contact = ClientContactCreatedOut(
             member=(await organisation_members.to_out(session, [contact.user]))[0],
-            invite=MemberInviteOut(
-                url=invite_url(contact.token, settings), expires_at=contact.expires_at
-            ),
+            invite=MemberInviteOut(url=link.url, expires_at=link.expires_at, emailed=link.emailed),
         )
     return created
 
@@ -291,6 +296,7 @@ async def invite_person(
     session: SessionDep,
     settings: SettingsDep,
     response: Response,
+    background: BackgroundTasks,
 ) -> ProjectInviteOut:
     """Project leads and Managers: invite a new person. `team` = a new developer / PM joins
     this project; `client` = a new contact of the project's client (external projects). Returns
@@ -300,7 +306,9 @@ async def invite_person(
         session, user, project_id, Action.MEMBER_MANAGE, writable=True
     )
     person, token, expires_at = await invitations.invite(session, user, project, body, settings)
-    return await _invite_out(session, response, settings, person, body.kind, token, expires_at)
+    return await _invite_out(
+        session, response, settings, person, body.kind, token, expires_at, background, user
+    )
 
 
 @router.post("/{project_id}/people/{user_id}/invite", response_model=ProjectInviteOut)
@@ -311,6 +319,7 @@ async def resend_invite(
     session: SessionDep,
     settings: SettingsDep,
     response: Response,
+    background: BackgroundTasks,
 ) -> ProjectInviteOut:
     """Resend: a new link for a team member or client contact who has not joined yet (409
     ALREADY_JOINED otherwise). Older unused links stop working."""
@@ -320,7 +329,9 @@ async def resend_invite(
     person, kind, token, expires_at = await invitations.resend(
         session, user, project, user_id, settings
     )
-    return await _invite_out(session, response, settings, person, kind, token, expires_at)
+    return await _invite_out(
+        session, response, settings, person, kind, token, expires_at, background, user
+    )
 
 
 @router.delete("/{project_id}/people/{user_id}/invite", response_model=OrganisationMemberOut)

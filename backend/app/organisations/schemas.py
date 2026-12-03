@@ -200,6 +200,9 @@ class OrganisationMemberListOut(BaseModel):
 class MemberInviteOut(BaseModel):
     url: str = Field(description="Hand this to the person. It is shown only once.")
     expires_at: datetime
+    emailed: bool = Field(
+        description="True when the link was also emailed to the person (MAIL_MODE=graph)."
+    )
 
 
 class OrganisationMemberCreatedOut(BaseModel):

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin import service
@@ -18,7 +18,7 @@ from app.admin.schemas import (
     InviteOut,
 )
 from app.auth.dependencies import CurrentUser
-from app.auth.invites import invite_url
+from app.auth.emails import send_invite
 from app.auth.permissions import Action, require
 from app.common.enums import GlobalRole
 from app.common.validation import PageParam, PageSizeParam
@@ -48,11 +48,14 @@ async def _with_invite(
     user: User,
     token: str,
     expires_at: datetime,
+    background: BackgroundTasks,
+    actor: User,
 ) -> AdminUserCreatedOut:
     _no_store(response)
+    link = send_invite(background, settings, user, token, expires_at, actor)
     return AdminUserCreatedOut(
         user=await _one(session, user),
-        invite=InviteOut(url=invite_url(token, settings), expires_at=expires_at),
+        invite=InviteOut(url=link.url, expires_at=link.expires_at, emailed=link.emailed),
     )
 
 
@@ -107,12 +110,15 @@ async def create_user(
     session: SessionDep,
     settings: SettingsDep,
     response: Response,
+    background: BackgroundTasks,
 ) -> AdminUserCreatedOut:
     """Creates the account without a password and returns its invite link (shown only once)."""
     require(actor, Action.ADMIN_USERS)
     user, token, expires_at = await service.create_user(session, actor, body, settings)
     response.headers["Location"] = f"/api/v1/admin/users/{user.id}"
-    return await _with_invite(session, response, settings, user, token, expires_at)
+    return await _with_invite(
+        session, response, settings, user, token, expires_at, background, actor
+    )
 
 
 @router.get("/{user_id}", response_model=AdminUserOut)
@@ -152,9 +158,12 @@ async def create_invite(
     session: SessionDep,
     settings: SettingsDep,
     response: Response,
+    background: BackgroundTasks,
 ) -> AdminUserCreatedOut:
     """A new link, for a person who lost theirs or forgot their password. The older link stops
     working. The link is shown only once."""
     require(actor, Action.ADMIN_USERS)
     user, token, expires_at = await service.new_invite(session, actor, user_id, settings)
-    return await _with_invite(session, response, settings, user, token, expires_at)
+    return await _with_invite(
+        session, response, settings, user, token, expires_at, background, actor
+    )

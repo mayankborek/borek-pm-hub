@@ -70,6 +70,7 @@ export const hasApiToken = () => apiToken !== null;
 export const hasStoredCredentials = () => apiToken !== null || devUserId !== null;
 export const setApiToken = (token: string | null) => {
   apiToken = token;
+  if (!token) setTokenRefresher(null);
   try {
     if (token) sessionStorage.setItem(TOKEN_KEY, token);
     else sessionStorage.removeItem(TOKEN_KEY);
@@ -77,6 +78,55 @@ export const setApiToken = (token: string | null) => {
     /* ignore */
   }
 };
+
+// Microsoft access tokens last about an hour. While a Microsoft session is active, `refresher` returns a
+// current token (MSAL answers from its cache until shortly before expiry); it is asked before each API call
+// and every few minutes, so the synchronous `applyAuth` used by downloads always finds a valid one.
+const SSO_KEY = 'borek.sso';
+let refresher: (() => Promise<string | null>) | null = null;
+let refreshing: Promise<void> | null = null;
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
+
+function refreshToken(): Promise<void> {
+  if (!refresher) return Promise.resolve();
+  refreshing ??= refresher()
+    .then((token) => {
+      if (token) apiToken = token;
+      if (token) {
+        try {
+          sessionStorage.setItem(TOKEN_KEY, token);
+        } catch {
+          /* ignore */
+        }
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+export function setTokenRefresher(fn: (() => Promise<string | null>) | null) {
+  refresher = fn;
+  clearInterval(refreshTimer);
+  try {
+    if (fn) sessionStorage.setItem(SSO_KEY, '1');
+    else sessionStorage.removeItem(SSO_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (fn) refreshTimer = setInterval(() => void refreshToken(), 4 * 60 * 1000);
+}
+
+/** True when this browser session was started with Microsoft (a reload resumes it). */
+export function hasMicrosoftSession(): boolean {
+  try {
+    return apiToken !== null && sessionStorage.getItem(SSO_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
 
 /** Auth headers for the current session: bearer token when signed in with a password, else the dev user id. */
 export function applyAuth(headers: Headers) {
@@ -94,6 +144,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  await refreshToken();
   applyAuth(headers);
 
   const res = await fetch(`${env.apiBaseUrl}${path}`, { ...init, headers });

@@ -2,16 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
-import { PagePlaceholder } from '@/shared/ui/PagePlaceholder';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { QuickCreateTask } from '@/features/tasks/QuickCreateTask';
 import { Avatar, PRIORITY_LABEL, TaskFilters } from '@/features/tasks/TaskParts';
 import { PRIORITY_OPTIONS } from '@/features/tasks/PrioritySelect';
 import { isFiltered, useUrlFilter } from '@/features/tasks/useUrlFilter';
-import { useMoveTask, useProjectStatuses, useProjectTasks, type Task } from '@/features/tasks/tasksApi';
+import { useMoveTask, useProjectMembers, useProjectStatuses, useProjectTasks, type AssignableUser, type Task } from '@/features/tasks/tasksApi';
 import { describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useToast } from '@/shared/ui/Toast';
+import { MemberPicker, initialsOf } from './MemberPicker';
+import { useAddMember, useRemoveMember } from './projectsApi';
 import { useProjectContext } from './ProjectLayout';
 import { SprintBar } from './SprintBar';
 import { SprintPlanning, useAddToSprint, useSprints } from './SprintPlanning';
@@ -99,13 +100,13 @@ export function ProjectListPage() {
   const target = boardStatuses.find((s) => s.category === 'todo') ?? boardStatuses[0];
   const backlogStatus = [...(statuses ?? [])].filter((s) => s.category === 'backlog').sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
 
-  const moveTo = (task: Task, status: { id: string } | undefined, ok: string, missing: string, failed: string) => {
+  const moveTo = (task: Task, status: { id: string } | undefined, sprintId: string | null, ok: string, missing: string, failed: string) => {
     if (!status) {
       toast.error(tr(missing));
       return;
     }
     moveTask.mutate(
-      { task, statusId: status.id },
+      { task, statusId: status.id, sprintId },
       {
         onSuccess: () => toast.success(tr(ok, { key: task.key })),
         onError: (e) => toast.error(describeApiError(e, tr(failed))),
@@ -113,9 +114,12 @@ export function ProjectListPage() {
     );
   };
   const moveToBacklog = (task: Task) =>
-    moveTo(task, backlogStatus, '{key} moved to the Backlog.', 'This project has no Backlog status to move the task to.', 'Could not move the task to the Backlog.');
+    moveTo(task, backlogStatus, null, '{key} moved to the Backlog.', 'This project has no Backlog status to move the task to.', 'Could not move the task to the Backlog.');
+  // The Board shows only the active sprint, so a task needs that sprint as well as a Board status.
   const moveToBoard = (task: Task) =>
-    moveTo(task, target, '{key} moved to the Board.', 'This project has no Board status to move the task to.', 'Could not move the task to the Board.');
+    active
+      ? moveTo(task, target, active.id, '{key} moved to the Board.', 'This project has no Board status to move the task to.', 'Could not move the task to the Board.')
+      : toast.error(tr('Start a sprint first. The Board shows only the active sprint.'));
   const busy = moveTask.isPending ? moveTask.variables?.task.id : undefined;
 
   if (isPending) return <LoadingState title="Loading tasks" text="Fetching this project’s tasks." />;
@@ -176,6 +180,50 @@ export function ProjectListPage() {
   );
 }
 
-export const ProjectMembersPage = () => (
-  <PagePlaceholder title="Members" description="Project members and their roles." />
-);
+/** Members tab: who is on the project. A PM adds people through the picker and removes them with the chip's ×. */
+export function ProjectMembersPage() {
+  const project = useProjectContext();
+  const { t: tr } = usePrefs();
+  const toast = useToast();
+  const isPm = useAuth().user?.role === 'pm';
+  const { data, isPending, isError, refetch } = useProjectMembers(project.id);
+  const add = useAddMember(project.id);
+  const remove = useRemoveMember(project.id);
+
+  if (isPending) return <LoadingState title="Loading members" text="Fetching this project’s members." />;
+  if (isError) return <ErrorState title="We couldn’t load members" text="Check your connection and try again." onRetry={() => void refetch()} />;
+
+  const current: AssignableUser[] = data.map((m) => ({ id: m.user_id, name: m.name, email: m.email, role: 'developer' }));
+  const onChange = (next: AssignableUser[]) => {
+    const before = new Set(current.map((u) => u.id));
+    const after = new Set(next.map((u) => u.id));
+    next.filter((u) => !before.has(u.id)).forEach((u) =>
+      add.mutate(u.id, { onError: (e) => toast.error(describeApiError(e, tr('Could not add the member.'))) }),
+    );
+    current.filter((u) => !after.has(u.id)).forEach((u) =>
+      remove.mutate(u.id, { onError: (e) => toast.error(describeApiError(e, tr('Could not remove the member.'))) }),
+    );
+  };
+
+  return (
+    <section className="sheet" aria-label={tr('Members')}>
+      <h2>{tr('Members')}</h2>
+      {isPm ? (
+        <MemberPicker selected={current} onChange={onChange} />
+      ) : data.length === 0 ? (
+        <p className="sheet-empty">{tr('No members yet.')}</p>
+      ) : (
+        <ul className="chips" aria-label={tr('Members')}>
+          {data.map((m) => (
+            <li className="chip" key={m.user_id}>
+              <span className="chip-av" aria-hidden="true">{initialsOf(m.name)}</span>
+              <span className="chip-name">{m.name}</span>
+              <span className="muted small">{m.email}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {isPm && data.length === 0 && <p className="sheet-empty">{tr('No members yet.')}</p>}
+    </section>
+  );
+}

@@ -362,6 +362,34 @@ async def test_a_phase_with_milestones_cannot_be_archived(
     assert [p["name"] for p in await ok(client, world.pm, "GET", base)] == ["Build"]
 
 
+async def test_the_lead_changes_a_phase(client: httpx.AsyncClient, world: World) -> None:
+    p = await phase(client, world, "Build", 1, 5)
+    url = f"/projects/{world.project.id}/phases/{p['id']}"
+    assert (p["version"], p["client_visible"]) == (1, False)
+
+    changed = await ok(
+        client,
+        world.pm,
+        "PATCH",
+        url,
+        {"version": 1, "name": "Build + test", "end_date": day(8), "client_visible": True},
+    )
+    stale = await call(client, world.pm, "PATCH", url, {"version": 1, "name": "Old"})
+    by_dev = await call(client, world.dev, "PATCH", url, {"version": 2, "name": "Mine"})
+    no_name = await call(client, world.pm, "PATCH", url, {"version": 2, "name": None})
+
+    assert (changed["name"], changed["end_date"], changed["start_date"]) == (
+        "Build + test",
+        day(8),
+        day(1),
+    )
+    assert changed["client_visible"] is True and changed["version"] == 2
+    assert stale.status_code == 409
+    assert by_dev.status_code == 403
+    assert no_name.status_code == 422
+    assert (await ok(client, world.dev, "GET", url))["name"] == "Build + test"
+
+
 async def test_reorder_phases(client: httpx.AsyncClient, world: World) -> None:
     a = await phase(client, world, "A", 1, 2)
     b = await phase(client, world, "B", 3, 4)

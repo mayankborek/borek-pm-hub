@@ -3,13 +3,18 @@ import type { Role, User } from './types';
 
 export class NoAccessError extends Error {}
 export class InvalidCredentialsError extends Error {}
-export class ProviderUnavailableError extends Error {}
+
+/** The API's error code ({ error: { code } }), when the failure came from the server. */
+export function errorCode(e: unknown): string | undefined {
+  return e instanceof ApiError ? (e.body as { error?: { code?: string } } | undefined)?.error?.code : undefined;
+}
 
 interface UserOut {
   id: string;
   name: string;
   email: string;
   role: string;
+  sign_in_method?: 'microsoft' | 'password';
 }
 
 const ROLES: readonly Role[] = ['pm', 'developer', 'client', 'admin', 'account_manager', 'manager'];
@@ -17,7 +22,7 @@ const ROLES: readonly Role[] = ['pm', 'developer', 'client', 'admin', 'account_m
 /** Rejects an unknown role instead of casting it, so the UI never runs with a role it does not understand. */
 function toUser(u: UserOut): User {
   if (!ROLES.includes(u.role as Role)) throw new NoAccessError();
-  return { id: u.id, name: u.name, email: u.email, role: u.role as Role };
+  return { id: u.id, name: u.name, email: u.email, role: u.role as Role, signInMethod: u.sign_in_method ?? 'password' };
 }
 
 interface LoginOut {
@@ -26,9 +31,8 @@ interface LoginOut {
 }
 
 /**
- * POST /auth/login (backend AUTH_MODE=local) checks the password and returns a bearer token.
- * There is no fallback: if the backend is not in local mode the sign-in fails instead of skipping the check.
- * Entra ID sign-in plugs in behind the same two functions.
+ * POST /auth/login checks the password and returns a bearer token (staff outside Microsoft, and clients).
+ * There is no fallback: if the sign-in fails it does not skip the check.
  */
 export async function signInWithPassword(email: string, password: string): Promise<User> {
   try {
@@ -39,11 +43,6 @@ export async function signInWithPassword(email: string, password: string): Promi
     if (e instanceof ApiError && e.status === 401) throw new InvalidCredentialsError();
     throw e;
   }
-}
-
-export async function signInWithMicrosoft(): Promise<User> {
-  // Needs the Entra tenant/client configuration and a token flow; not available yet.
-  throw new ProviderUnavailableError();
 }
 
 /** GET /auth/me: the server's view of the signed-in user (role included). Rejects with ApiError(401) if the session is invalid. */

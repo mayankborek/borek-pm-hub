@@ -213,6 +213,14 @@ Decided by Mayank: Microsoft sign-in is for **internal Borek people only**; clie
 - **Sign-out.** Microsoft tokens cannot be ended by `POST /auth/logout` (they expire after about an hour); the frontend signs out of MSAL. Deactivating a user still blocks them at once.
 - **Settings.** `ENTRA_TENANT_ID`, `ENTRA_API_CLIENT_ID`, `ENTRA_SPA_CLIENT_ID` (all required in this mode, the app refuses to start otherwise), optional `ENTRA_API_SCOPE`; `SECRET_KEY` stays required for the password sign-in. None of the Entra values is a secret.
 - **Bootstrap.** With `AUTH_MODE=entra`, `BOOTSTRAP_ADMIN_EMAIL` without a password creates the first administrator, linked on their first Microsoft sign-in. `BOOTSTRAP_BREAKGLASS_EMAIL` / `_PASSWORD` creates an emergency administrator with a password (an address outside the Microsoft tenant). Linked accounts never get a password from the script.
+
+### 6.3 Update 01.12.2026: email and "forgot password"
+
+- **Sending.** `app/core/mail.py`. `MAIL_MODE=graph` sends through Microsoft 365 (Graph `POST /users/{MAIL_SENDER}/sendMail`) with an app-only token (client credentials) of the app registration "Borek Flow Mailer", which Exchange (RBAC for Applications) allows to send as the one shared mailbox only. `MAIL_MODE=log` (default) writes the email to the log: locally and in tests the whole email, elsewhere only recipient and subject. Emails are sent as FastAPI background tasks after the commit; a failure is logged and never fails the request. No email queue or retries (volume is small; the administrator still sees every invite link).
+- **Invite emails.** Every new invite link (admin users, organisation members and setup, project invitations, new client contact on project creation) is also emailed to the person. The API still returns the link once, now with `emailed` (true only with `MAIL_MODE=graph`).
+- **Forgot password (BE-16, fixes FE-34).** Public `POST /auth/forgot-password {email}` answers 204 in every case. Password accounts that are active get a one-use link to the existing `/set-password` page, valid `PASSWORD_RESET_MINUTES` (60), which replaces older unused links. Microsoft accounts and deactivated accounts get nothing. Limits: the sign-in limit per IP plus 3 emails per address per hour. Available (`password_reset` in `GET /auth/config`) only when real email is configured, or locally/in tests; otherwise 404.
+- **Settings.** `MAIL_MODE`, `MAIL_SENDER`, `MAIL_CLIENT_ID`, `MAIL_CLIENT_SECRET` (secret, server env file only), optional `MAIL_TENANT_ID` (defaults to `ENTRA_TENANT_ID`), `PASSWORD_RESET_MINUTES`. With `graph` the app refuses to start if any is missing. New runtime dependency `httpx` (was a test-only dependency).
+
 ---
 
 ## 7. Data model (Phase 1)

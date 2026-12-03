@@ -60,7 +60,7 @@ export interface OrgMember {
 /** Shown to the administrator once: the server never returns the link again. */
 export interface CreatedMember {
   member: OrgMember;
-  invite: { url: string; expires_at: string };
+  invite: { url: string; expires_at: string; emailed?: boolean };
 }
 
 const keys = {
