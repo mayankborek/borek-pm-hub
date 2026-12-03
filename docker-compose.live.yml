@@ -1,0 +1,99 @@
+# LIVE site: PostgreSQL + API (gunicorn) + web (nginx with the built frontend, proxying /api).
+# Runs only on the live VM, deployed from the `main` branch (dev runs docker-compose.prod.yml from
+# `dev` on its own VM). Separate project name, so its containers and volumes never mix with dev.
+#
+#   1. cp live.env.example /etc/borek-flow-live/env.live   and fill in every value (never commit it)
+#   2. docker compose -f docker-compose.live.yml --env-file /etc/borek-flow-live/env.live up -d --build
+#   3. check:  curl http://127.0.0.1:8000/ready
+#
+# Differences from the dev stack: Microsoft sign-in for staff + password for clients
+# (AUTH_MODE=entra), a fresh database WITHOUT demo data or QA accounts (only your administrator
+# and the break-glass administrator are created), and the web port is bound to this machine only:
+# Caddy on the host serves HTTPS and forwards to it. Details: README "Going live".
+name: borek-pm-hub-live
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pmhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in env.live}
+      POSTGRES_DB: pmhub
+    volumes:
+      - pmhub_live_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pmhub -d pmhub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      AUTH_MODE: entra
+      DATABASE_URL: postgresql+asyncpg://pmhub:${POSTGRES_PASSWORD}@db:5432/pmhub
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY (32+ chars) in env.live}
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS (the live https address) in env.live}
+      FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL (the live https address) in env.live}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:?set ENTRA_TENANT_ID in env.live}
+      ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID:?set ENTRA_API_CLIENT_ID in env.live}
+      ENTRA_SPA_CLIENT_ID: ${ENTRA_SPA_CLIENT_ID:?set ENTRA_SPA_CLIENT_ID in env.live}
+      ENTRA_API_SCOPE: ${ENTRA_API_SCOPE:-}
+      # Only these two accounts are created; no demo data, no QA accounts. The administrator
+      # has no password: the account is linked on its first Microsoft sign-in.
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?set BOOTSTRAP_ADMIN_EMAIL (your Borek Microsoft email) in env.live}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Administrator}
+      BOOTSTRAP_ADMIN_PASSWORD: ""
+      BOOTSTRAP_BREAKGLASS_EMAIL: ${BOOTSTRAP_BREAKGLASS_EMAIL:-}
+      BOOTSTRAP_BREAKGLASS_NAME: ${BOOTSTRAP_BREAKGLASS_NAME:-Emergency Administrator}
+      BOOTSTRAP_BREAKGLASS_PASSWORD: ${BOOTSTRAP_BREAKGLASS_PASSWORD:-}
+      # The QA accounts of the dev stack must never exist here: empty emails skip them.
+      BOOTSTRAP_PM_EMAIL: ""
+      BOOTSTRAP_DEV_EMAIL: ""
+      BOOTSTRAP_MANAGER_EMAIL: ""
+      # Email through Microsoft 365 (invite links, password reset). See live.env.example.
+      # MAIL_MODE=log until the mailbox exists: then invite links are handed over by hand and
+      # "forgot password" is off. With graph the API refuses to start if a value is missing.
+      MAIL_MODE: ${MAIL_MODE:-log}
+      MAIL_SENDER: ${MAIL_SENDER:-}
+      MAIL_CLIENT_ID: ${MAIL_CLIENT_ID:-}
+      MAIL_CLIENT_SECRET: ${MAIL_CLIENT_SECRET:-}
+      MAIL_TENANT_ID: ${MAIL_TENANT_ID:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Visitor IP from X-Forwarded-For (Caddy -> nginx -> API) for the sign-in rate limit. Safe
+      # only because the API port below is reachable from this machine alone.
+      TRUST_PROXY_HEADERS: "true"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - pmhub_live_uploads:/app/uploads   # task attachment files
+    # Migrations, then the two administrator accounts (safe to repeat), then the API.
+    command: >
+      sh -c "alembic upgrade head
+      && python -m scripts.bootstrap_users
+      && exec gunicorn app.main:app -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    restart: unless-stopped
+    # This machine only: the public reaches the site through Caddy (HTTPS) on ports 80/443.
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:80"
+    depends_on:
+      - api
+
+volumes:
+  pmhub_live_pgdata:
+  pmhub_live_uploads:
