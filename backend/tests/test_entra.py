@@ -136,6 +136,7 @@ async def test_auth_config_tells_the_frontend_what_to_offer(
     assert response.json() == {
         "dev_user_picker": False,
         "password_sign_in": True,
+        "password_reset": True,  # environment "test": emails go to the log
         "microsoft_sign_in": True,
         "microsoft": {
             "tenant_id": TENANT,

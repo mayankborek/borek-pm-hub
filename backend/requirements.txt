@@ -16,4 +16,5 @@ cryptography==50.0.2  # RS256 signatures of Microsoft sign-in tokens (PyJWT[cryp
 openpyxl==3.1.5  # XLSX task import/export (BB-05)
 defusedxml==0.7.1  # makes openpyxl refuse XML attacks in uploaded workbooks
 fpdf2==2.8.1  # PDF task list export (BB-05)
+httpx==0.28.1  # Microsoft Graph sendMail (invite + password reset emails)
 phonenumbers==9.0.43  # phone numbers valid per country, stored as E.164 (BE-04)

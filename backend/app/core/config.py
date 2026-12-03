@@ -36,6 +36,21 @@ class Settings(BaseSettings):
     entra_api_scope: str = ""
     # Only changed by tests.
     entra_authority_host: str = "https://login.microsoftonline.com"
+
+    # Email (invite links, password reset). "log" writes emails to the log instead of sending
+    # them (local development and tests; outside those only recipient + subject are logged).
+    # "graph" sends through Microsoft 365 (Graph API) from a shared mailbox.
+    mail_mode: Literal["log", "graph"] = "log"
+    # The shared mailbox that sends, e.g. no-reply@boreksolutions.com.
+    mail_sender: str = ""
+    # App registration "Borek Flow Mailer": allowed to send as mail_sender only (Exchange RBAC
+    # for Applications). The secret goes into the server's env file only, never into git.
+    mail_client_id: str = ""
+    mail_client_secret: str = ""
+    # Empty = entra_tenant_id.
+    mail_tenant_id: str = ""
+    # How long a "forgot password" link works.
+    password_reset_minutes: int = 60
     access_token_minutes: int = 480
     # Sign-in is blocked for `lockout_minutes` after `max_failed_logins` wrong passwords in a row.
     max_failed_logins: int = 5
@@ -108,6 +123,22 @@ class Settings(BaseSettings):
         """Microsoft writes either the client ID or the Application ID URI into `aud`."""
         return [self.entra_api_client_id, f"api://{self.entra_api_client_id}"]
 
+    @property
+    def mail_tenant(self) -> str:
+        return self.mail_tenant_id.strip() or self.entra_tenant_id.strip()
+
+    @property
+    def sends_real_email(self) -> bool:
+        return self.mail_mode == "graph"
+
+    @property
+    def password_reset_available(self) -> bool:
+        """Self-service "forgot password": needs password sign-in and a way to deliver the link
+        (real email, or the log while developing locally)."""
+        return self.password_sign_in and (
+            self.sends_real_email or self.environment in ("local", "test")
+        )
+
     @model_validator(mode="after")
     def _forbid_dev_auth_in_production(self) -> Self:
         if self.environment == "production" and self.auth_mode == "dev":
@@ -136,6 +167,23 @@ class Settings(BaseSettings):
                 "AUTH_MODE=entra needs these set to the IDs from the Entra admin center: "
                 + ", ".join(missing)
             )
+        return self
+
+    @model_validator(mode="after")
+    def _require_mail_settings(self) -> Self:
+        if self.mail_mode != "graph":
+            return self
+        problems = []
+        if "@" not in self.mail_sender:
+            problems.append("MAIL_SENDER")
+        if not _is_uuid(self.mail_client_id):
+            problems.append("MAIL_CLIENT_ID")
+        if not self.mail_client_secret.strip():
+            problems.append("MAIL_CLIENT_SECRET")
+        if not _is_uuid(self.mail_tenant):
+            problems.append("MAIL_TENANT_ID (or ENTRA_TENANT_ID)")
+        if problems:
+            raise ValueError("MAIL_MODE=graph needs these set: " + ", ".join(problems))
         return self
 
 

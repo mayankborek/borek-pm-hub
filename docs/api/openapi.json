@@ -897,6 +897,10 @@
             "title": "Microsoft Sign In",
             "type": "boolean"
           },
+          "password_reset": {
+            "title": "Password Reset",
+            "type": "boolean"
+          },
           "password_sign_in": {
             "title": "Password Sign In",
             "type": "boolean"
@@ -905,6 +909,7 @@
         "required": [
           "dev_user_picker",
           "password_sign_in",
+          "password_reset",
           "microsoft_sign_in",
           "microsoft"
         ],
@@ -4209,6 +4214,22 @@
         "title": "FinanceOut",
         "type": "object"
       },
+      "ForgotPasswordIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ForgotPasswordIn",
+        "type": "object"
+      },
       "GlobalRole": {
         "enum": [
           "admin",
@@ -4491,6 +4512,11 @@
       },
       "InviteOut": {
         "properties": {
+          "emailed": {
+            "description": "True when the link was also emailed to the person (MAIL_MODE=graph).",
+            "title": "Emailed",
+            "type": "boolean"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -4504,7 +4530,8 @@
         },
         "required": [
           "url",
-          "expires_at"
+          "expires_at",
+          "emailed"
         ],
         "title": "InviteOut",
         "type": "object"
@@ -4926,6 +4953,11 @@
       },
       "MemberInviteOut": {
         "properties": {
+          "emailed": {
+            "description": "True when the link was also emailed to the person (MAIL_MODE=graph).",
+            "title": "Emailed",
+            "type": "boolean"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -4939,7 +4971,8 @@
         },
         "required": [
           "url",
-          "expires_at"
+          "expires_at",
+          "emailed"
         ],
         "title": "MemberInviteOut",
         "type": "object"
@@ -16524,6 +16557,41 @@
           }
         },
         "summary": "Dev Users",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "description": "Public. Emails a one-use link to choose a new password, valid `PASSWORD_RESET_MINUTES`\n(60). Always 204, whether or not the email has an account, so the answer tells nothing.\nOnly password accounts get a link: Microsoft accounts reset their password at Microsoft,\ndeactivated accounts get nothing. A new link replaces older unused links of the person.\n404 when this installation cannot send email (`password_reset` false in GET /auth/config).\nShares the sign-in rate limit per client IP; at most 3 emails per address per hour.",
+        "operationId": "forgot_password_api_v1_auth_forgot_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forgot Password",
         "tags": [
           "auth"
         ]
