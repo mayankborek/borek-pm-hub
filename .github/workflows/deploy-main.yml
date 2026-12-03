@@ -1,0 +1,126 @@
+name: Deploy main
+
+# Publishes the main branch to the Azure main instance only, after CI has passed on main.
+# Resource group: borek-pm-hub (Azure Container Apps + PostgreSQL Flexible Server)
+# Container app: borek-pm-hub   Migration job: borek-pm-hub-migrate   Registry: borekpmhub
+# dev and every other branch are outside this workflow.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-main-borek-pm-hub
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: borek-pm-hub
+  REGISTRY: borekpmhub
+  REGISTRY_HOST: borekpmhub.azurecr.io
+  APP_NAME: borek-pm-hub
+  JOB_NAME: borek-pm-hub-migrate
+
+jobs:
+  deploy:
+    name: Deploy main branch
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set the image tag
+        run: echo "TAG=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: df7fc37e-513a-4d66-a558-26378ef477db
+          tenant-id: b806d72f-b3e4-4e7b-810c-9e5e4c339b62
+          subscription-id: 66f64f11-44f9-4e7e-bdbc-c3f40c7a1ea3
+
+      - name: Build and push the images
+        run: |
+          az acr login --name "$REGISTRY"
+          docker build -t "$REGISTRY_HOST/pmhub-api:$TAG" backend
+          docker build -t pmhub-web-base:local frontend
+          docker build --build-arg BASE_IMAGE=pmhub-web-base:local \
+            -f deploy/azure/web.Dockerfile -t "$REGISTRY_HOST/pmhub-web:$TAG" deploy/azure
+          docker push "$REGISTRY_HOST/pmhub-api:$TAG"
+          docker push "$REGISTRY_HOST/pmhub-web:$TAG"
+
+      - name: Run database migrations
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt >/dev/null
+          az containerapp job update -g "$RESOURCE_GROUP" -n "$JOB_NAME" \
+            --image "$REGISTRY_HOST/pmhub-api:$TAG" -o none
+          execution=$(az containerapp job start -g "$RESOURCE_GROUP" -n "$JOB_NAME" --query name -o tsv)
+          echo "Migration run: $execution"
+          for i in $(seq 1 60); do
+            status=$(az containerapp job execution show -g "$RESOURCE_GROUP" -n "$JOB_NAME" \
+              --job-execution-name "$execution" --query properties.status -o tsv)
+            echo "status: $status"
+            case "$status" in
+              Succeeded) exit 0 ;;
+              Failed|Stopped|Degraded) echo "Migration run $execution ended with $status" >&2; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Migration run $execution did not finish in time" >&2
+          exit 1
+
+      - name: Roll out the new images
+        run: |
+          app_id=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" --query id -o tsv)
+          az containerapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" --query properties.template -o json \
+            | jq --arg api "$REGISTRY_HOST/pmhub-api:$TAG" --arg web "$REGISTRY_HOST/pmhub-web:$TAG" \
+              'del(.revisionSuffix)
+               | .containers |= map(if .name == "api" then .image = $api
+                                     elif .name == "web" then .image = $web else . end)
+               | {properties: {template: .}}' > "$RUNNER_TEMP/patch.json"
+          az rest --method patch \
+            --url "https://management.azure.com${app_id}?api-version=2024-03-01" \
+            --body @"$RUNNER_TEMP/patch.json" -o none
+          for i in $(seq 1 60); do
+            state=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" \
+              --query properties.provisioningState -o tsv)
+            if [ "$state" = "Succeeded" ]; then break; fi
+            if [ "$state" = "Failed" ]; then echo "Rollout failed" >&2; exit 1; fi
+            sleep 10
+          done
+          revision=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" \
+            --query properties.latestRevisionName -o tsv)
+          for i in $(seq 1 60); do
+            health=$(az containerapp revision show -g "$RESOURCE_GROUP" -n "$APP_NAME" \
+              --revision "$revision" --query properties.healthState -o tsv)
+            echo "$revision: $health"
+            if [ "$health" = "Healthy" ]; then break; fi
+            if [ "$health" = "Unhealthy" ]; then exit 1; fi
+            sleep 10
+          done
+          fqdn=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          echo "SITE=https://$fqdn" >> "$GITHUB_ENV"
+
+      - name: Check the public site
+        run: |
+          curl --retry 12 --retry-delay 5 --retry-all-errors --fail --silent --show-error \
+            --output /dev/null "$SITE/"
+          curl --retry 12 --retry-delay 5 --retry-all-errors --fail --silent --show-error \
+            "$SITE/api/v1/auth/config"
+          echo "Live: $SITE"
