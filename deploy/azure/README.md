@@ -22,5 +22,22 @@ Site: https://borek-pm-hub.grayriver-6ec18789.westeurope.azurecontainerapps.io
 Actions tab): it builds both images, runs the migration job, rolls the container app to the new
 images and checks the public site.
 
+## Settings (the `.env` of this instance)
+
+There is no `.env` file on the server: settings are environment variables of the container app
+(`api` container) and the migration job; secrets are in Key Vault. To add or change them, put the
+values in `.env.live` in the repository folder (git-ignored, never commit it), using the names
+from `live.env.example`, then run:
+
+```bash
+az login
+bash deploy/azure/set-env.sh --file .env.live
+# or single values:  bash deploy/azure/set-env.sh MAIL_MODE=graph
+```
+
+`SECRET_KEY`, `MAIL_CLIENT_SECRET` and the bootstrap passwords go to Key Vault automatically.
+`DATABASE_URL`, `POSTGRES_PASSWORD`, `AUTH_MODE`, `ENVIRONMENT` and the ports are managed here
+and skipped. Deployments keep these settings.
+
 `nginx.conf` replaces `frontend/nginx.conf` in the web image only because the API is reached on
 `127.0.0.1:8000` inside the replica instead of the `api` host name of Docker Compose.
