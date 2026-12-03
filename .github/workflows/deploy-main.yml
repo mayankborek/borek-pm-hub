@@ -94,7 +94,7 @@ jobs:
                                      elif .name == "web" then .image = $web else . end)
                | {properties: {template: .}}' > "$RUNNER_TEMP/patch.json"
           az rest --method patch \
-            --url "https://management.azure.com${app_id}?api-version=2024-03-01" \
+            --url "https://management.azure.com${app_id}?api-version=2025-07-01" \
             --body @"$RUNNER_TEMP/patch.json" -o none
           for i in $(seq 1 60); do
             state=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" \
