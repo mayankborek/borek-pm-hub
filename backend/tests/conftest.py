@@ -1,10 +1,12 @@
 """Test database fixtures.
 
 Tests run against a separate database (<name>_test) on the same Postgres server as DATABASE_URL.
-It is created if missing and built by running the real Alembic migrations.
+It is created if missing and built by running the real Alembic migrations. With pytest-xdist
+(`pytest -n 4`) every worker gets its own database, so workers never see each other's data.
 """
 
 import asyncio
+import os
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -31,8 +33,11 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 def _test_url() -> str:
+    """<name>_test, or <name>_test_gw0, _gw1, ... with pytest-xdist: one database per worker."""
     url = make_url(get_settings().database_url)
-    return url.set(database=f"{url.database}_test").render_as_string(hide_password=False)
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    name = f"{url.database}_test" + (f"_{worker}" if worker else "")
+    return url.set(database=name).render_as_string(hide_password=False)
 
 
 async def _create_database_if_missing(url_text: str) -> None:

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import pytest
 import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -488,3 +489,88 @@ async def test_the_administrator_edits_picklists_workflow_lists_are_protected(
     admin_lists = {p["key"]: p for p in await ok(client, world.admin, "GET", "/picklists")}
     assert len(admin_lists["project_category"]["values"]) == 1
     assert (await call(client, world.contact, "GET", "/picklists")).status_code == 403
+
+
+# The whole life of one item, for each kind: get, list + status filter, change, archive.
+REGISTER_KINDS = [
+    # path, prefix, own field + value, second status, a field of another kind
+    ("risks", "R", {"mitigation": "Plan B"}, "mitigating", {"priority": "high"}),
+    ("issues", "I", {"priority": "low"}, "in_progress", {"impact": "low"}),
+    ("decisions", "D", {"rationale": "Cheaper"}, "decided", {"mitigation": "x"}),
+]
+
+
+@pytest.mark.parametrize(("path", "prefix", "own", "second", "foreign"), REGISTER_KINDS)
+async def test_a_register_item_is_read_changed_filtered_and_archived(
+    client: httpx.AsyncClient,
+    world: World,
+    path: str,
+    prefix: str,
+    own: dict[str, str],
+    second: str,
+    foreign: dict[str, str],
+) -> None:
+    base = f"/projects/{world.project.id}/{path}"
+    first = await ok(client, world.pm, "POST", base, {"title": "First"})
+    other = await ok(client, world.pm, "POST", base, {"title": "Second"})
+    assert (first["code"], other["code"]) == (f"{prefix}-01", f"{prefix}-02")
+
+    # Every project member reads one item; the AM of the client too.
+    for reader in (world.dev, world.am):
+        got = await ok(client, reader, "GET", f"{base}/{first['id']}")
+        assert (got["code"], got["title"], got["version"]) == (f"{prefix}-01", "First", 1)
+
+    changed = await ok(
+        client,
+        world.pm,
+        "PATCH",
+        f"{base}/{first['id']}",
+        {"version": 1, "status": second, "owner_id": str(world.dev.id), **own},
+    )
+    assert changed["status"] == second and changed["owner"]["id"] == str(world.dev.id)
+    assert all(changed[k] == v for k, v in own.items()) and changed["version"] == 2
+
+    stale = await call(client, world.pm, "PATCH", f"{base}/{first['id']}", {"version": 1, **own})
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "VERSION_CONFLICT"
+    wrong_kind = await call(
+        client, world.pm, "PATCH", f"{base}/{first['id']}", {"version": 2, **foreign}
+    )
+    assert wrong_kind.status_code == 422
+    not_member = await call(
+        client,
+        world.pm,
+        "PATCH",
+        f"{base}/{first['id']}",
+        {"version": 2, "owner_id": str(world.am.id)},
+    )
+    assert not_member.status_code == 422
+    no_title = await call(
+        client, world.pm, "PATCH", f"{base}/{first['id']}", {"version": 2, "title": None}
+    )
+    assert no_title.status_code == 422
+    assert (
+        await call(client, world.dev, "PATCH", f"{base}/{first['id']}", {"version": 2, **own})
+    ).status_code == 403
+
+    listed = await ok(client, world.dev, "GET", base)
+    assert listed["total"] == 2 and sum(listed["counts"].values()) == 2
+    assert listed["counts"][second] == 1
+    narrowed = (await call(client, world.dev, "GET", base, status=second)).json()
+    assert [i["code"] for i in narrowed["items"]] == [f"{prefix}-01"]
+    assert narrowed["counts"] == listed["counts"]  # counts stay over all items
+
+    # Another project's route does not find the item.
+    assert (
+        await call(client, world.pm, "GET", f"/projects/{world.other.id}/{path}/{first['id']}")
+    ).status_code == 404
+
+    # Archived, not deleted: gone from reads, and its code is never given out again.
+    assert (await call(client, world.dev, "DELETE", f"{base}/{first['id']}")).status_code == 403
+    assert (await call(client, world.pm, "DELETE", f"{base}/{first['id']}")).status_code == 204
+    assert (await call(client, world.pm, "GET", f"{base}/{first['id']}")).status_code == 404
+    assert (await call(client, world.pm, "DELETE", f"{base}/{first['id']}")).status_code == 404
+    assert [i["code"] for i in (await ok(client, world.pm, "GET", base))["items"]] == [
+        f"{prefix}-02"
+    ]
+    third = await ok(client, world.pm, "POST", base, {"title": "Third"})
+    assert third["code"] == f"{prefix}-03"
