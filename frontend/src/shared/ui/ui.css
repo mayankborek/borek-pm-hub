@@ -1,0 +1,56 @@
+/* Shared building blocks: buttons, pills, progress, page states, cards. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 16px;
+  border: 0; border-radius:0; background: var(--navy); color: #fff; font: 500 var(--fs-14) Inter, sans-serif;
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.btn:hover { opacity: .92; }
+.btn:disabled { background: var(--disabled); cursor: not-allowed; }
+.btn.secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+.card { border: 1px solid var(--line); border-radius:0; padding: 16px 18px; background: var(--surface); }
+.card h3 { margin: 0; font-size: var(--fs-18); font-weight: 600; color: var(--ink); }
+.card .desc { margin: 4px 0 0; font-size: var(--fs-12); color: var(--muted); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius:0;
+  border: 1px solid; font: 500 var(--fs-12) Inter, sans-serif; white-space: nowrap;
+}
+.pill .dot { width: 8px; height: 8px; border-radius:0; background: currentColor; }
+.pill.neutral { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
+.pill.progress { background: var(--tint); border-color: #3b6bd1; color: var(--link); }
+.pill.track { background: var(--ok-bg); border-color: #2e9457; color: var(--ok); }
+.pill.risk { background: var(--warn-bg); border-color: #c27a0a; color: #7a4a05; }
+.pill.blocked { background: var(--err-bg); border-color: #fbbfc7; color: var(--err); }
+.pill.overdue { background: var(--surface-2); border-color: var(--line); color: var(--ink); font-weight: 600; }
+.pill.overdue .dot { display: none; }
+
+.progress { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.progress-track { flex: 1; height: 8px; border-radius:0; background: var(--surface-2); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--link); border-radius:0; }
+.progress-value { width: 36px; text-align: right; font-size: var(--fs-12); color: var(--muted); }
+
+.state { border: 1px solid var(--line); border-radius:0; background: var(--surface); padding: 32px; min-height: 320px; display: flex; flex-direction: column; }
+.state.center { align-items: center; justify-content: center; text-align: center; gap: 12px; }
+.state h3 { margin: 0; font-size: var(--fs-18); font-weight: 600; }
+.state p { margin: 12px 0 0; font-size: var(--fs-14); color: var(--muted); max-width: 560px; }
+.state.center p { margin: 0; }
+.skel { margin-top: 16px; display: flex; flex-direction: column; gap: 16px; }
+.skel i {
+  display: block; width: min(420px, 100%); height: 8px; border-radius:0;
+  background: var(--surface-2);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
+
+/* Dark theme: status pills and amber accents (light colours above are tuned for white surfaces). */
+:root[data-theme=dark] .pill.progress { background: #1d3153; border-color: #4f7fd6; color: #a9c9ff; }
+:root[data-theme=dark] .pill.track { background: #16382f; border-color: #3aa970; color: #8ce7b9; }
+:root[data-theme=dark] .pill.risk { background: #3b2d16; border-color: #c27a0a; color: #f7d794; }
+:root[data-theme=dark] .pill.blocked { background: #3f222a; border-color: #8a3a46; color: #ffa7a2; }
+:root[data-theme=dark] .tag.amber, :root[data-theme=dark] .tag.warn { color: #f7d794; }
+:root[data-theme=dark] .attn-ico.blocked { color: #f7d794; }
+:root[data-theme=dark] .life.on_hold, :root[data-theme=dark] .health.at-risk { color: var(--ink); }
+:root[data-theme=dark] .td-danger { color: #1b0f10; }

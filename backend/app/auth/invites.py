@@ -1,0 +1,140 @@
+"""Invite links: a one-use link that lets a person set their own password.
+
+The administrator creates the account (no password yet) and passes the link on. The person opens
+it, chooses a password and the link is used up. The same link resets a forgotten password.
+Only a hash of the token is stored; the token itself is shown once, in the API response.
+"""
+
+import hashlib
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth.providers.entra import use_microsoft_sign_in
+from app.auth.security import hash_password
+from app.core.config import Settings
+from app.core.errors import AppError
+from app.users.models import User, UserInvite
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def invite_url(token: str, settings: Settings) -> str:
+    """The address the administrator hands over. The token sits after `#`, so browsers never
+    send it to a server or write it into an access log."""
+    return f"{settings.invite_base_url}/set-password#token={token}"
+
+
+async def issue_invite(
+    session: AsyncSession,
+    user: User,
+    created_by: User | None,
+    settings: Settings,
+    valid_for: timedelta | None = None,
+) -> tuple[str, datetime]:
+    """Make a new link for `user`; any older unused link stops working. Does not commit.
+    `created_by` is None for a link the person asked for themselves (forgot password); then
+    `valid_for` is short."""
+    if user.external_id is not None:
+        raise use_microsoft_sign_in()  # signs in with Microsoft: never a password here
+    now = datetime.now(UTC)
+    await session.execute(
+        update(UserInvite)
+        .where(
+            UserInvite.user_id == user.id,
+            UserInvite.used_at.is_(None),
+            UserInvite.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    token = secrets.token_urlsafe(32)
+    expires_at = now + (valid_for or timedelta(days=settings.invite_valid_days))
+    session.add(
+        UserInvite(
+            user_id=user.id,
+            token_hash=hash_token(token),
+            expires_at=expires_at,
+            created_by=created_by.id if created_by else None,
+        )
+    )
+    await session.flush()
+    return token, expires_at
+
+
+def invalid_invite() -> AppError:
+    # One message for unknown, used, replaced and inactive-account links (and expired ones of
+    # inactive accounts): the page learns nothing about whether the person exists.
+    return AppError(
+        400,
+        "INVALID_INVITE",
+        "This link is invalid or has expired. Ask your administrator for a new one.",
+    )
+
+
+def expired_invite() -> AppError:
+    # A real, unused link of an active account whose date passed (Mayank, 27.11.2026). Carries
+    # nothing about the person; the token is unguessable, so this reveals nothing either.
+    return AppError(
+        400,
+        "INVITE_EXPIRED",
+        "This link has expired. Ask your administrator for a new one.",
+    )
+
+
+async def _open_invite(
+    session: AsyncSession, invite: UserInvite | None, now: datetime
+) -> tuple[UserInvite, User]:
+    if invite is None or invite.used_at is not None or invite.revoked_at is not None:
+        raise invalid_invite()
+    user = await session.get(User, invite.user_id)
+    if user is None or not user.is_active or user.external_id is not None:
+        raise invalid_invite()
+    if invite.expires_at <= now:
+        raise expired_invite()
+    return invite, user
+
+
+async def usable_invite(session: AsyncSession, token: str) -> tuple[UserInvite, User]:
+    """The open link and its active account, or `invalid_invite` / `expired_invite`. Reads only."""
+    invite = await session.scalar(
+        select(UserInvite).where(UserInvite.token_hash == hash_token(token))
+    )
+    return await _open_invite(session, invite, datetime.now(UTC))
+
+
+async def accept_invite(session: AsyncSession, token: str, password: str) -> User:
+    """Set the password of the person the link belongs to and use the link up. Commits."""
+    invite = await session.scalar(
+        select(UserInvite).where(UserInvite.token_hash == hash_token(token)).with_for_update()
+    )
+    now = datetime.now(UTC)
+    invite, user = await _open_invite(session, invite, now)
+    user.password_hash = hash_password(password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    user.token_version += 1  # a new password ends the sessions made with the old one
+    invite.used_at = now
+    await session.commit()
+    return user
+
+
+async def pending_invite_user_ids(
+    session: AsyncSession, user_ids: list[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Which of these users have a link that can still be used."""
+    if not user_ids:
+        return set()
+    rows = await session.scalars(
+        select(UserInvite.user_id).where(
+            UserInvite.user_id.in_(user_ids),
+            UserInvite.used_at.is_(None),
+            UserInvite.revoked_at.is_(None),
+            UserInvite.expires_at > datetime.now(UTC),
+        )
+    )
+    return set(rows)

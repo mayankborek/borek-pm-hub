@@ -43,3 +43,8 @@ Thumbs.db
 # --- Logs ---
 *.log
 logs/
+
+# --- Local-only project context (pointer to the Obsidian vault) ---
+LOCAL_CONTEXT.md
+CLAUDE.local.md
+backend/uploads/

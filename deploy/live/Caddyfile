@@ -1,0 +1,15 @@
+# Caddy on the live VM: HTTPS (Let's Encrypt certificate, renewed automatically) in front of the
+# web container. Copy to /etc/borek-flow-live/Caddyfile and replace the address on the first line
+# with the live address (without https://). Caddy needs ports 80 and 443 open to the internet.
+borek-flow.westeurope.cloudapp.azure.com {
+	encode zstd gzip
+	# Attachments can be large; nginx in the web container allows 50 MB.
+	request_body {
+		max_size 50MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:3000
+}

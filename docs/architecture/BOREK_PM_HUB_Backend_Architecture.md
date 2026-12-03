@@ -1,6 +1,6 @@
 # Borek PM Hub: Backend Architecture Baseline (Phase 1)
 
-> Status: **Draft v0.2** (updated after reading feature specs F01 to F09). Written for the backend developer as the reference point for all Phase 1 work.
+> Status: **Draft v0.3** (v0.2 after reading feature specs F01 to F09; v0.3 on 20.10.2026 for the custom-status model and the PT-16 task APIs). Written for the backend developer as the reference point for all Phase 1 work.
 > Items marked **[CONFIRM]** are proposals that need a yes/no from the PM or the team lead.
 > Source: PDDP v2 (October 2026), the six Phase 1 backend tickets, and the Phase 1 feature specs F01 to F09.
 
@@ -122,10 +122,12 @@ borek-pm-hub/
 │   │   │   ├── pagination.py      # Shared pagination schema/helpers
 │   │   │   └── middleware.py      # Request ID, timing, CORS
 │   │   ├── auth/                  # WHO the user is (swappable)
-│   │   │   ├── router.py          # /auth/dev-users, /auth/me
+│   │   │   ├── router.py          # /auth/dev-users, /auth/login, /auth/me
+│   │   │   ├── security.py        # Argon2 password hashing, JWT access tokens
 │   │   │   ├── dependencies.py    # get_current_user()
 │   │   │   ├── providers/
 │   │   │   │   ├── dev.py         # Phase 1: user picked from seed accounts
+│   │   │   │   ├── local.py       # Email + password, bearer token (AUTH_MODE=local)
 │   │   │   │   └── entra.py       # Later: Entra ID token validation (stub)
 │   │   │   └── permissions.py     # WHAT the user may do: can(user, action, resource)
 │   │   ├── users/                 # User model, schemas, service, router
@@ -140,7 +142,7 @@ borek-pm-hub/
 │   │   │   ├── schemas.py
 │   │   │   ├── repository.py
 │   │   │   ├── service.py
-│   │   │   ├── workflow.py        # Allowed status transitions (single place)
+│   │   │   ├── statuses.py        # Per-project statuses and the category rules
 │   │   │   └── router.py
 │   │   ├── health/                # /health (liveness) and /ready (readiness)
 │   │   └── common/                # Shared enums, constants, small utilities
@@ -188,23 +190,58 @@ You asked for no authentication in Phase 1: the login button just opens the main
 >
 > This means Ticket 2 changes from "integrate the authentication provider" to "build the identity-and-permissions layer with a dev provider". Tell the PM so the ticket wording matches reality.
 
+### 6.1 Update 22.10.2026: three sign-in modes (`AUTH_MODE`)
+
+| Mode | Use | How |
+|---|---|---|
+| `dev` | Local development only | `X-Dev-User-Id` header, no password. The app refuses to start with it when `ENVIRONMENT=production`. |
+| `local` | Staging, pilot, and people **outside** the Microsoft tenant (later: clients), plus the QA accounts | `POST /auth/login` `{email, password}` returns `{access_token, token_type, expires_in, user}`. The frontend sends `Authorization: Bearer <token>`. Argon2 hashes, HS256 JWT (8 h, `SECRET_KEY` of 32+ characters is required), one generic error for every failure, lockout after repeated failures. |
+| `entra` | Live and dev site (from 30.11.2026) | Microsoft sign-in for Borek staff **and** the `local` password sign-in for everyone else, side by side. See 6.2. |
+
+Accounts are created by hand with SQL (hash from `python -m scripts.hash_password`); there is no sign-up, email, password-reset flow or admin UI in Phase 1. `python -m scripts.bootstrap_users` creates one QA PM and one QA developer from environment variables (`BOOTSTRAP_*`), and `docker compose up` runs it on every start. Tokens cannot be revoked before they expire, but deactivating a user (`is_active = false`) blocks them at once. A later change can allow `entra` and `local` side by side (try the bearer token issuer, then fall back); routers, services and `can()` do not change. **Scope addition: tell the PM.**
+
+
+### 6.2 Update 30.11.2026: Microsoft sign-in (`AUTH_MODE=entra`)
+
+Decided by Mayank: Microsoft sign-in is for **internal Borek people only**; clients always get an email account (invite link + password) and can never sign in with Microsoft.
+
+- **Token flow.** The frontend signs in with MSAL (app registration "Borek Flow Web", single-page app) and asks for the scope `api://<API client ID>/access_as_user` of the app registration "Borek Flow API" (access token version 2). It sends that access token as `Authorization: Bearer`. `GET /api/v1/auth/config` (public) gives the frontend the tenant, client ID, authority and scopes, so one frontend build works everywhere.
+- **Both methods on one API.** `get_current_user()` reads the token's issuer without checking it: our own issuer (`borek-pm-hub`) goes to the password checker, anything else to `providers/entra.py`. Each checker verifies everything itself.
+- **Checks.** RS256 signature with Microsoft's published keys (cached, fetched again when a new key ID appears), issuer `https://login.microsoftonline.com/<tenant>/v2.0`, `tid` = Borek's tenant, `aud` = API client ID or `api://<client ID>`, expiry (60 s leeway), and the delegated scope `access_as_user` (app-only tokens are refused). Keys not reachable: 503 `SIGN_IN_UNAVAILABLE`.
+- **Mapping to a user.** By `oid` in `users.external_id`; else once by email (`email` claim, else `preferred_username`): the existing account is linked, its password and open invite links are removed and older password sessions end; else a new account is created as **Developer with no projects** (the administrator raises the role later). Client accounts get 403 `USE_PASSWORD_SIGN_IN` and are never linked or created. Deactivated accounts get 401. Linking and creating write audit events (`user.microsoft_linked`, `user.created` with `via: microsoft`).
+- **No password for Microsoft accounts.** `POST /auth/change-password` and any invite link for them: 409 `USE_MICROSOFT_SIGN_IN`. `POST /auth/login` with the email of a linked account also returns 409 `USE_MICROSOFT_SIGN_IN`, so the person is told to use the Microsoft button (Mayank 30.11.2026: simple beats hiding which emails are staff accounts). `GET /auth/me` returns `sign_in_method` (`microsoft` | `password`); the admin user list returns `microsoft_sign_in`.
+- **Sign-out.** Microsoft tokens cannot be ended by `POST /auth/logout` (they expire after about an hour); the frontend signs out of MSAL. Deactivating a user still blocks them at once.
+- **Settings.** `ENTRA_TENANT_ID`, `ENTRA_API_CLIENT_ID`, `ENTRA_SPA_CLIENT_ID` (all required in this mode, the app refuses to start otherwise), optional `ENTRA_API_SCOPE`; `SECRET_KEY` stays required for the password sign-in. None of the Entra values is a secret.
+- **Bootstrap.** With `AUTH_MODE=entra`, `BOOTSTRAP_ADMIN_EMAIL` without a password creates the first administrator, linked on their first Microsoft sign-in. `BOOTSTRAP_BREAKGLASS_EMAIL` / `_PASSWORD` creates an emergency administrator with a password (an address outside the Microsoft tenant). Linked accounts never get a password from the script.
+
+### 6.3 Update 01.12.2026: email and "forgot password"
+
+- **Sending.** `app/core/mail.py`. `MAIL_MODE=graph` sends through Microsoft 365 (Graph `POST /users/{MAIL_SENDER}/sendMail`) with an app-only token (client credentials) of the app registration "Borek Flow Mailer", which Exchange (RBAC for Applications) allows to send as the one shared mailbox only. `MAIL_MODE=log` (default) writes the email to the log: locally and in tests the whole email, elsewhere only recipient and subject. Emails are sent as FastAPI background tasks after the commit; a failure is logged and never fails the request. No email queue or retries (volume is small; the administrator still sees every invite link).
+- **Invite emails.** Every new invite link (admin users, organisation members and setup, project invitations, new client contact on project creation) is also emailed to the person. The API still returns the link once, now with `emailed` (true only with `MAIL_MODE=graph`).
+- **Forgot password (BE-16, fixes FE-34).** Public `POST /auth/forgot-password {email}` answers 204 in every case. Password accounts that are active get a one-use link to the existing `/set-password` page, valid `PASSWORD_RESET_MINUTES` (60), which replaces older unused links. Microsoft accounts and deactivated accounts get nothing. Limits: the sign-in limit per IP plus 3 emails per address per hour. Available (`password_reset` in `GET /auth/config`) only when real email is configured, or locally/in tests; otherwise 404.
+- **Settings.** `MAIL_MODE`, `MAIL_SENDER`, `MAIL_CLIENT_ID`, `MAIL_CLIENT_SECRET` (secret, server env file only), optional `MAIL_TENANT_ID` (defaults to `ENTRA_TENANT_ID`), `PASSWORD_RESET_MINUTES`. With `graph` the app refuses to start if any is missing. New runtime dependency `httpx` (was a test-only dependency).
+
 ---
 
 ## 7. Data model (Phase 1)
 
 ### Conventions
-- UUID primary keys (`id`), plus human-readable identifiers: project `code` (entered by the PM) and task key (`TSK-027`).
+- UUID primary keys (`id`), plus human-readable identifiers: project `code` (entered by the PM) and task key (`<project code>-<n>`, e.g. `BFL-27`).
 - Every table: `created_at`, `updated_at` (UTC, timestamptz). Mutable business tables also have `version` (integer, for optimistic locking) and `archived_at` (soft delete, nothing is physically deleted).
-- Statuses and priorities are stored as **varchar with CHECK constraints** (not native Postgres enums), because adding a value later is then a simple migration.
+- Priorities, roles and status categories are stored as **varchar with CHECK constraints** (not native Postgres enums), because adding a value later is then a simple migration. Task statuses are **rows** (`project_statuses`), defined per project.
 - All timestamps are stored in UTC; due dates are plain `date`.
 
 ### Entities
 
 ```
 users 1 ──── * project_members * ──── 1 projects
-  │                                       │
-  │ (assignee)                            │ 1
-  └──────────────── * tasks * ────────────┘
+  │                                       │ 1        │ 1
+  │ (assignee)                            │          └── * project_statuses
+  └──────────────── * tasks * ────────────┘                      │ 1
+                      │ 1                └─ (status_id, project_id) ─┘
+                      ├── * task_comments      (author_id -> users)
+                      ├── * task_attachments   (uploaded_by -> users)
+                      └── * task_activity      (actor_id -> users)
 ```
 
 **users**
@@ -213,6 +250,8 @@ users 1 ──── * project_members * ──── 1 projects
 | id, name, email (unique) | |
 | global_role | `pm` / `developer` (same role names as the feature specs; extensible: `admin`, `client`, `viewer` later) |
 | external_id | nullable now; will hold the Entra object ID later |
+| password_hash | nullable; Argon2 hash for `AUTH_MODE=local` accounts (people outside the Microsoft tenant, QA accounts). Empty for Entra accounts. Added 22.10.2026 (migration 0004) |
+| failed_login_count, locked_until | login lockout: 5 wrong passwords in a row lock the account for 15 minutes (`MAX_FAILED_LOGINS`, `LOCKOUT_MINUTES`) |
 | is_active | |
 
 **projects**
@@ -222,7 +261,7 @@ users 1 ──── * project_members * ──── 1 projects
 | status | e.g. `planned`, `active`, `on_hold`, `completed` **[CONFIRM values with PM]** |
 | start_date, target_end_date | Rule: target_end_date must not be before start_date |
 | created_by (FK users) | |
-| task_counter | integer, used to generate `TSK-###` safely (see below) |
+| task_counter | integer, last used task number; used to generate the task key safely (see below) |
 
 **project_members**
 | Column | Notes |
@@ -232,39 +271,80 @@ users 1 ──── * project_members * ──── 1 projects
 | source | `invitation` / `task_assignment` |
 | granted_by, granted_at | |
 
+**project_statuses** (added in v0.3: statuses are customizable per project, Jira-style)
+| Column | Notes |
+|---|---|
+| id, project_id (FK) | `(id, project_id)` is unique so tasks can reference both |
+| name | 1 to 50 characters, unique per project (case-insensitive check in the service) |
+| category | `backlog` / `todo` / `in_progress` / `blocked` / `done`. Dashboards, "overdue" and the blocked rules use the category, so renaming a status is always safe |
+| position | order of the board columns |
+
+Every project starts with 7 statuses: Backlog, To do, In progress, Code review, Testing, Blocked, Done. The PM and the project lead can add, rename, reorder and delete statuses; a project always keeps at least one `done` status. Deleting a status that tasks use needs a target status (`move_to`).
+
 **tasks**
 | Column | Notes |
 |---|---|
 | id, project_id (FK, indexed) | |
-| key | `TSK-###`, unique per project, never reused |
+| key | `<project code>-<n>` (e.g. `BFL-27`), unique per project, never reused |
 | title (required), description | |
-| status | `open`, `in_progress`, `blocked`, `in_review`, `completed`, `cancelled` (from PDDP) |
-| priority | `critical`, `high`, `medium`, `low` |
-| start_date, due_date | nullable; due_date must not be before start_date |
-| progress | integer 0 to 100, default 0, stored **independently of status** (F03, F08) |
+| status_id | FK to `project_statuses` through the composite key `(status_id, project_id)`: a task cannot use another project's status |
+| priority | `highest`, `high`, `medium`, `low`, `lowest` (like Jira; `critical` was renamed to `highest`, migration 0007) |
+| labels | text array, max 10 labels of max 30 characters, no duplicates (case-insensitive) |
+| start_date, due_date | nullable; due_date must not be before start_date. `due_date` is the date the task should be completed. It is **not** the "estimate" shown in the designs (corrected 23.10.2026) |
+| estimate_value, estimate_unit | time estimate: a whole amount greater than 0 plus a unit (`minutes`, `hours` or `weeks`); both set or both null (DB constraints). Set by PMs only, visible to everyone in the project. Changed by PT-23 (migration 0006, 27.10.2026): replaces the free-text `estimate`; old free-text values were dropped |
+| progress | **removed** by PT-23 (migration 0006, 27.10.2026); no replacement |
 | assignee_id | nullable FK users (unassigned tasks are allowed, F09) |
-| blocked_reason | required when status = `blocked` |
+| blocked_reason, blocked_at | both set while the status is in the `blocked` category (reason required; checked in the service because the status is in another table) |
 | position | integer/rank for Kanban order (add when the board needs it) |
-| created_by, completed_at | |
+| created_by, completed_at | `created_by` = who created the task (a developer's own-task rights use it). `completed_at` is set while the status is in the `done` category |
+| reporter_id | FK users, not null; starts as `created_by`, a PM / project lead can change it to an active project member (PM design spec, migration 0032, 25.11.2026). Gets the "tasks_reported" notifications |
 | version, archived_at | |
 
+**task_comments** (added in v0.4, F08)
+| Column | Notes |
+|---|---|
+| id, task_id (FK), author_id (FK users) | |
+| body | text, 1 to 5000 characters |
+| edited_at, archived_at | only the author edits; the author or a PM archives (nothing is deleted) |
+
+**task_attachments** (added in v0.4, F08)
+| Column | Notes |
+|---|---|
+| id, task_id (FK), uploaded_by (FK users) | |
+| kind | `file` (stored by the app) or `link` (URL only). CHECK: a link has `url`, a file has `storage_key` |
+| name | display name (file name without any path, or the link's name or host) |
+| url | links only, http/https, max 2000 characters |
+| storage_key, content_type, size_bytes | files only. The file lives in `UPLOAD_DIR` under the random key (a Docker volume); max `MAX_UPLOAD_MB` (10). Moving to Azure Blob Storage later changes only `core/storage.py` |
+| archived_at | uploader or PM archives; the stored file is kept |
+
+**task_activity** (added in v0.4, F08; rows are only ever added)
+| Column | Notes |
+|---|---|
+| id, task_id (FK), actor_id (FK users), created_at | |
+| action | `created`, `updated`, `archived`, `commented`, `attachment_added`, `attachment_removed` |
+| changes | jsonb `{field: [old, new]}` with readable values (status and assignee names, not ids), written in the same transaction as the change |
+
+Indexes: `(task_id, created_at)` on all three tables.
+
 ### Reserved for later (no tables now)
-`requirement_id` and `milestone_id` on tasks, `audit_events`, `comments`, `attachments`, `status_reports`. Adding a nullable column or a new table is a cheap migration, so we do **not** build them until the PM decides (see section 12).
+`requirement_id` and `milestone_id` on tasks, `status_reports`. Adding a nullable column or a new table is a cheap migration, so we do **not** build them until the PM decides (see section 12).
 
 ### Indexes (create from day one)
-- `tasks(project_id, status)` (board and list)
-- `tasks(assignee_id, status)` ("my tasks")
+- `tasks(project_id, status_id)` (board and list)
+- `tasks(assignee_id, status_id)` ("my tasks")
+- `project_statuses(project_id, position)` (board columns)
 - `tasks(project_id, key)` unique
 - `project_members(user_id)` and `(project_id, user_id)` unique
 - `tasks(project_id, due_date)` and `tasks(project_id, updated_at)` (sort by due date / last updated, F04)
 
 ### Rules enforced in the database
+- A task's status must belong to the task's project (composite foreign key `(status_id, project_id)`).
 - A task's assignee must be a member of the task's project. Enforce in the service **and** double-check with a test (a composite FK or constraint trigger is possible later).
 - `project_members` cannot contain the same user twice for a project.
 - A project always has at least one `project_lead` (service rule).
 
-### Generating `TSK-###` safely under concurrency
-Increment `projects.task_counter` in the same transaction that inserts the task, using an atomic `UPDATE projects SET task_counter = task_counter + 1 WHERE id = :id RETURNING task_counter`. The row lock serializes concurrent creators, so there are no duplicates or gaps from races, and numbers are never reused because tasks are archived, not deleted.
+### Generating the task key safely under concurrency
+Increment `projects.task_counter` in the same transaction that inserts the task, using an atomic `UPDATE projects SET task_counter = task_counter + 1 WHERE id = :id RETURNING task_counter`. The row lock serializes concurrent creators, so there are no duplicates or gaps from races, and numbers are never reused because tasks are archived, not deleted. The key is the project code, a dash and that number (`BFL-27`).
 
 ---
 
@@ -278,33 +358,34 @@ Enforced in one function `can(user, action, resource)`, called from every endpoi
 | List projects | All projects | Only projects they are a member of |
 | View project details | Yes | Only if member |
 | Add / remove / change project members | Yes | No |
-| Create task | Yes | No (or self-assign only? **[CONFIRM]**) |
+| Create task | Yes | Yes, in projects they are a member of, **assigned to themselves only** |
+| Add / rename / reorder / delete statuses | Yes | Only the project lead of that project |
 | Edit task details (title, description, priority, due date) | Yes | No |
-| Assign / reassign task | Yes | No |
-| Change task status | Any valid transition | Only on tasks assigned to them, only allowed transitions |
-| View tasks in a project | Yes | Yes, if member |
+| Assign / reassign task | Yes, to any active user (non-members are added to the project) | No |
+| List users (assignee picker) | Yes | No |
+| Change task status, blocked reason | Any status | Only on tasks assigned to them, any status of the project |
+| View tasks in a project | Yes | Yes, **all tasks** of projects they are a member of (like Jira) |
 | "My tasks" | Own assigned | Own assigned |
 | Archive task | Yes | No |
-| PM dashboard (metrics, blocked and overdue lists) | Yes | **No** (403) |
+| Dashboard (metrics, blocked and overdue lists) | Yes, all projects | Yes, but only projects they are a member of (own progress plus per-member counts; **not built yet, F06**) |
 
 **Response codes:** `401` = no/unknown user, `403` = known user, not allowed, `404` = used instead of 403 when the user should not even know the project exists (prevents leaking project existence to non-members).
 
-### Status workflow (single source: `tasks/workflow.py`) **[CONFIRM; Ticket 5 says "approved workflow"]**
+### Status rules (v0.3, replaces the fixed transition table)
 
-| From → To | Who | Rule |
-|---|---|---|
-| open → in_progress | assignee, PM | Sets start date if empty |
-| in_progress → blocked | assignee, PM | `blocked_reason` required |
-| blocked → in_progress | assignee, PM | |
-| in_progress → in_review | assignee, PM | |
-| in_review → completed | PM (or reviewer) | Sets `completed_at` |
-| in_review → in_progress | PM, assignee | |
-| any → cancelled | PM only | |
-| completed → anything | PM only | Reopen |
+Statuses are defined per project (see `project_statuses` in section 7). Moving a task is **free**: any status of the project to any other. There is no transition table. What guards a move is the **category** of the destination status:
+
+| Destination category | Rule |
+|---|---|
+| `blocked` | `blocked_reason` is required (not blank); `blocked_at` is set |
+| `done` | `completed_at` is set |
+| anything else | `blocked_reason`, `blocked_at` and `completed_at` are cleared |
+
+The same rules are applied to every task of a status when the PM changes that status's category or deletes it with a `move_to` target. Developers may move only tasks assigned to them; the PM may move any task. **Decided (20.10.2026): no approval step for done statuses.** If one is ever wanted (for example only a reviewer may complete), it becomes a rule on the `done` category, not a new table.
 
 ### Validation rules (from F02, F03, F08, F09)
 - Project `code` unique; `name` required; `target_end_date` not before `start_date`.
-- Task `title` and `project_id` required; `due_date` not before `start_date`; `progress` between 0 and 100.
+- Task `title` and `project_id` required; `due_date` not before `start_date`; `estimate_value` and `estimate_unit` set together, amount above 0.
 - Assignee must be an active member of the task's project (or the task stays unassigned).
 - Invalid requests are rejected whole: **no partial records are saved** (F01 Sprint Review check).
 - Reassigning a task removes it from the previous assignee's "My Work" automatically (it is the same `assignee_id`).
@@ -314,10 +395,10 @@ All counts cover only projects the PM may manage and come from the same task tab
 | Metric | Proposed definition |
 |---|---|
 | Active projects | projects with status `active` |
-| Total tasks | non-archived tasks, **excluding cancelled** |
-| Completed / In progress / Blocked | count by status |
-| Overdue | `due_date` before today and status not `completed` or `cancelled` (as in F06 and the PDDP) |
-| Completion % | completed / total tasks (excluding cancelled), rounded; 0 if no tasks |
+| Total tasks | non-archived tasks |
+| Completed / In progress / Blocked | count by status **category** (`done` / `in_progress` / `blocked`) |
+| Overdue | `due_date` before today and status category not `done` |
+| Completion % | completed / total tasks, rounded; 0 if no tasks |
 Define "today" in one timezone (e.g. Europe/Berlin) in one place.
 
 ---
@@ -359,7 +440,9 @@ Updates (`PATCH`) include the record's current `version`. If another person chan
 |---|---|---|
 | `GET /health`, `GET /ready` | Liveness and readiness (DB check) | 1 |
 | `GET /api/v1/auth/dev-users` | Seeded users for the login screen (dev mode only) | 2 |
+| `POST /api/v1/auth/login` | Email + password sign-in (`AUTH_MODE=local` only, otherwise 404). Added 22.10.2026, no ticket | 2 |
 | `GET /api/v1/auth/me` | Current user, role, memberships | 2 |
+| `GET /api/v1/users` | PM only. Active users for the assignee picker: `q` (name or email, case-insensitive), `role` (`pm`/`developer`), `page`, `page_size` (max 200); sorted by name. Added 22.10.2026 | 5 |
 | `POST /api/v1/projects` | Create project | 3 |
 | `GET /api/v1/projects` | List (scoped by role/membership), searchable with `q`, includes task progress summary per project | 3 |
 | `GET /api/v1/projects/{id}` | Details | 3 |
@@ -367,17 +450,31 @@ Updates (`PATCH`) include the record's current `version`. If another person chan
 | `GET/POST /api/v1/projects/{id}/members` | List / add members | 3 |
 | `PATCH/DELETE /api/v1/projects/{id}/members/{user_id}` | Change role / remove | 3 |
 | `POST /api/v1/projects/{id}/tasks` | Create task | 4 |
-| `GET /api/v1/projects/{id}/tasks` | List with filters: `status`, `priority`, `assignee_id`, `due_before`, `q` (keyword search); `sort=due_date\|updated_at`; `page`; `view=list\|board` | 4 |
-| `GET /api/v1/tasks` | Cross-project task list for the projects the user can access (adds `project_id` filter, returns project name) | 4 |
-| `GET /api/v1/dashboard/pm` | PM dashboard metrics and blocked/overdue lists (PM only) | **not in your six tickets** |
+| `GET /api/v1/projects/{id}/tasks` | List with filters: `status_id` and `category` (repeatable), `priority` (repeatable), `assignee_id`, `unassigned`, `label`, `due_before`, `due_after`, `overdue` (past due, not in a done status), `q` (title or key), `include_archived` (PM); `sort` = `created_at`, `updated_at`, `due_date`, `priority` (prefix `-` for descending); `page`, `page_size`; `view=list\|board` | 4 |
+| `GET /api/v1/tasks` | Cross-project task list for the projects the user can access (same filters plus `project_id`; each task carries `project_name`) | 4 |
+| `GET /api/v1/projects/{id}/statuses` | List the project's statuses with task counts | 4 |
+| `POST /api/v1/projects/{id}/statuses` | Add a status (PM or project lead) | 4 |
+| `PATCH /api/v1/projects/{id}/statuses/{status_id}` | Rename or change category | 4 |
+| `PUT /api/v1/projects/{id}/statuses/order` | Reorder (send every status id once) | 4 |
+| `DELETE /api/v1/projects/{id}/statuses/{status_id}?move_to=` | Delete; `move_to` required when tasks use it | 4 |
+| `GET /api/v1/dashboard` | PM only. `active_projects`, `projects_total`, `summary` (total, completed, in_progress, blocked, overdue, completion_percent = completed / non-archived tasks), `projects[]` cards (status, dates, task counts), `blocked` and `overdue` lists (`{total, items}`, `limit` 1-50, default 10). **Built 21.10.2026, no ticket number** | F06 |
+| `GET /api/v1/dashboard/me` | Any user: counts of my assigned tasks, my projects with per-member counts, my blocked and overdue tasks | F06, F07 |
 | `GET /api/v1/tasks/{id}` | Task detail | 4 |
-| `PATCH /api/v1/tasks/{id}` | Edit task | 4 |
+| `PATCH /api/v1/tasks/{id}` | Edit task (body carries `version`). PM: any field. Developer: only `status_id`, `blocked_reason` on own tasks | 4 |
 | `DELETE /api/v1/tasks/{id}` | Archive task | 4 |
-| `PUT /api/v1/tasks/{id}/assignee` | Assign / reassign (validates membership) | 5 |
-| `POST /api/v1/tasks/{id}/status` | Change status through the workflow (body: `status`, optional `reason`, `version`) | 5 |
-| `GET /api/v1/me/tasks` | Developer's tasks across projects; filters: project, priority, status, due date | 5 |
+| `GET /api/v1/tasks/{id}/activity` | History: who changed what and when, newest first (`changes` = `{field: [old, new]}` with readable values); paginated | F08 |
+| `GET/POST /api/v1/tasks/{id}/comments` | List / add a comment (project members and PMs) | F08 |
+| `PATCH/DELETE /api/v1/tasks/{id}/comments/{cid}` | Edit (author only) / archive (author or PM) | F08 |
+| `GET /api/v1/tasks/{id}/attachments` | Files and links of the task | F08 |
+| `POST /api/v1/tasks/{id}/attachments` | Upload a file (`multipart/form-data`, field `file`, max `MAX_UPLOAD_MB`, default 10; stored in `UPLOAD_DIR`) | F08 |
+| `POST /api/v1/tasks/{id}/attachments/link` | Attach a link `{url, name?}` (http/https only) | F08 |
+| `GET /api/v1/tasks/{id}/attachments/{aid}/download` | Download a stored file (same auth as the API; send as attachment) | F08 |
+| `DELETE /api/v1/tasks/{id}/attachments/{aid}` | Archive (uploader or PM); the stored file is kept | F08 |
+| `PUT /api/v1/tasks/{id}/assignee` | PM only. Body `{version, assignee_id}`; `null` unassigns. Assignee must be an active user (422 `unknown_user`); if they are not a member yet they are **added to the project automatically** (`source=task_assignment`, role `developer`); same assignee is a no-op; 409 on stale version or archived task. Developers cannot self-assign existing tasks | 5 |
+| `POST /api/v1/tasks/{id}/status` | **Not built.** Status changes go through `PATCH /tasks/{id}` (`status_id`, `blocked_reason`); free movement, so no transition table | 5 |
+| `GET /api/v1/me/tasks` | My Work (F07): the caller's own tasks across their active projects, default sort `due_date`. Same filters as `GET /tasks`; `assignee_id` and `unassigned` are ignored | 5 |
 
-`view=board` returns tasks grouped by status column so the frontend does not have to group.
+`view=board` returns `{columns: [{status, total, tasks}], total}`: one column per project status in the project's order, so the frontend does not have to group (at most 1000 tasks).
 
 ---
 
@@ -416,7 +513,7 @@ A k6/Locust script simulates **200 concurrent users** (mix: 70% reads, 25% task 
 | Client users (Phase 2) | `global_role` and `project_role` are extensible; clients get a **separate router prefix (`/portal/v1`) with separate response schemas**, so internal fields cannot leak by mistake |
 | Defense in depth | All project tables have `project_id`, so PostgreSQL row-level security can be added without redesign |
 | Requirements and milestones | Added as new tables and nullable FK columns on `tasks`, no rework |
-| Activity / audit history | Add an append-only `audit_events` table written in the same transaction as each change; hooks go in the service layer |
+| Activity / audit history | **Built for tasks** (`task_activity`, v0.4). Project-level and member changes are not recorded yet; the same hook pattern in the service layer extends it |
 | Notifications | Phase 1: simple polling endpoint. Phase 2: add a Postgres-backed job queue and worker |
 | Real-time board | Phase 3, using WebSockets or SSE; the stateless design stays |
 | Moving into Borek X | Modules do not touch each other's tables; the API is documented |
@@ -428,7 +525,7 @@ A k6/Locust script simulates **200 concurrent users** (mix: 70% reads, 25% task 
 ### For the PM
 1. Do tasks **have to** link to a requirement and a milestone in Phase 1? (The PM is writing a doc on this.) Baseline assumption: **no, optional later.**
 2. Confirm the **permission matrix** in section 8 (especially: can developers create tasks? which fields may developers edit on their own tasks?).
-3. Confirm the **status workflow** in section 8 (who approves in_review → completed? is there a reviewer?).
+3. ~~Status workflow~~ decided 20.10.2026: statuses are per project, tasks move freely, no approval step for done (section 8).
 4. Confirm **project status values** and required project fields.
 5. Is the "no login in Phase 1" approach in section 6 (pick a seeded user) acceptable, and is the staging environment network-restricted?
 6. Is there a sprint concept in Phase 1 (planning/backlog), or just tasks with due dates? Baseline assumption: **no sprints in Phase 1.**
@@ -457,12 +554,12 @@ A k6/Locust script simulates **200 concurrent users** (mix: 70% reads, 25% task 
 | **1. Setup, DB, dev environment** | `core/` (config, database, errors, logging), Docker Compose, Alembic baseline, models for users/projects/members/tasks, health endpoints, OpenAPI, seed script, CI skeleton |
 | **2. Auth and RBAC** | `auth/` (dev provider, `get_current_user`), `permissions.py`, 401/403/404 behavior, `/auth/me`, permission tests |
 | **3. Project APIs** | `projects/` module, membership endpoints |
-| **4. Task CRUD** | `tasks/` module, filters, pagination, board view response |
-| **5. Assignment, status, my tasks** | Assignment validation, `workflow.py`, `/me/tasks`, optimistic locking on status changes |
+| **4. Task CRUD** | `tasks/` module, custom statuses (`project_statuses`, `statuses.py`), filters, pagination, board view response |
+| **5. Assignment, status, my tasks** | Assignment validation, `/me/tasks` (built), optimistic locking on status changes (the category rules replace `workflow.py`) |
 | **6. Integration and testing** | Frontend integration, end-to-end PM→Developer flow, persistence check, **200-user load test**, Sprint Review readiness |
 
-**Not covered by your six tickets (raise with the PM so they are planned):**
-- PM dashboard metrics API (F06)
+**Not covered by your six tickets:**
+- Dashboard metrics API (F06): **will be built** (the team needs it and the UI designs exist), even without a ticket; raise a ticket with the PM so it is planned
 - Cross-project task list and keyword search (F04)
 - Seed/sample data covering overdue, blocked, unassigned and completed cases for both roles (F09). It fits inside Ticket 1.
 - Task activity/comments, if the PM keeps them in Phase 1 (F08)
@@ -495,40 +592,42 @@ The PDDP defines three **environments**: Local, Staging, Production. Environment
 
 | Branch / ref | Purpose | Deploys to |
 |---|---|---|
-| `main` | Always working, always reviewed. The only long-lived branch | **Staging** automatically on every merge |
-| tag `v0.1.0`, `v0.2.0`, ... | A release you decided to ship | **Production**, after manual approval (as in the PDDP pipeline) |
-| `feature/...`, `fix/...`, `chore/...` | Short-lived work branches, one per Jira ticket | Nothing (CI runs only) |
+| `dev` | Integration branch for **everyone** (backend, frontend). Always working, always reviewed | **Staging** automatically on every merge |
+| `main` | Released code only. Updated by a PR from `dev` at the end of a sprint (release) | **Production**, after manual approval, from a tag |
+| tag `v0.1.0`, `v0.2.0`, ... | A release you decided to ship | Production |
+| `feature/...`, `fix/...`, `chore/...` | Short-lived work branches, one per Jira ticket, created from `dev` | Nothing (CI runs only) |
 
-> If the team prefers a visible `develop` branch (develop = staging, main = production), that works too, but it adds merges for only two developers. Decide once, write it in `docs/decisions/`.
+> Decision (team): `dev` stays the shared branch; `main` changes only when a sprint is released. Record it in `docs/decisions/`.
 
 ### 15.2 One branch per ticket
 Yes: **one branch per Jira ticket**, not per feature document and not one long branch for everything. Big tickets (Ticket 1) become several branches and PRs.
 
 ```
-feature/PMH-1-project-skeleton-and-docker
-feature/PMH-1-database-models-and-migration
-feature/PMH-2-dev-auth-and-permissions
-fix/PMH-14-task-filter-wrong-status
-chore/PMH-20-ci-pipeline
+feature/PT-1-project-skeleton-and-docker
+feature/PT-1-database-models-and-migration
+feature/PT-2-dev-auth-and-permissions
+fix/PT-14-task-filter-wrong-status
+chore/PT-20-ci-pipeline
 ```
-Format: `<type>/<JIRA-KEY>-<short-kebab-description>`. (`PMH` is a placeholder; use your real Jira project key.) The Jira key is what makes Jira link the branch, commits and PRs to the ticket automatically.
+Format: `<type>/<JIRA-KEY>-<short-kebab-description>`. (`PT` is the Jira project key) The Jira key is what makes Jira link the branch, commits and PRs to the ticket automatically.
 
 ### 15.3 Daily flow
 1. Pick the ticket, move it to *In Progress*.
-2. `git switch main && git pull`, then `git switch -c feature/PMH-4-task-crud-api`.
-3. Commit small and often: `PMH-4: add task create endpoint`.
-4. Push, open a **Pull Request** into `main`. PR title starts with the key: `PMH-4: Task CRUD APIs`.
+2. `git switch dev && git pull`, then `git switch -c feature/PT-4-task-crud-api`.
+3. Commit small and often: `PT-4: add task create endpoint`.
+4. Push, open a **Pull Request** into `dev`. PR title starts with the key: `PT-4: Task CRUD APIs`.
 5. CI must pass; the **other developer reviews** (this is your PDDP Definition of Done).
-6. **Squash and merge**, delete the branch, Jira moves to Done.
-7. Release: tag `main`, approve the production deployment.
+6. **Squash and merge** into `dev`, delete the branch, Jira moves to Done.
+7. Release (end of sprint): open a PR from `dev` into `main`, merge it with a **merge commit** (not squash), tag `main`, approve the production deployment.
 
 Keep PRs small (roughly under 400 changed lines) so reviews are fast and conflicts rare.
 
-### 15.4 Branch protection on `main`
+### 15.4 Branch protection on `dev` and `main`
 - No direct pushes; changes only via PR.
 - At least 1 approval; the author cannot approve their own PR.
 - Required checks: lint (Ruff), type check (mypy), tests, and the Alembic check below.
-- Require branches to be up to date before merging; linear history (squash merges).
+- Require branches to be up to date before merging.
+- Merge style: **squash** for ticket PRs into `dev`; **merge commit** for release PRs from `dev` into `main`. Squashing a release makes `dev` and `main` drift apart and causes repeated conflicts.
 
 ### 15.5 Alembic gotcha with two developers
 If both of you create a migration from the same starting point, Alembic ends up with **two heads** and deploys break. Rules:
@@ -550,9 +649,53 @@ Use **one repo** (`borek-pm-hub`) with `backend/`, `frontend/`, `docs/` as in se
 ### 15.8 Connecting the repo to Jira
 1. In Jira, install the Atlassian app for your Git platform (for GitHub: **GitHub for Jira**). This normally needs a **Jira admin**, so ask the PM or IT early.
 2. Connect the organisation/account and select the `borek-pm-hub` repo.
-3. From then on, any branch name, commit message or PR title containing the key (`PMH-4`) shows up on that ticket under **Development** (branches, commits, PRs, build status).
+3. From then on, any branch name, commit message or PR title containing the key (`PT-4`) shows up on that ticket under **Development** (branches, commits, PRs, build status).
 4. Optional Jira automation: PR opened moves the ticket to *In Review*; PR merged moves it to *Done*.
 5. Check that the connector exists for your platform if you use Azure DevOps; GitHub, GitLab and Bitbucket have official ones.
 
 ### 15.9 Hotfix
-If production breaks: branch `fix/PMH-xx-...` from the **release tag**, fix, PR into `main`, tag a patch release (`v0.1.1`), deploy. Never patch production by hand.
+If production breaks: branch `fix/PT-xx-...` from the **release tag**, fix, PR into `main`, tag a patch release (`v0.1.1`), deploy, then merge `main` back into `dev` so the fix is not lost. Never patch production by hand.
+
+
+---
+
+## 16. Update 24.11.2026: what was added after Phase 1 (V3 + Sprint 3)
+
+This section records what the code does today; sections 1 to 15 describe the Phase 1 baseline and
+were not rewritten. The machine-readable contract is `docs/api/openapi.json`; head migration **0031**.
+
+### 16.1 Modules
+| Module | Tables (migration) | What it does |
+|---|---|---|
+| `milestones` | `project_phases`, `milestones`, `tasks.milestone_id` (0022, 0028) | Phases and milestones; state (done, late, revised, at risk, in progress, planned) is computed on read; client sees shared milestones only |
+| `change_requests` | 0023, 0024, 0033 | pending -> in review -> approved / declined; approval moves the linked milestone ("revised"); shared comments vs internal notes; attachments. Impact = amount + unit (`hours`, `days`, `weeks`) for schedule and effort (0033, 25.11.2026) |
+| `requirements` | 0025 | Versions, publish for client acceptance, the client's answer stored against the exact version |
+| `notifications` | 0026 | In-app, written in the same transaction as the change, access re-checked on read, 90-day cleanup |
+| `capacity` | 0027 | Workspace schedule, personal schedules, reservations; Manager workload and capacity |
+| `sprints` | `sprints`, `sprint_task_outcomes`, `tasks.sprint_id` (0029) | Jira-like: planned -> active -> completed, one active per project; completing records each task's outcome and moves unfinished tasks (spillover); backlog = no sprint or unfinished in a completed sprint |
+| `task_links` | `task_links` (0030) | blocks, relates to (stored once), duplicates, clones; same project only; both tasks' history |
+| `registers` | `register_items` (0031) | Risks (probability x impact score), issues (priority), decisions (date, decided by, rationale); one table, `kind` with database checks per kind |
+| `project_reports` | `project_reports` (0035) | Generated reports (BB-21 / RD-11, Figma report format 25.11.2026): tasks, milestones, change requests, project status (overall / weekly), other; data kept as a snapshot (`content`), PDF, shared in the app with Account Manager / client portal / Manager (no email); a shared report cannot be edited |
+| `projects` (invitations) | - | PM invites new team members and client contacts from the project, resend / revoke links, remove access (`/projects/{id}/people/...`, 25.11.2026); invite links last 30 days |
+| `reporting` | `stakeholders.raci`, `communication_role` (0031) | RACI role and communication role on stakeholders |
+| `picklists` | `picklist_values` (0031) | Admin-editable dropdowns (project category, communication role); workflow values are protected (read-only, from the code) |
+| `client` | - | `/client/...` only for client contacts: their organisation's external projects, published data only, 404 for anything else |
+| `manager` | - | Dashboard, project overview, delivery cards: `next_action` = overdue milestone, change request to decide, requirement waiting for the client, next milestone (first match) |
+| `projects/people.py` | - | People & Access: team, the client's Account Managers, client contacts with sign-in status |
+
+### 16.2 New permission actions (all through `can()`)
+`milestone:manage`, `change_request:view/submit/decide`, `requirement:manage`, `team:view`,
+`reservation:manage`, `schedule:manage`, `client:portal`, `sprint:manage`, `register:manage`,
+`people:view` (leads, Managers, the client's Account Manager), `task:link` (people who work on the
+project's tasks), `picklist:manage` (administrator only). `tests/test_role_matrix.py` holds the
+expected answer for every role on every route and fails when a route has no rule.
+
+### 16.3 Developer entry points
+`POST /tasks/{id}/report-blocker` moves a task to the project's Blocked status with the reason in
+one call (assignee or lead), notifies the leads and writes the history. Invitation join uses
+`POST /auth/invite-info` and `POST /auth/accept-invite`.
+
+### 16.4 Still open
+Email provider (password reset by email, email notifications, report "send"); reporting period and
+forecast on status reports; Microsoft (Entra) sign-in; configurable role permissions (BB-26) and
+notification channels (BB-28), planned last.

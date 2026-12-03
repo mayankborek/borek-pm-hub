@@ -1,0 +1,53 @@
+/* Shared by the PM Requirements tab and the client Requirements page. */
+.req { display: grid; gap: 16px; }
+.req-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.req-head h2 { font-size: var(--fs-18); font-weight: 600; }
+.req-head p { color: var(--muted, var(--slate)); font-size: var(--fs-13); }
+.req-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.req-filters button { padding: 6px 12px; border: 1px solid var(--line); background: none; color: var(--navy, var(--ink)); font-size: var(--fs-13); cursor: pointer; }
+.req-filters button.req-on { border-color: var(--accent, var(--cx-primary)); font-weight: 600; }
+.req-filters span { color: var(--muted, var(--slate)); }
+.req-list { list-style: none; display: grid; gap: 10px; padding: 0; margin: 0; }
+.req-card { border: 1px solid var(--line); background: var(--surface); }
+.req-summary { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.req-summary b { flex: 1; min-width: 0; }
+.req-code, .req-ver { font-size: var(--fs-12); color: var(--muted, var(--slate)); font-variant-numeric: tabular-nums; }
+.req-detail { display: grid; gap: 12px; padding: 4px 16px 16px; border-top: 1px solid var(--line); }
+.req-detail h4 { font-size: var(--fs-13); font-weight: 600; margin-top: 4px; }
+.req-hint, .req-note { font-size: var(--fs-13); color: var(--muted, var(--slate)); }
+.req-answer { font-size: var(--fs-13); padding: 8px 10px; border-left: 3px solid var(--accent, var(--cx-primary)); background: color-mix(in srgb, var(--line) 35%, transparent); }
+.req-versions { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.req-versions > li { padding-top: 12px; border-top: 1px dashed var(--line); }
+.req-vhead { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-13); }
+.req-vhead small, .req-vhead span { color: var(--muted, var(--slate)); }
+.req-detail ul:not(.req-list) { padding-left: 20px; font-size: var(--fs-14); }
+.req-form { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); background: var(--surface); max-width: 760px; }
+.req-form h3 { font-size: var(--fs-16); font-weight: 600; }
+.req-form label { display: grid; gap: 4px; font-size: var(--fs-12); color: var(--muted, var(--slate)); }
+.req-form textarea, .req-form input:not([type='radio']) { width: 100%; padding: 8px 10px; border: 1px solid var(--field, var(--line)); background: var(--surface); color: var(--navy, var(--ink)); font: 400 var(--fs-14)/1.4 Inter, system-ui, sans-serif; }
+.req-form fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 16px; flex-wrap: wrap; }
+.req-form .req-radio { display: flex; align-items: center; gap: 6px; font-size: var(--fs-14); color: var(--navy, var(--ink)); }
+.req-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.req-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.req-error { font-size: var(--fs-12); color: var(--err, #c4161c); }
+.req-btn { height: 38px; padding: 0 18px; background: var(--cx-primary, var(--accent)); color: #fff; border: 0; font-size: var(--fs-13); font-weight: 500; cursor: pointer; }
+.req-btn:disabled { opacity: .5; cursor: default; }
+
+/* PM acceptance flow (borek-flow-screens): review, preview, publish, tracking, record. */
+.acc { display: grid; gap: 14px; }
+.acc-card { display: grid; gap: 8px; padding: 20px 22px; border: 1px solid var(--line); background: var(--surface); }
+.acc-card h4 { font-size: var(--fs-18); font-weight: 600; margin: 0; }
+.acc-card h5 { font-size: var(--fs-16); font-weight: 600; margin: 8px 0 0; }
+.acc-card p, .acc-card li { font-size: var(--fs-14); }
+.acc-sub { font-size: var(--fs-14); color: var(--muted, var(--slate)); }
+.acc-banner b { font-size: var(--fs-16); }
+.acc-banner p { font-size: var(--fs-14); color: var(--muted, var(--slate)); margin-top: 4px; }
+.acc-blue { color: var(--link, #124f94); }
+.acc-green { color: var(--ok, #17735e); }
+.acc-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.acc-checks label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.acc-field { display: grid; gap: 6px; margin-top: 8px; }
+.acc-lbl { font-size: var(--fs-12); font-weight: 500; color: var(--muted, var(--slate)); }
+.acc-val { padding: 10px 12px; border: 1px solid var(--line); font-size: var(--fs-14); background: var(--surface); }
+.acc-status { font-size: var(--fs-14); font-weight: 600; margin-top: 8px; }
+.acc-end { justify-content: flex-end; }

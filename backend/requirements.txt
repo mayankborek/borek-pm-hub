@@ -1,0 +1,20 @@
+# Runtime dependencies (exact versions so every machine and Docker build match).
+fastapi==0.162.0
+# Pinned on its own: 1.3.1+ fixes the Host/path URL, multipart and Range-header advisories.
+starlette==1.10.0
+uvicorn[standard]==0.34.0
+gunicorn==23.0.0
+pydantic==2.10.4
+pydantic-settings==2.7.0
+sqlalchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+alembic==1.14.0
+python-multipart==0.0.32
+argon2-cffi==23.1.0
+PyJWT[crypto]==2.15.1
+cryptography==50.0.2  # RS256 signatures of Microsoft sign-in tokens (PyJWT[crypto])
+openpyxl==3.1.5  # XLSX task import/export (BB-05)
+defusedxml==0.7.1  # makes openpyxl refuse XML attacks in uploaded workbooks
+fpdf2==2.8.1  # PDF task list export (BB-05)
+httpx==0.28.1  # Microsoft Graph sendMail (invite + password reset emails)
+phonenumbers==9.0.43  # phone numbers valid per country, stored as E.164 (BE-04)

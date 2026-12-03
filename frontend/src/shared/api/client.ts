@@ -1,0 +1,157 @@
+import { env } from '@/shared/config/env';
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public body?: unknown,
+    /** Seconds from the Retry-After header (429), when the server sent one. */
+    public retryAfter?: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Retry-After is either delay-seconds or an HTTP date; returns whole seconds, or undefined if absent/unparseable. */
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const secs = Number(value);
+  if (Number.isFinite(secs)) return Math.max(0, Math.ceil(secs));
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? undefined : Math.max(0, Math.ceil((at - Date.now()) / 1000));
+}
+
+/** The API's message plus its request_id ({ error: { message }, request_id }), so a failure can be traced in the backend logs. */
+export function describeApiError(err: unknown, fallback: string): string {
+  if (!(err instanceof ApiError)) return fallback;
+  const body = err.body as { error?: { code?: string; message?: string }; request_id?: string } | undefined;
+  let message = body?.error?.message ?? `${fallback} (${err.status})`;
+  if (err.status === 429 || body?.error?.code === 'RATE_LIMITED') {
+    message = err.retryAfter !== undefined ? `Too many requests. Try again in ${err.retryAfter} s.` : 'Too many requests. Try again shortly.';
+  } else if (err.status === 413 || body?.error?.code === 'PAYLOAD_TOO_LARGE') {
+    message = 'That request is too large.';
+  }
+  return body?.request_id ? `${message} (request ${body.request_id})` : message;
+}
+
+// Phase 1 auth: the selected seeded user id is sent on every request
+// (X-Dev-User-Id). Replaced by a bearer token when Entra ID is added.
+// Browser storage holds only these credentials, never profile data or the role: both are editable
+// by the user, so they are a way to resume a session, not proof of who someone is or what they may do.
+// The server's answer (GET /auth/me) is the only source of identity in the UI.
+const DEV_USER_KEY = 'borek.dev-user';
+let devUserId: string | null = null;
+try {
+  devUserId = sessionStorage.getItem(DEV_USER_KEY);
+} catch {
+  /* storage unavailable: the session just won't survive a reload */
+}
+export const getApiUser = () => devUserId;
+export const setApiUser = (id: string | null) => {
+  devUserId = id;
+  try {
+    if (id) sessionStorage.setItem(DEV_USER_KEY, id);
+    else sessionStorage.removeItem(DEV_USER_KEY);
+  } catch {
+    /* ignore */
+  }
+};
+
+// AUTH_MODE=local: the bearer token from POST /auth/login, kept for the browser session.
+const TOKEN_KEY = 'borek.token';
+let apiToken: string | null = null;
+try {
+  apiToken = sessionStorage.getItem(TOKEN_KEY);
+} catch {
+  /* storage unavailable: the session just won't survive a reload */
+}
+export const hasApiToken = () => apiToken !== null;
+/** True when a stored credential exists that still has to be checked with the server. */
+export const hasStoredCredentials = () => apiToken !== null || devUserId !== null;
+export const setApiToken = (token: string | null) => {
+  apiToken = token;
+  if (!token) setTokenRefresher(null);
+  try {
+    if (token) sessionStorage.setItem(TOKEN_KEY, token);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
+};
+
+// Microsoft access tokens last about an hour. While a Microsoft session is active, `refresher` returns a
+// current token (MSAL answers from its cache until shortly before expiry); it is asked before each API call
+// and every few minutes, so the synchronous `applyAuth` used by downloads always finds a valid one.
+const SSO_KEY = 'borek.sso';
+let refresher: (() => Promise<string | null>) | null = null;
+let refreshing: Promise<void> | null = null;
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
+
+function refreshToken(): Promise<void> {
+  if (!refresher) return Promise.resolve();
+  refreshing ??= refresher()
+    .then((token) => {
+      if (token) apiToken = token;
+      if (token) {
+        try {
+          sessionStorage.setItem(TOKEN_KEY, token);
+        } catch {
+          /* ignore */
+        }
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+export function setTokenRefresher(fn: (() => Promise<string | null>) | null) {
+  refresher = fn;
+  clearInterval(refreshTimer);
+  try {
+    if (fn) sessionStorage.setItem(SSO_KEY, '1');
+    else sessionStorage.removeItem(SSO_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (fn) refreshTimer = setInterval(() => void refreshToken(), 4 * 60 * 1000);
+}
+
+/** True when this browser session was started with Microsoft (a reload resumes it). */
+export function hasMicrosoftSession(): boolean {
+  try {
+    return apiToken !== null && sessionStorage.getItem(SSO_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Auth headers for the current session: bearer token when signed in with a password, else the dev user id. */
+export function applyAuth(headers: Headers) {
+  if (apiToken) headers.set('Authorization', `Bearer ${apiToken}`);
+  else if (devUserId) headers.set('X-Dev-User-Id', devUserId);
+}
+
+let onUnauthorized: (() => void) | null = null;
+/** AuthProvider registers this so any 401 ends the session in one place. */
+export const setUnauthorizedHandler = (fn: (() => void) | null) => {
+  onUnauthorized = fn;
+};
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+  if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+  await refreshToken();
+  applyAuth(headers);
+
+  const res = await fetch(`${env.apiBaseUrl}${path}`, { ...init, headers });
+  if (!res.ok) {
+    if (res.status === 401 && (apiToken || devUserId)) onUnauthorized?.();
+    const body = await res.json().catch(() => undefined);
+    throw new ApiError(res.status, res.statusText, body, parseRetryAfter(res.headers.get('Retry-After')));
+  }
+  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+}
