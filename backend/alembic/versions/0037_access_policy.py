@@ -74,6 +74,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_project_permission_settings_user_id", table_name="project_permission_settings")
+    op.drop_index(
+        "ix_project_permission_settings_user_id", table_name="project_permission_settings"
+    )
     op.drop_table("project_permission_settings")
     op.drop_table("role_permission_settings")

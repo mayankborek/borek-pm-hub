@@ -71,7 +71,7 @@ const target = (n: ApiNotification) =>
 /** The bell's data: newest notifications, the unread count and mark-as-read. */
 export function useDevNotifications() {
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: KEY, queryFn: () => api<ApiNotificationList>('/me/notifications?limit=10'), refetchInterval: 60_000 });
+  const list = useQuery({ queryKey: KEY, queryFn: () => api<ApiNotificationList>('/me/notifications?limit=10'), refetchInterval: 30_000, refetchOnWindowFocus: true });
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
   const readOne = useMutation({ mutationFn: (id: string) => api(`/me/notifications/${id}/read`, { method: 'POST' }), onSettled: refresh });
   const readAll = useMutation({ mutationFn: () => api('/me/notifications/read-all', { method: 'POST' }), onSettled: refresh });

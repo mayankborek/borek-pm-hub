@@ -3,7 +3,7 @@ import { ApiError } from '@/shared/api/client';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Avatar } from '@/features/tasks/TaskParts';
-import { useAssignableUsers, useCreateTask, useProjectMembers, type TaskPriority } from '@/features/tasks/tasksApi';
+import { useCreateTask, useProjectMembers, type TaskPriority } from '@/features/tasks/tasksApi';
 import highestIcon from './assets/priority-highest.svg';
 import highIcon from './assets/priority-high.svg';
 import mediumIcon from './assets/priority-medium.svg';
@@ -19,7 +19,7 @@ const PRIORITIES: { key: TaskPriority; label: string; icon: string }[] = [
 ];
 
 /** Inline task composer at the foot of a Board column (Figma "Task quick composer · Inline"). */
-export function QuickCreate({ projectId, statusId, onClose }: { projectId: string; statusId: string; onClose: () => void }) {
+export function QuickCreate({ projectId, statusId, sprintId, onClose }: { projectId: string; statusId: string; sprintId?: string; onClose: () => void }) {
   const { t } = usePrefs();
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
@@ -27,12 +27,9 @@ export function QuickCreate({ projectId, statusId, onClose }: { projectId: strin
   const [assigneeId, setAssigneeId] = useState('');
   const dueRef = useRef<HTMLInputElement>(null);
   const isPm = useAuth().user?.role === 'pm';
-  // A PM can pick any developer (they join the project when assigned); a developer only gets themselves.
+  // The backend only accepts project members as assignees (assigning never adds anyone to the project).
   const projectMembers = useProjectMembers(projectId);
-  const developers = useAssignableUsers('', isPm);
-  const people = isPm
-    ? (developers.data?.items ?? []).map((u) => ({ user_id: u.id, name: u.name, email: u.email }))
-    : (projectMembers.data ?? []);
+  const people = projectMembers.data ?? [];
   const create = useCreateTask(projectId);
 
   const assignee = people.find((m) => m.user_id === assigneeId);
@@ -43,7 +40,15 @@ export function QuickCreate({ projectId, statusId, onClose }: { projectId: strin
     e?.preventDefault();
     if (!canCreate) return;
     create.mutate(
-      { title: title.trim(), status_id: statusId, priority, due_date: due || null, assignee_id: assigneeId || null },
+      {
+        title: title.trim(),
+        status_id: statusId,
+        priority,
+        due_date: due || null,
+        assignee_id: assigneeId || null,
+        // Only leads may choose a sprint; without one the card would land in the Backlog and vanish from the Board.
+        ...(isPm && sprintId ? { sprint_id: sprintId } : {}),
+      },
       { onSuccess: onClose },
     );
   };

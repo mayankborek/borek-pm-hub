@@ -10,6 +10,7 @@ import {
 } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { fetchMe, logoutOnServer, NoAccessError } from './authService';
+import { signOutMicrosoft } from './microsoft';
 import type { User } from './types';
 
 // Earlier builds kept the whole user (role included) here. It is never read; just clear it.
@@ -56,9 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [qc]);
 
   const signOut = useCallback(async () => {
-    await logoutOnServer();
+    // Microsoft tokens cannot be ended by the server (they expire within the hour): sign out of MSAL instead.
+    if (user?.signInMethod === 'microsoft') await signOutMicrosoft();
+    else await logoutOnServer();
     clearSession();
-  }, [clearSession]);
+  }, [clearSession, user?.signInMethod]);
 
   // Each user gets back the theme they last chose, on sign-in and when a session resumes.
   const userId = user?.id ?? null;

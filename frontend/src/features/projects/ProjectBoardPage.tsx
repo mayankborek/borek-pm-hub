@@ -261,7 +261,7 @@ export function ProjectBoardPage() {
                   ))}
                 </ul>
                 {composing === col.id ? (
-                  <QuickCreate projectId={project.id} statusId={col.id} onClose={() => setComposing(null)} />
+                  <QuickCreate projectId={project.id} statusId={col.id} sprintId={activeId ?? undefined} onClose={() => setComposing(null)} />
                 ) : (
                   <button type="button" className="kcol-link" onClick={() => setComposing(col.id)}>
                     {tr('+ Add task')}

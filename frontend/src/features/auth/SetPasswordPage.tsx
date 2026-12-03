@@ -5,6 +5,7 @@ import { paths } from '@/app/routes';
 import { api, ApiError } from '@/shared/api/client';
 import borekLogo from '@/assets/borek-logo.png';
 import heroArt from '@/assets/login-hero.jpg';
+import { usePasswordReset } from './authConfig';
 import './login.css';
 
 const MIN_LENGTH = 12; // mirrors the backend's MIN_PASSWORD_LENGTH
@@ -17,6 +18,7 @@ export function SetPasswordPage() {
   const navigate = useNavigate();
   const fromInvitation = !!(useLocation().state as { fromInvitation?: boolean } | null)?.fromInvitation;
   const [token] = useState(readToken);
+  const canReset = usePasswordReset();
   // Client contacts get the invitation screen first; staff go straight to the form.
   const info = useQuery({
     queryKey: ['invite-role', token],
@@ -82,7 +84,9 @@ export function SetPasswordPage() {
               <>
                 <h2>This link is no longer valid</h2>
                 <p className="sub">Your link has expired or has already been used. Request a new link to continue.</p>
-                <Link className="btn login" to={paths.forgotPassword}>Request a new link</Link>
+                {canReset
+                  ? <Link className="btn login" to={paths.forgotPassword}>Request a new link</Link>
+                  : <p className="help">Ask your workspace administrator for a new link.</p>}
                 <p className="help">
                   <Link to={paths.login}>Back to sign in</Link>
                 </p>

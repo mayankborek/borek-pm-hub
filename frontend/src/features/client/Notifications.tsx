@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useAuth } from '@/features/auth/AuthContext';
+import { BellIcon } from '@/shared/ui/BellBadge';
 import { useNotificationFeed } from './notificationsApi';
 
 const bell = (
@@ -57,7 +58,7 @@ export function Notifications() {
         aria-controls="cp-notifications"
         onClick={() => setOpen((v) => !v)}
       >
-        {bell}
+        <BellIcon unread={unread}>{bell}</BellIcon>
       </button>
       {open && (
         <div className="cp-notif" id="cp-notifications" role="region" aria-label={t('Notifications')}>
@@ -66,6 +67,7 @@ export function Notifications() {
             <span>{t('{n} unread', { n: unread })}</span>
             <button type="button" onClick={() => feed.markAllRead()}>{t('Mark all as read')}</button>
           </div>
+          {items.length === 0 && <p className="cp-notif-sub">{t('No notifications yet.')}</p>}
           <ul className="cp-notif-list">
             {items.map((n) => (
               <li key={n.id}>

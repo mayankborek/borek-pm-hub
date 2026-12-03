@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 import pytest_asyncio
@@ -28,7 +29,10 @@ def build_app(session: AsyncSession, auth_mode: str = "dev") -> FastAPI:
         yield session
 
     application.dependency_overrides[get_session] = override_session
-    extra: dict[str, str] = {}
+    # Never read backend/.env here: CI has none, so tests must not depend on a local one.
+    extra: dict[str, Any] = {}
+    if auth_mode == "local":
+        extra = {"secret_key": "k" * 40}
     if auth_mode == "entra":  # placeholder IDs; tests/test_entra.py covers real tokens
         extra = {
             "secret_key": "k" * 40,
@@ -36,7 +40,12 @@ def build_app(session: AsyncSession, auth_mode: str = "dev") -> FastAPI:
             "entra_api_client_id": str(uuid.UUID(int=2)),
             "entra_spa_client_id": str(uuid.UUID(int=3)),
         }
-    settings = Settings(auth_mode=auth_mode, environment="test", **extra)  # type: ignore[arg-type]
+    settings = Settings(
+        _env_file=None,
+        auth_mode=auth_mode,
+        environment="test",
+        **extra,
+    )
     application.dependency_overrides[get_settings] = lambda: settings
 
     @application.post("/_test/projects")

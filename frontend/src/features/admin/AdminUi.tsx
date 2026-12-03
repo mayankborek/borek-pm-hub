@@ -137,7 +137,7 @@ export function Icon({ children, size = 16 }: { children: ReactNode; size?: numb
 }
 
 /** An invitation link is shown by the server once, so this is the only chance to copy it. */
-export function ShareLinkModal({ name, email, url, expiresAt, onClose }: { name: string; email: string; url: string; expiresAt: string; onClose: () => void }) {
+export function ShareLinkModal({ name, email, url, expiresAt, emailed, onClose }: { name: string; email: string; url: string; expiresAt: string; emailed?: boolean; onClose: () => void }) {
   const { t, lang } = usePrefs();
   const [copied, setCopied] = useState(false);
   const expires = new Date(expiresAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -152,11 +152,12 @@ export function ShareLinkModal({ name, email, url, expiresAt, onClose }: { name:
   return (
     <Modal title="Share invitation link" width={480} onClose={onClose}>
       <p className="bf-muted" style={{ marginTop: 8 }}>{name} · {email}</p>
+      {emailed && <p className="bf-muted" role="status" style={{ marginTop: 8 }}>{t('Link emailed to {email}.', { email })}</p>}
       <div className="bf-copy">
         <input readOnly value={url} aria-label={t('Sign-in link')} onFocus={(e) => e.currentTarget.select()} />
         <button type="button" className="bf-btn" onClick={copy}>{t(copied ? 'Copied' : 'Copy')}</button>
       </div>
-      <p className="bf-muted" style={{ marginTop: 12, fontSize: 12 }}>{t('Send this to the person yourself: on mail or on Teams.')}</p>
+      <p className="bf-muted" style={{ marginTop: 12, fontSize: 12 }}>{t(emailed ? 'You can also send it yourself: on mail or on Teams.' : 'Send this to the person yourself: on mail or on Teams.')}</p>
       <p className="bf-muted" style={{ marginTop: 6, fontSize: 12 }}>{t('It works once and expires on {date}. It won’t be shown again.', { date: expires })}</p>
       <div className="foot"><button type="button" className="bf-btn primary" onClick={onClose}>{t('Done')}</button></div>
     </Modal>

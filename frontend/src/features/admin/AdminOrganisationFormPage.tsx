@@ -303,6 +303,7 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
           email={links[0].member.email}
           url={links[0].invite.url}
           expiresAt={links[0].invite.expires_at}
+          emailed={links[0].invite.emailed}
           onClose={() => setLinks((l) => l.slice(1))}
         />
       )}
