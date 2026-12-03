@@ -974,7 +974,11 @@ def world_paths() -> set[tuple[str, str]]:
     return {(c.method, _route_of(c.path)) for c in cases(empty)}
 
 
-async def test_every_kind_of_user_gets_the_expected_answer_on_every_route(world: World) -> None:
+# One test per kind of user (and anonymous), so pytest-xdist can spread the matrix over workers.
+@pytest.mark.parametrize("actor", [*ACTORS, "anonymous"])
+async def test_every_kind_of_user_gets_the_expected_answer_on_every_route(
+    world: World, actor: str
+) -> None:
     holder = Holder()
     transport = httpx.ASGITransport(app=_app(holder), raise_app_exceptions=False)
     wrong: list[str] = []
@@ -1021,12 +1025,9 @@ async def test_every_kind_of_user_gets_the_expected_answer_on_every_route(world:
         world.values["cr_attachment_id"] = cr_file.json()["id"]
 
         for case in cases(world):
-            for actor, expected in case.expected.items():
-                actual = await call(case, actor)
-                if actual != expected:
-                    wrong.append(f"{case.method} {case.path} as {actor}: {actual}, not {expected}")
-            anonymous = await call(case, None)
-            if anonymous != "401":
-                wrong.append(f"{case.method} {case.path} anonymous: {anonymous}, not 401")
+            expected = "401" if actor == "anonymous" else case.expected[actor]
+            actual = await call(case, None if actor == "anonymous" else actor)
+            if actual != expected:
+                wrong.append(f"{case.method} {case.path} as {actor}: {actual}, not {expected}")
 
     assert not wrong, "\n" + "\n".join(wrong)

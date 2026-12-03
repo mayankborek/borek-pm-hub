@@ -603,6 +603,37 @@ async def test_attachments_up_and_down(client: httpx.AsyncClient, world: World) 
     assert "attachment" in client_download.headers["content-disposition"]
 
 
+async def test_the_team_adds_a_file_and_the_client_sees_and_downloads_it(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    raised = await raise_move(client, world, 19)
+    staff = f"{crs(world)}/{raised['id']}/attachments"
+    portal = f"{client_crs(world)}/{raised['id']}/attachments"
+    plan = {"file": ("plan.txt", b"new dates", "text/plain")}
+
+    by_dev = await client.post(API + staff, headers={HEADER: str(world.dev.id)}, files=plan)
+    by_pm = await client.post(API + staff, headers={HEADER: str(world.pm.id)}, files=plan)
+    by_am = await client.post(
+        API + staff,
+        headers={HEADER: str(world.am.id)},
+        files={"file": ("costs.txt", b"1 day", "text/plain")},
+    )
+    assert by_dev.status_code == 403
+    assert by_pm.status_code == by_am.status_code == 201, (by_pm.text, by_am.text)
+    assert by_pm.json()["uploaded_by"]["id"] == str(world.pm.id)
+
+    seen = await ok(client, world.contact, "GET", portal)
+    assert [(a["name"], a["uploaded_by"]) for a in seen] == [
+        ("plan.txt", world.pm.name),
+        ("costs.txt", world.am.name),
+    ]
+    assert set(seen[0]) == {"id", "name", "content_type", "size_bytes", "uploaded_by", "created_at"}
+    download = await client.get(
+        f"{API}{portal}/{by_pm.json()['id']}/download", headers={HEADER: str(world.contact.id)}
+    )
+    assert download.status_code == 200 and download.content == b"new dates"
+
+
 async def test_conversation_stays_inside_the_clients_organisation(
     client: httpx.AsyncClient, world: World
 ) -> None:
