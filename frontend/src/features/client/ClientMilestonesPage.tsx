@@ -46,6 +46,7 @@ export function ClientMilestonesPage() {
             <span key={d} style={{ left: pct(d), transform: i === 0 ? 'none' : i === ticks.length - 1 ? 'translateX(-100%)' : undefined }}>{shortDate(lang, d)}</span>
           ))}
         </div>
+        {!milestones.length && <p className="cp-small" style={{ margin: '24px 0' }}>{t('No phases or milestones yet.')}</p>}
         <div className="cp-g-body">
           <div className="cp-g-ov">
             {ticks.map((d) => <i key={d} className="cp-g-grid" style={{ left: pct(d) }} />)}
@@ -54,7 +55,7 @@ export function ClientMilestonesPage() {
           {milestones.map((m, i) => {
             const status = MILESTONE_STATUS[m.state];
             const from = i === 0 ? startIso : milestones[i - 1].dueDate;
-            const reached = m.state === 'done' || m.dueDate < today;
+            const reached = m.state === 'done';
             const left = day(from) - start;
             const width = Math.max(day(m.dueDate) - day(from), 1);
             const bad = m.state === 'late' || m.state === 'revised';

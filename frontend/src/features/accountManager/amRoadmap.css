@@ -28,3 +28,4 @@
 .amr-circ{width:10px;height:10px;border-radius:0%;background:var(--link)}
 .amr-dash{width:18px;border-top:1.5px dashed var(--link)}
 @media (max-width:720px){.amr{--amr-label:200px;padding:16px}.amr-axis,.amr-row{min-width:640px}}
+.amr-empty{margin:24px 0;color:var(--muted);font-size:var(--fs-14)}
