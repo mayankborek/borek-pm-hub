@@ -233,6 +233,9 @@
 .cr-form small{color:var(--mute)}
 .cr-form input,.cr-form textarea,.cr-form select,.cr-reply textarea{width:100%;padding:8px 10px;border:1px solid var(--field-border,var(--line));background:var(--surface);color:var(--navy);font:400 var(--fs-14)/1.4 Inter,system-ui,sans-serif}
 .cr-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cr-form .dp-btn{height:auto;padding:8px 40px 8px 10px;border:1px solid var(--field-border,var(--line));background:var(--surface) url(../tasks/assets/select-calendar.svg) no-repeat right 12px center;color:var(--navy);font:400 var(--fs-14)/1.4 Inter,system-ui,sans-serif}
+.cr-form .dp-btn.open{border-width:1px;border-color:var(--link);padding:8px 40px 8px 10px}
+.cr-form .dp-pop{background:var(--surface);border-color:var(--line)}
 .cr-actions{display:flex;gap:10px}
 .cr-error{color:var(--red);font-size:var(--fs-13)}
 .cr-sent{display:grid;gap:8px;margin-top:20px;max-width:760px;padding:16px 20px;border-left:4px solid var(--green,var(--cx-primary))}

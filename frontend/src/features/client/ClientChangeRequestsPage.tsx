@@ -4,6 +4,8 @@ import { useToast } from '@/shared/ui/Toast';
 import { describeApiError } from '@/shared/api/client';
 import { useProjectContext } from './ClientProjectLayout';
 import { Badge, EmptyCard, ErrorCard, LoadingCard } from './ui';
+import { DatePicker } from '@/features/tasks/DatePicker';
+import '@/features/tasks/taskDetail.css';
 import { longDate, paddedDate } from './format';
 import type { Tone } from './labels';
 import {
@@ -215,7 +217,7 @@ function NewRequest({ projectId, onDone }: { projectId: string; onDone: (sent?: 
           {t('Milestone (optional)')}
           <select
             value={form.milestone_id}
-            onChange={(e) => setForm((f) => ({ ...f, milestone_id: e.target.value, requested_date: e.target.value ? f.requested_date : '' }))}
+            onChange={(e) => setForm((f) => ({ ...f, milestone_id: e.target.value }))}
           >
             <option value="">{t('None')}</option>
             {milestones.data?.map((m) => <option key={m.id} value={m.id}>{m.code} · {m.name}</option>)}
@@ -223,7 +225,13 @@ function NewRequest({ projectId, onDone }: { projectId: string; onDone: (sent?: 
         </label>
         <label>
           {t('New date wanted (optional)')}
-          <input type="date" value={form.requested_date} onChange={set('requested_date')} disabled={!form.milestone_id} />
+          <DatePicker
+            label="New date wanted (optional)"
+            value={form.requested_date || null}
+            min={new Date().toISOString().slice(0, 10)}
+            error="Pick a date from today onwards."
+            onChange={(d) => setForm((f) => ({ ...f, requested_date: d ?? '' }))}
+          />
         </label>
       </div>
       <label>
