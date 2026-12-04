@@ -32,7 +32,7 @@ button.ms-mark:disabled { cursor: default; }
 button.ms-mark:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; }
 .ms-diamond { position: absolute; top: 4px; left: -5px; width: 14px; height: 14px; background: var(--muted); transform: rotate(45deg); border-left: 2px solid var(--surface); border-bottom: 2px solid var(--surface); box-shadow: -2px 2px 0 var(--surface); }
 .ms-diamond.reached { background: var(--link); }
-.ms-diamond.late { background: transparent; border: 2.5px solid var(--surface); width: 15px; height: 15px; left: -7px; box-shadow: none; }
+.ms-diamond.late { background: var(--err); }
 .ms-name { position: absolute; top: 32px; left: 7px; white-space: nowrap; line-height: 1.45; }
 .ms-name.flip { left: auto; right: -7px; text-align: right; }
 .ms-name strong { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }

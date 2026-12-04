@@ -37,7 +37,9 @@ export function AmMilestonesPage() {
   const frac = (d: string) => (day(d) - start) / span;
   const pos = (d: string) => `${frac(d) * 100}%`;
   const ticks: string[] = [];
-  for (let d = start; d <= end; d += 7) ticks.push(iso(d));
+  // Weekly ticks, thinned to at most ~10 so long projects keep readable labels.
+  const step = 7 * Math.max(1, Math.ceil(span / 7 / 10));
+  for (let d = start; d <= end; d += step) ticks.push(iso(d));
 
   return (
     <section className="amr" aria-label={t('Project roadmap')}>
@@ -60,6 +62,8 @@ export function AmMilestonesPage() {
           ))}
           <em style={{ left: `calc((100% - var(--amr-label)) * ${frac(today)})` }}>{t('Today · {date}', { date: shortDate(lang, today) })}</em>
         </div>
+
+        {!milestones.length && !tasks.length && <p className="amr-empty">{t('No phases or milestones yet.')}</p>}
 
         {milestones.map((m) => {
           const moved = m.requestedDate && m.requestedDate !== m.dueDate;

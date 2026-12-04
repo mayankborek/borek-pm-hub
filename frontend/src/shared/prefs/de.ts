@@ -532,6 +532,8 @@ export const DE: Record<string, string> = {
   'No reports have been shared yet.': 'Es wurden noch keine Berichte geteilt.',
   'Where your project stands, in date order · shared by {name}, {role}': 'Stand Ihres Projekts in zeitlicher Reihenfolge · geteilt von {name}, {role}',
   'Running late': 'Verzögert',
+  'No phases or milestones yet.': 'Noch keine Phasen oder Meilensteine.',
+  'No phases or milestones yet. Create a milestone to start the roadmap.': 'Noch keine Phasen oder Meilensteine. Erstellen Sie einen Meilenstein, um die Roadmap zu starten.',
   'Not started yet': 'Noch nicht begonnen',
   'Planned for {date}': 'Geplant für {date}',
   'Completed on {date}': 'Abgeschlossen am {date}',
