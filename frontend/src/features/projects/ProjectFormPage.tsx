@@ -197,35 +197,6 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
             </div>
           </fieldset>
 
-          {form.type === 'external' && (
-            <div className="pf-client">
-              <div className="pf-tabs" role="tablist">
-                <button type="button" role="tab" aria-selected={!isNew} className={!isNew ? 'on' : ''} onClick={() => set('client', form.client === NEW_CLIENT ? '' : form.client)}>{t('Existing client')}</button>
-                {!isEdit && (
-                  <button type="button" role="tab" aria-selected={isNew} className={isNew ? 'on' : ''} onClick={() => set('client', NEW_CLIENT)}>{t('New client')}</button>
-                )}
-              </div>
-              {isNew ? (
-                <div className="three-up">
-                  {field('new_client_name', 'Client organisation *', <input id="new_client_name" className="input" maxLength={200} value={form.new_client_name} onChange={(e) => set('new_client_name', e.target.value)} {...aria('new_client_name')} />)}
-                  {field('contact_name', 'Contact name', <input id="contact_name" className="input" maxLength={200} value={form.contact_name} onChange={(e) => set('contact_name', e.target.value)} {...aria('contact_name')} />)}
-                  {field('contact_email', 'Contact email', <input id="contact_email" type="email" className="input" maxLength={320} value={form.contact_email} onChange={(e) => set('contact_email', e.target.value)} {...aria('contact_email')} />)}
-                </div>
-              ) : (
-                field(
-                  'client',
-                  'Client organisation *',
-                  <select id="client" className="input" value={form.client} onChange={(e) => set('client', e.target.value)} {...aria('client')}>
-                    <option value="">{t('Select client organisation')}</option>
-                    {(clients.data?.items ?? []).map((o) => (
-                      <option key={o.id} value={o.id}>{o.name}</option>
-                    ))}
-                  </select>,
-                )
-              )}
-            </div>
-          )}
-
           <div className="cols">
             <section aria-labelledby="pf-basic">
               <h2 id="pf-basic">{t('Basic information')}</h2>
@@ -282,6 +253,36 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
               </div>
             </div>
           </section>
+          {form.type === 'external' && (
+            <section className="pf-client" aria-labelledby="pf-client-h">
+              <h2 id="pf-client-h">{t('Client information')}</h2>
+              <span className="pf-info" title={t('Link this project to a client')} aria-label={t('About client information')}>i</span>
+              <div className="pf-tabs" role="tablist">
+                <button type="button" role="tab" aria-selected={!isNew} className={!isNew ? 'on' : ''} onClick={() => set('client', form.client === NEW_CLIENT ? '' : form.client)}>{t('Existing client')}</button>
+                {!isEdit && (
+                  <button type="button" role="tab" aria-selected={isNew} className={isNew ? 'on' : ''} onClick={() => set('client', NEW_CLIENT)}>{t('New client')}</button>
+                )}
+              </div>
+              {isNew ? (
+                <div className="three-up">
+                  {field('new_client_name', 'Client organisation *', <input id="new_client_name" className="input" maxLength={200} value={form.new_client_name} onChange={(e) => set('new_client_name', e.target.value)} {...aria('new_client_name')} />)}
+                  {field('contact_name', 'Contact name', <input id="contact_name" className="input" maxLength={200} value={form.contact_name} onChange={(e) => set('contact_name', e.target.value)} {...aria('contact_name')} />)}
+                  {field('contact_email', 'Contact email', <input id="contact_email" type="email" className="input" maxLength={320} value={form.contact_email} onChange={(e) => set('contact_email', e.target.value)} {...aria('contact_email')} />)}
+                </div>
+              ) : (
+                field(
+                  'client',
+                  'Client organisation *',
+                  <select id="client" className="input" value={form.client} onChange={(e) => set('client', e.target.value)} {...aria('client')}>
+                    <option value="">{t('Select client organisation')}</option>
+                    {(clients.data?.items ?? []).map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>,
+                )
+              )}
+            </section>
+          )}
         </div>
 
         <div className="footer">

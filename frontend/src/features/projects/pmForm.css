@@ -25,7 +25,8 @@
 .pform-new .field [aria-invalid='true'] { border-color: #c93434; }
 .pform-new .field-error, .pform-new .hint { display: block; min-height: 0; margin-top: 4px; font-size: 11px; line-height: 14px; color: #ad1f1f; }
 .pform-new .hint { color: var(--muted); }
-.pform-new .pf-client { margin: 0 0 12px; }
+.pform-new .pf-client { position: relative; margin: 8px 0 12px; padding-top: 17px; border-top: 1px solid var(--line); }
+.pform-new .pf-info { position: absolute; top: 15px; right: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--line); color: #134a9a; font-size: 12px; font-weight: 700; cursor: help; }
 .pform-new .pf-tabs { display: flex; gap: 36px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .pform-new .pf-tabs button { margin-bottom: -1px; padding: 10px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .pform-new .pf-tabs button.on { border-bottom-color: var(--ink); font-weight: 600; }
