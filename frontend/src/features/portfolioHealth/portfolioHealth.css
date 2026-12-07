@@ -1,0 +1,4 @@
+/* Portfolio Health: built on the global theme tokens so it follows light/dark in the PM, Manager and Account Manager shells. */
+.ph { display: flex; flex-direction: column; gap: 20px; color: var(--ink); }
+.ph-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ph-title { margin: 0; font-size: var(--fs-22); }

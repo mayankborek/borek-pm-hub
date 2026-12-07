@@ -76,9 +76,11 @@ export function Notifications() {
                   setOpen(false);
                 }}>
                   <span className="cp-notif-avatar" aria-hidden="true">BF</span>
-                  <span className="cp-notif-headline">{t(n.headline)}</span>
-                  <span className="cp-notif-meta">{n.meta}</span>
-                  <span className="cp-notif-dot" aria-hidden="true" />
+                  <span className="cp-notif-text">
+                    <span className="cp-notif-headline">{t(n.headline)}</span>
+                    <span className="cp-notif-meta">{n.meta}</span>
+                  </span>
+                  {n.unread && <span className="cp-notif-dot" role="img" aria-label={t('Unread')} />}
                 </Link>
               </li>
             ))}

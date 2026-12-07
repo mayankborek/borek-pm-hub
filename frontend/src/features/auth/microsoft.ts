@@ -33,7 +33,7 @@ export async function acquireMicrosoftToken(): Promise<string | null> {
   const account = app.getActiveAccount() ?? app.getAllAccounts()[0];
   if (!account) return null;
   try {
-    return (await app.acquireTokenSilent({ scopes, account })).accessToken;
+    return (await app.acquireTokenSilent({ scopes, account, redirectUri: `${window.location.origin}/redirect.html` })).accessToken;
   } catch (e) {
     if ((e as Error).name === 'InteractionRequiredAuthError') return null;
     throw e;

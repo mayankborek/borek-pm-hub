@@ -87,9 +87,15 @@ let refresher: (() => Promise<string | null>) | null = null;
 let refreshing: Promise<void> | null = null;
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
+/** A silent refresh that never answers (throttled background tab, dropped network, blocked iframe) must not hold every API call. */
+const REFRESH_TIMEOUT_MS = 15_000;
+
 function refreshToken(): Promise<void> {
   if (!refresher) return Promise.resolve();
-  refreshing ??= refresher()
+  refreshing ??= Promise.race([
+    refresher(),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), REFRESH_TIMEOUT_MS)),
+  ])
     .then((token) => {
       if (token) apiToken = token;
       if (token) {
