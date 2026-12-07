@@ -46,6 +46,7 @@ import { AdminOrganisationFormPage } from '@/features/admin/AdminOrganisationFor
 import { AdminAccessPage, AdminPersonAccessPage } from '@/features/admin/AdminAccessPages';
 import { AdminSettingsPage } from '@/features/admin/AdminSettingsPages';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { PortfolioHealthPage } from '@/features/portfolioHealth/PortfolioHealthPage';
 import { ProjectsPage } from '@/features/projects/ProjectsPage';
 import { ProjectLayout } from '@/features/projects/ProjectLayout';
 import { ProjectCreatePage, ProjectEditPage } from '@/features/projects/ProjectFormPage';
@@ -130,6 +131,7 @@ export const router = createBrowserRouter([
               { path: 'profile/notifications', element: <AmNotificationsPage /> },
               { path: 'profile/preferences', element: <AmPreferencesPage /> },
               { path: 'tasks', element: <AmTasksPage /> },
+              { path: 'portfolio-health', element: <PortfolioHealthPage /> },
               { path: 'projects', element: <AmProjectsPage /> },
               {
                 path: 'projects/:projectId',
@@ -181,6 +183,7 @@ export const router = createBrowserRouter([
                   { path: 'stakeholders', element: <ManagerStakeholdersPage /> },
                 ],
               },
+              { path: 'portfolio-health', element: <PortfolioHealthPage /> },
               { path: 'team', element: <ManagerTeamPage /> },
               {
                 element: <RequirePermission permission="my_tasks" />,
@@ -228,7 +231,10 @@ export const router = createBrowserRouter([
           // PM only
           {
             element: <RequireRole roles={['pm']} />,
-            children: [{ path: 'dashboard', element: <DashboardPage /> }],
+            children: [
+              { path: 'dashboard', element: <DashboardPage /> },
+              { path: 'portfolio-health', element: <PortfolioHealthPage /> },
+            ],
           },
           // Developer only
           {

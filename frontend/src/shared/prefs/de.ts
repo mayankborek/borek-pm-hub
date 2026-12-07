@@ -4,6 +4,7 @@ export const DE: Record<string, string> = {
   Dashboard: 'Dashboard',
   'My Work': 'Meine Arbeit',
   'Task List': 'Aufgabenliste',
+  'Portfolio Health': 'Portfolio-Status',
   Profile: 'Profil',
   'Project Overview': 'Projektübersicht',
   'Create Project': 'Projekt erstellen',
