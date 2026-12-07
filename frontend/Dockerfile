@@ -8,7 +8,7 @@ ARG NPM_REGISTRY=https://registry.npmjs.org/
 COPY package.json package-lock.json ./
 RUN npm ci --registry="${NPM_REGISTRY}"
 
-COPY index.html tsconfig.json vite.config.ts ./
+COPY index.html redirect.html tsconfig.json vite.config.ts ./
 COPY src ./src
 # Same-origin by default: nginx proxies /api to the API container.
 ARG VITE_API_BASE_URL=/api/v1
@@ -23,6 +23,7 @@ RUN apk upgrade --no-cache
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.inc /etc/nginx/conf.d/security-headers.inc
+COPY security-headers-frame-self.inc /etc/nginx/conf.d/security-headers-frame-self.inc
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
