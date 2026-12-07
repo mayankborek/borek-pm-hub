@@ -118,7 +118,7 @@ export function ProjectLayout() {
       <div className="project-head">
         <div className="page-header">
           <div>
-            <div className="proj-eyebrow">{project.type === 'internal' ? t('Internal project') : t('External project')}</div>
+            <div className="proj-eyebrow">{isPm ? (project.type === 'internal' ? t('Internal project') : t('External project')) : (project.type === 'internal' ? t('Internal') : t('External'))}</div>
             <ProjectSwitcher project={project} />
           </div>
         </div>

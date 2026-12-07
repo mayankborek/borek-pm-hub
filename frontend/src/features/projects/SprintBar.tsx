@@ -193,7 +193,7 @@ function ManageSprints({ projectId, projectName, items, onChange, onClose }: { p
 }
 
 /** Board header (board.html): the active sprint, its dates, the Manage sprints burger and Complete sprint. Unfinished tasks go back to the backlog. */
-export function SprintBar({ projectId, projectName = '', collapsed, onToggle }: { projectId: string; projectName?: string; collapsed?: boolean; onToggle?: () => void }) {
+export function SprintBar({ projectId, projectName = '', collapsed, onToggle, padDay }: { projectId: string; projectName?: string; collapsed?: boolean; onToggle?: () => void; padDay?: boolean }) {
   const { t } = usePrefs();
   const { user } = useAuth();
   const toast = useToast();
@@ -233,9 +233,9 @@ export function SprintBar({ projectId, projectName = '', collapsed, onToggle }: 
       {shown && <span className={shown.state === 'active' ? 'badge active' : 'badge'}>{t(shown.state === 'active' ? 'Active' : 'Planned')}</span>}
       {shown && (
         <>
-          <time dateTime={shown.start_date ?? undefined}>{formatDate(shown.start_date)}</time>
+          <time dateTime={shown.start_date ?? undefined}>{formatDate(shown.start_date, padDay)}</time>
           <span className="dash">–</span>
-          <time dateTime={shown.end_date ?? undefined}>{formatDate(shown.end_date)}</time>
+          <time dateTime={shown.end_date ?? undefined}>{formatDate(shown.end_date, padDay)}</time>
         </>
       )}
       {isPm && (
