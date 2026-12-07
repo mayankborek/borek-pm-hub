@@ -3,7 +3,7 @@
   --bf-navy:#0D1240;--bf-bg:#F3F4F8;--bf-line:#E3E5EC;--bf-muted:#5F647A;--bf-green:#17735C;--bf-blue:#154F91;
   --bf-tint:#E3EDFC;--bf-mint:#E0F5E8;--bf-sand:#FFF5DA;--bf-red:#B3262D;--bf-surface:#fff;--bf-side:#0D1240;--bf-side-on:#202452;
   --bf-ink:#0D1240;--bf-switch-off:#E1E3EA;--bf-primary:#0D1240;--bf-primary-ink:#fff;--bf-shadow:rgba(13,18,64,.2);
-  display:flex;min-height:100vh;min-height:max(100vh,1024px);font-family:Inter,system-ui,sans-serif;color:var(--bf-ink);background:var(--bf-bg);font-size:13px;min-width:1100px;line-height:normal;
+  display:flex;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:var(--bf-ink);background:var(--bf-bg);font-size:13px;min-width:1100px;line-height:normal;
 }
 :root[data-theme=dark] .bf-app{
   --bf-navy:#F3F4F8;--bf-ink:#F3F4F8;--bf-bg:#0D1321;--bf-surface:#172033;--bf-line:#2D3A55;--bf-muted:#AAB3C5;--bf-green:#8CE7B9;--bf-blue:#8FB4F5;
@@ -204,3 +204,11 @@
 .bf-pa .bf-access .r{text-align:right}
 .bf-pa .bf-access .bf-pill{height:29px;padding:0 10px;margin:0 9px 4px 0;display:inline-flex;align-items:center;border-radius:8px}
 .bf-pa .bf-access .bf-btn{height:37px;padding:0 10px;border-radius:8px}
+
+/* Notifications popover (notifications-panel.html) */
+.bf-notif{right:-125px;top:38px;width:400px;max-width:calc(100vw - 32px);padding:0;border-radius:12px;box-shadow:0 8px 24px var(--bf-shadow);overflow:hidden}
+.bf-notif h3{padding:21px 20px 0;font-size:17px;font-weight:600;line-height:24px}
+.bf-notif-sub{display:flex;justify-content:space-between;align-items:center;height:50px;margin-top:3px;padding:3px 20px 0;border-bottom:1px solid var(--bf-line);font-size:12px;line-height:16px;color:var(--bf-muted)}
+.bf-notif-sub button{background:none;border:0;padding:0;font:inherit;font-weight:500;color:var(--bf-blue);cursor:pointer}
+.bf-notif-sub button:disabled{color:var(--bf-muted);cursor:default;opacity:.6}
+.bf-notif-empty{padding:16px 20px;font-size:13px;font-weight:500}

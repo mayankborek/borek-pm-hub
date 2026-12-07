@@ -82,3 +82,40 @@
 /* One scrollbar on the Backlog tab: the page grows with its sheets and the shell's content area scrolls. */
 .project-page:has(> .task-list-page.bl2) { height: auto; }
 .project-page > .task-list-page.bl2 { flex: none; height: auto; overflow: visible; }
+
+/* Compact pass (website-redesign-backlog.html): 12px base, 32px controls, 43px rows, 10px radius sheets. */
+.project-page > .task-list-page.bl2 { gap: 22px; }
+.bl2 .task-filters { gap: 11px; min-height: 32px; }
+.bl2 .task-filters .input { height: 32px; border-radius: 2px; font-size: 12px; }
+.bl2 .task-filters .search { width: 232px; }
+.bl2 .sheet { border-radius: 10px; }
+.bl2 .sheet-empty { padding: 0 14px; height: 43px; display: flex; align-items: center; justify-content: center; font-size: 11px; border-top: 1px solid var(--line); }
+.bl2 .sprint-bar { min-height: 45px; padding: 0 14px; gap: 9px; font-size: 11px; }
+.bl2 .sprint-bar .sname { margin-right: 36px; font-size: 13.5px; font-weight: 600; }
+.bl2 .sprint-bar .badge { padding: 0 13px; border-radius: 3px; font-size: 10.5px; font-weight: 500; line-height: 23px; }
+.bl2 .sprint-bar .menu { width: 28px; height: 28px; }
+.bl2 .sprint-bar .btn { width: 124px; height: 30px; font-size: 11px; }
+.bl2 table { min-width: 720px; font-size: 12px; }
+.bl2 .c-status, .bl2 .c-due { width: 125px; }
+.bl2 .c-pri { width: 87px; }
+.bl2 .c-who { width: 152px; }
+.bl2 .c-act { width: 120px; }
+.bl2 th, .bl2 td { padding-left: 14px; }
+.bl2 thead th { height: 39px; font-size: 11px; }
+.bl2 tbody tr { height: 43px; }
+.bl2 tbody th { font-size: 11px; font-weight: 600; }
+.bl2 td { font-size: 12px; }
+.bl2 td[class*='cat-'] { font-size: 11.5px; }
+.bl2 .who { gap: 7px; }
+.bl2 .who .avatar.round { width: 21px; height: 21px; font-size: 8px; }
+.bl2 .pri { gap: 6px; }
+.bl2 .row-act { height: 26px; padding: 0 9px; font-size: 11px; }
+.bl2 .pager { min-height: 45px; padding: 0 12px 0 14px; gap: 12px; font-size: 11px; }
+.bl2 .pager nav { gap: 8px; }
+.bl2 .pager button { min-width: 26px; height: 26px; padding: 0; border-radius: 4px; font-size: 13px; font-weight: 500; }
+.bl2 .pager button:not(:disabled):hover { background: var(--surface-2); }
+.bl2 .backlog h2, .bl2 .sheet.backlog > h2 { padding: 0 16px; height: 54px; display: flex; align-items: center; font-size: 14.5px; line-height: 1.4; }
+.bl2 .backlog thead th { height: 38px; }
+.bl2 .backlog tbody tr { height: 43px; }
+.bl2 .create-task { gap: 7px; min-height: 0; margin: 8px 0 8px 11px; padding: 0; width: auto; border: 0; font-size: 12px; font-weight: 500; }
+.bl2 .create-task:hover { background: none; text-decoration: underline; }

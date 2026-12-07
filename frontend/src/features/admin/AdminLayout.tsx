@@ -61,12 +61,13 @@ export function AdminLayout() {
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" strokeWidth="1.6"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4" /></svg>
                 </button>
                 {bell.open && (
-                  <div className="bf-menu" role="menu" style={{ right: -125, top: 38, width: 360, padding: 0 }}>
-                    <h3 style={{ padding: '20px 18px', borderBottom: '1px solid var(--bf-line)', fontSize: 14 }}>{t('Notifications')}</h3>
-                    <div style={{ padding: '16px 18px' }}>
-                      <b>{t('You’re all caught up')}</b>
-                      <p className="bf-muted" style={{ marginTop: 8, fontSize: 12 }}>{t('No new notifications right now.')}</p>
+                  <div className="bf-menu bf-notif" role="region" aria-label={t('Notifications')}>
+                    <h3>{t('Notifications')}</h3>
+                    <div className="bf-notif-sub">
+                      <span aria-live="polite">{t('{n} unread', { n: 0 })}</span>
+                      <button type="button" disabled>{t('Mark all as read')}</button>
                     </div>
+                    <p className="bf-notif-empty">{t('You’re all caught up')}</p>
                   </div>
                 )}
               </div>
