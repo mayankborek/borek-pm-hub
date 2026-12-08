@@ -152,36 +152,42 @@ def test_there_is_exactly_one_migration_head(test_db_url: str) -> None:
     assert len(heads) == 1, f"several migration heads: {heads}"
 
 
+def _status_board_setup(test_db_url: str, pm: str, project: str) -> None:
+    asyncio.run(
+        _run(
+            test_db_url,
+            "TRUNCATE project_status_board, projects, users CASCADE",
+            f"INSERT INTO users (id, name, email, global_role) VALUES ('{pm}', 'P', 'p@x', 'pm')",
+            "INSERT INTO projects (id, code, name, created_by) "
+            f"VALUES ('{project}', 'P', 'n', '{pm}')",
+        )
+    )
+
+
 def test_status_board_table_keeps_one_valid_row_per_project(test_db_url: str) -> None:
-    """0039 (BE-02): the CHECK constraints reject unknown statuses and over-long texts, the
-    project id is the key, and the table goes away again on downgrade."""
+    """0039 + 0040 (BE-02): the CHECK constraints reject unknown statuses, over-long texts and a
+    half stamp (who without when), the project id is the key, and the table goes away again on
+    downgrade."""
     config = alembic_config(test_db_url)
-    wipe = "TRUNCATE project_status_board, projects, users CASCADE"
     pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
     insert = (
-        "INSERT INTO project_status_board (project_id, updated_by, client_status, "
-        "client_reason, blocker_status, blocker_note) VALUES "
-        f"('{project}', '{pm}', {{}}, {{}}, {{}}, {{}})"
+        "INSERT INTO project_status_board (project_id, client_status, client_reason, "
+        f"blocker_status, blocker_note) VALUES ('{project}', {{}}, {{}}, {{}}, {{}})"
     )
     rejected = {
         "status": insert.format("'angry'", "NULL", "'no_blockers'", "NULL"),
         "blocker": insert.format("'happy'", "NULL", "'stuck'", "NULL"),
         "reason": insert.format("'happy'", f"'{'x' * 201}'", "'no_blockers'", "NULL"),
         "note": insert.format("'happy'", "NULL", "'blocker'", f"'{'x' * 1001}'"),
+        "client stamp": "INSERT INTO project_status_board (project_id, client_updated_by) "
+        f"VALUES ('{project}', '{pm}')",
+        "blocker stamp": "INSERT INTO project_status_board (project_id, blocker_updated_at) "
+        f"VALUES ('{project}', now())",
     }
     command.downgrade(config, "0038")
     command.upgrade(config, "head")
     try:
-        asyncio.run(
-            _run(
-                test_db_url,
-                wipe,
-                "INSERT INTO users (id, name, email, global_role) "
-                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
-                "INSERT INTO projects (id, code, name, created_by) "
-                f"VALUES ('{project}', 'P', 'n', '{pm}')",
-            )
-        )
+        _status_board_setup(test_db_url, pm, project)
         failures = {}
         for name, statement in rejected.items():
             try:
@@ -192,8 +198,8 @@ def test_status_board_table_keeps_one_valid_row_per_project(test_db_url: str) ->
         asyncio.run(
             _run(
                 test_db_url,
-                "INSERT INTO project_status_board (project_id, updated_by) "
-                f"VALUES ('{project}', '{pm}')",
+                "INSERT INTO project_status_board (project_id, client_updated_by, "
+                f"client_updated_at) VALUES ('{project}', '{pm}', now())",
             )
         )
         try:
@@ -206,7 +212,8 @@ def test_status_board_table_keeps_one_valid_row_per_project(test_db_url: str) ->
         defaults = asyncio.run(
             _run(
                 test_db_url,
-                "SELECT client_status, blocker_status, version FROM project_status_board",
+                "SELECT client_status, blocker_status, version, blocker_updated_by IS NULL "
+                "FROM project_status_board",
             )
         )[0]
         command.downgrade(config, "0038")
@@ -215,8 +222,43 @@ def test_status_board_table_keeps_one_valid_row_per_project(test_db_url: str) ->
         )[0]
     finally:
         command.upgrade(config, "head")
-        asyncio.run(_run(test_db_url, wipe))
+        asyncio.run(_run(test_db_url, "TRUNCATE project_status_board, projects, users CASCADE"))
     assert failures == dict.fromkeys(rejected, "rejected")
     assert second == "rejected"
-    assert defaults == [("unknown", "no_blockers", 1)]
+    assert defaults == [("unknown", "no_blockers", 1, True)]
     assert table == [(True,)]
+
+
+def test_status_board_rows_keep_their_saver_on_both_parts_when_upgrading(test_db_url: str) -> None:
+    """0040 splits the single 0039 stamp: an existing row gets it on both parts; downgrading
+    puts it back and drops rows that were never saved."""
+    config = alembic_config(test_db_url)
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    command.downgrade(config, "0039")
+    try:
+        _status_board_setup(test_db_url, pm, project)
+        asyncio.run(
+            _run(
+                test_db_url,
+                "INSERT INTO project_status_board (project_id, updated_by, updated_at) "
+                f"VALUES ('{project}', '{pm}', '2026-12-01T10:00:00Z')",
+            )
+        )
+        command.upgrade(config, "0040")
+        stamps = asyncio.run(
+            _run(
+                test_db_url,
+                "SELECT client_updated_by::text, blocker_updated_by::text, "
+                "client_updated_at = blocker_updated_at, "
+                "client_updated_at = '2026-12-01T10:00:00Z' FROM project_status_board",
+            )
+        )[0]
+        command.downgrade(config, "0039")
+        back = asyncio.run(_run(test_db_url, "SELECT updated_by::text FROM project_status_board"))[
+            0
+        ]
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, "TRUNCATE project_status_board, projects, users CASCADE"))
+    assert stamps == [(pm, pm, True, True)]
+    assert back == [(pm,)]
