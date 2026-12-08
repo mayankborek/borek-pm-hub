@@ -1,14 +1,17 @@
 """Portfolio health: the status board of a project (BE-02), shown on the Portfolio overview tab.
 
 One row per project, written only by the project's lead PM: how happy the client is (with a
-short reason) and whether something blocks the project (with a note). No row yet means nothing
-was ever saved: the API shows "unknown" / "no blockers" and the board counts as stale.
+short reason) and whether something blocks the project (with a note). The two parts are edited
+in separate dialogs, so each keeps its own "updated on ... by ..." and goes stale on its own
+(not saved for 14+ days). No row yet, or a part never saved, shows "unknown" / "no blockers"
+and counts as stale.
 """
 
 import uuid
+from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, String, Text, Uuid, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, TimestampMixin
@@ -46,6 +49,14 @@ class ProjectStatusBoard(TimestampMixin, Base):
         CheckConstraint(
             f"char_length(blocker_note) <= {MAX_BLOCKER_NOTE}", name="blocker_note_length"
         ),
+        # A part's stamp is set together: who and when, or neither (never saved).
+        CheckConstraint(
+            "(client_updated_by IS NULL) = (client_updated_at IS NULL)", name="client_stamp_pair"
+        ),
+        CheckConstraint(
+            "(blocker_updated_by IS NULL) = (blocker_updated_at IS NULL)",
+            name="blocker_stamp_pair",
+        ),
     )
 
     # One row per project: the project id is the key.
@@ -64,8 +75,11 @@ class ProjectStatusBoard(TimestampMixin, Base):
         server_default=BlockerStatus.NO_BLOCKERS.value,
     )
     blocker_note: Mapped[str | None] = mapped_column(Text)
-    # Who saved last; `updated_at` (TimestampMixin) is when. Stale = not saved for 14+ days.
-    updated_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    # Who saved each part last, and when. Null = that part was never saved.
+    client_updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
+    client_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    blocker_updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
+    blocker_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default=text("1")
     )
