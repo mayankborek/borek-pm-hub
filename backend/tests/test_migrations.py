@@ -150,3 +150,73 @@ def test_there_is_exactly_one_migration_head(test_db_url: str) -> None:
     merge migration: `alembic merge -m "merge heads" <head1> <head2>`."""
     heads = ScriptDirectory.from_config(alembic_config(test_db_url)).get_heads()
     assert len(heads) == 1, f"several migration heads: {heads}"
+
+
+def test_status_board_table_keeps_one_valid_row_per_project(test_db_url: str) -> None:
+    """0039 (BE-02): the CHECK constraints reject unknown statuses and over-long texts, the
+    project id is the key, and the table goes away again on downgrade."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE project_status_board, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    insert = (
+        "INSERT INTO project_status_board (project_id, updated_by, client_status, "
+        "client_reason, blocker_status, blocker_note) VALUES "
+        f"('{project}', '{pm}', {{}}, {{}}, {{}}, {{}})"
+    )
+    rejected = {
+        "status": insert.format("'angry'", "NULL", "'no_blockers'", "NULL"),
+        "blocker": insert.format("'happy'", "NULL", "'stuck'", "NULL"),
+        "reason": insert.format("'happy'", f"'{'x' * 201}'", "'no_blockers'", "NULL"),
+        "note": insert.format("'happy'", "NULL", "'blocker'", f"'{'x' * 1001}'"),
+    }
+    command.downgrade(config, "0038")
+    command.upgrade(config, "head")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+            )
+        )
+        failures = {}
+        for name, statement in rejected.items():
+            try:
+                asyncio.run(_run(test_db_url, statement))
+                failures[name] = "accepted"
+            except asyncpg.CheckViolationError:
+                failures[name] = "rejected"
+        asyncio.run(
+            _run(
+                test_db_url,
+                "INSERT INTO project_status_board (project_id, updated_by) "
+                f"VALUES ('{project}', '{pm}')",
+            )
+        )
+        try:
+            asyncio.run(
+                _run(test_db_url, insert.format("'happy'", "NULL", "'no_blockers'", "NULL"))
+            )
+            second = "accepted"
+        except asyncpg.UniqueViolationError:
+            second = "rejected"
+        defaults = asyncio.run(
+            _run(
+                test_db_url,
+                "SELECT client_status, blocker_status, version FROM project_status_board",
+            )
+        )[0]
+        command.downgrade(config, "0038")
+        table = asyncio.run(
+            _run(test_db_url, "SELECT to_regclass('project_status_board') IS NULL")
+        )[0]
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert failures == dict.fromkeys(rejected, "rejected")
+    assert second == "rejected"
+    assert defaults == [("unknown", "no_blockers", 1)]
+    assert table == [(True,)]
