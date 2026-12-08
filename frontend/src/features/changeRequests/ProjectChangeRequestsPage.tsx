@@ -109,13 +109,12 @@ function RequestCard({ cr, to }: { cr: StaffCr; to: string }) {
 }
 
 const REVIEW_LABEL: Record<CrStatus, string> = { pending: 'Pending', in_review: 'Pending', approved: 'Approved', declined: 'Declined' };
-const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const locale = () => (document.documentElement.lang === 'de' ? 'de-DE' : 'en-GB');
 
 /** "Wed, 25 Nov 2026" from an ISO date. */
 const fmtDate = (iso: string) => {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-  return `${WEEKDAY[d.getUTCDay()]}, ${String(d.getUTCDate()).padStart(2, '0')} ${MONTH[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return d.toLocaleDateString(locale(), { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 /** Working days (Mon–Fri) from one date to another; negative when the second date is earlier. */
@@ -516,7 +515,10 @@ function DecisionRecord({ cr }: { cr: StaffCr }) {
 }
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-const stamp = (iso: string) => `${new Date(iso).getDate()} ${MONTH[new Date(iso).getMonth()]}, ${new Date(iso).toTimeString().slice(0, 5)}`;
+const stamp = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}, ${d.toTimeString().slice(0, 5)}`;
+};
 
 /** Comments the client sees: one line per message, then a single composer. */
 function Conversation({ cr, projectId }: { cr: StaffCr; projectId: string }) {

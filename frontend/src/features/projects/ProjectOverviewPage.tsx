@@ -109,7 +109,7 @@ export function ProjectOverviewPage() {
   const visible = stats.slices.filter((s) => showDone || s.name.toLowerCase() !== 'done');
   const activeTotal = stats.slices.filter((s) => s.name.toLowerCase() !== 'done').reduce((n, s) => n + s.count, 0);
   const barMax = Math.max(1, ...visible.map((s) => s.count));
-  const target = project.target_end_date ? new Date(`${project.target_end_date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : t('Not set');
+  const target = project.target_end_date ? new Date(`${project.target_end_date}T00:00:00`).toLocaleDateString(document.documentElement.lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : t('Not set');
 
   return (
     <div className="ov">

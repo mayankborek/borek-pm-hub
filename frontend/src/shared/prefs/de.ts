@@ -12,6 +12,9 @@ export const DE: Record<string, string> = {
   'Borek Flow': 'Borek Flow',
   Language: 'Sprache',
   Main: 'Hauptnavigation',
+  'Task Details': 'Aufgabendetails',
+  Previous: 'Zurück',
+  Next: 'Weiter',
 
   // Dashboard
   'Good Morning': 'Guten Morgen',
@@ -293,6 +296,9 @@ export const DE: Record<string, string> = {
   'Project Details': 'Projektdetails',
   'Give your team a clear starting point.': 'Geben Sie Ihrem Team einen klaren Ausgangspunkt.',
   'Project Name *': 'Projektname *',
+  'Start date *': 'Startdatum *',
+  'Row {row}': 'Zeile {row}',
+  'Status report {date}': 'Statusbericht {date}',
   'Unique Code': 'Eindeutiger Code',
   'The code cannot be changed after creation.': 'Der Code kann nach dem Erstellen nicht geändert werden.',
   'Description': 'Beschreibung',

@@ -1,3 +1,4 @@
+import { translate } from '@/shared/prefs/translate';
 import { CR_UPDATE } from './portalMapper';
 import type {
   ChangeRequestStatus,
@@ -86,7 +87,7 @@ const PM_ROLE = 'Project Manager';
 const MAX_PAGE_SIZE = 200;
 
 /** The same title the client portal gives a status report: "Status report 02.11.2026". */
-const reportTitle = (date: string) => `Status report ${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
+const reportTitle = (date: string) => translate('Status report {date}', { date: `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}` });
 
 /** A section the role may not read (or that is empty) must not take the whole portal down. */
 const softly = async <T>(get: Get, path: string, fallback: T): Promise<T> => {
