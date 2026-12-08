@@ -47,6 +47,7 @@ import { AdminAccessPage, AdminPersonAccessPage } from '@/features/admin/AdminAc
 import { AdminSettingsPage } from '@/features/admin/AdminSettingsPages';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { PortfolioHealthPage } from '@/features/portfolioHealth/PortfolioHealthPage';
+import { AllChangeRequestsPage } from '@/features/changeRequests/AllChangeRequestsPage';
 import { ProjectsPage } from '@/features/projects/ProjectsPage';
 import { ProjectLayout } from '@/features/projects/ProjectLayout';
 import { ProjectCreatePage, ProjectEditPage } from '@/features/projects/ProjectFormPage';
@@ -132,6 +133,7 @@ export const router = createBrowserRouter([
               { path: 'profile/preferences', element: <AmPreferencesPage /> },
               { path: 'tasks', element: <AmTasksPage /> },
               { path: 'portfolio-health', element: <PortfolioHealthPage /> },
+              { path: 'change-requests', element: <AllChangeRequestsPage /> },
               { path: 'projects', element: <AmProjectsPage /> },
               {
                 path: 'projects/:projectId',
@@ -184,6 +186,7 @@ export const router = createBrowserRouter([
                 ],
               },
               { path: 'portfolio-health', element: <PortfolioHealthPage /> },
+              { path: 'change-requests', element: <AllChangeRequestsPage /> },
               { path: 'team', element: <ManagerTeamPage /> },
               {
                 element: <RequirePermission permission="my_tasks" />,

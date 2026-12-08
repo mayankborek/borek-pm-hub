@@ -1543,6 +1543,8 @@ export const DE: Record<string, string> = {
   'It may have been removed.': 'Sie wurde möglicherweise entfernt.',
   'We couldn’t load the change requests': 'Die Änderungsanfragen konnten nicht geladen werden',
   'Loading change requests': 'Änderungsanfragen werden geladen',
+  'Search by code, title or project': 'Nach Code, Titel oder Projekt suchen',
+  'Some projects could not be loaded.': 'Einige Projekte konnten nicht geladen werden.',
   'Start date must be on or before target finish.': 'Das Startdatum muss am oder vor dem Zielende liegen.',
   'Target finish must be on or after start date.': 'Das Zielende muss am oder nach dem Startdatum liegen.',
   'We couldn’t load the reports': 'Die Berichte konnten nicht geladen werden',
