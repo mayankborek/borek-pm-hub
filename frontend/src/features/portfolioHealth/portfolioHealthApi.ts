@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 
 export type ClientStatus = 'happy' | 'neutral' | 'at_risk' | 'unknown';
@@ -57,11 +57,16 @@ export const boardKeys = {
   team: (projectId: string) => ['projects', 'status-board', 'team', projectId] as const,
 };
 
-export const useClientStatus = (projectId: string) =>
-  useQuery({ queryKey: boardKeys.client(projectId), queryFn: () => api<ClientStatusData>(`/projects/${projectId}/client-status`), enabled: !!projectId });
-
-export const useTeamBlocker = (projectId: string) =>
-  useQuery({ queryKey: boardKeys.team(projectId), queryFn: () => api<TeamBlockerData>(`/projects/${projectId}/team-blocker`), enabled: !!projectId });
+/** The board of every project in the list, in the same order: one pair of reads per project, on the same keys the saves refresh. */
+export function useBoards(projectIds: string[]) {
+  const client = useQueries({
+    queries: projectIds.map((id) => ({ queryKey: boardKeys.client(id), queryFn: () => api<ClientStatusData>(`/projects/${id}/client-status`), staleTime: 15_000 })),
+  });
+  const team = useQueries({
+    queries: projectIds.map((id) => ({ queryKey: boardKeys.team(id), queryFn: () => api<TeamBlockerData>(`/projects/${id}/team-blocker`), staleTime: 15_000 })),
+  });
+  return projectIds.map((id, i) => ({ id, client: client[i], team: team[i] }));
+}
 
 /** Both parts share one version, so after either save (or a 409) both are read again. */
 function useRefreshBoard(projectId: string) {
