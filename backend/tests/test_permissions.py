@@ -55,8 +55,10 @@ _STAFF_ACTIONS = [a for a in Action if a not in ADMIN_ONLY and a is not Action.C
 
 @pytest.mark.parametrize("action", _STAFF_ACTIONS)
 def test_manager_can_do_everything_except_administration_in_any_project(action: Action) -> None:
-    # My tasks is off for Managers by default (role matrix, Administrator handoff appendix A)
-    assert can(make(GlobalRole.MANAGER), action, OUTSIDER) is (action is not Action.MY_TASKS)
+    # My tasks is off for Managers by default (role matrix, Administrator handoff appendix A);
+    # the status board is the lead PM's own assessment (BE-03): Managers read it only.
+    expected = action not in (Action.MY_TASKS, Action.STATUS_BOARD_EDIT)
+    assert can(make(GlobalRole.MANAGER), action, OUTSIDER) is expected
 
 
 @pytest.mark.parametrize(
@@ -143,6 +145,7 @@ def test_account_manager_rights_follow_the_role_guide() -> None:
         Action.CHANGE_REQUEST_VIEW,
         Action.CHANGE_REQUEST_SUBMIT,
         Action.PEOPLE_VIEW,  # People & Access of their client's projects
+        Action.STATUS_BOARD_VIEW,  # Portfolio overview status board, read only (BE-03)
     }
     assert {a for a in Action if can(manager, a, assigned)} == anywhere | on_project
     # a member of a project (not their client's): the developer member's rights, never a lead's

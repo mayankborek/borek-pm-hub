@@ -916,6 +916,16 @@
         "title": "AuthConfigOut",
         "type": "object"
       },
+      "BlockerStatus": {
+        "enum": [
+          "no_blockers",
+          "to_discuss",
+          "blocker",
+          "resolved"
+        ],
+        "title": "BlockerStatus",
+        "type": "string"
+      },
       "BoardColumn": {
         "properties": {
           "status": {
@@ -939,6 +949,34 @@
           "tasks"
         ],
         "title": "BoardColumn",
+        "type": "object"
+      },
+      "BoardMember": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_role": {
+            "$ref": "#/components/schemas/ProjectRole"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "project_role"
+        ],
+        "title": "BoardMember",
         "type": "object"
       },
       "BoardOut": {
@@ -3503,6 +3541,120 @@
           "unphased_milestones"
         ],
         "title": "ClientRoadmapOut",
+        "type": "object"
+      },
+      "ClientStatus": {
+        "enum": [
+          "happy",
+          "neutral",
+          "at_risk",
+          "unknown"
+        ],
+        "title": "ClientStatus",
+        "type": "string"
+      },
+      "ClientStatusOut": {
+        "properties": {
+          "can_edit": {
+            "description": "True only for a PM who leads this project.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "client_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Reason"
+          },
+          "client_status": {
+            "$ref": "#/components/schemas/ClientStatus"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "stale": {
+            "description": "True when this part was never saved or not saved for 14 days or more.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "description": "Shared by both parts of the board; send it back to save.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated_at",
+          "updated_by",
+          "stale",
+          "project_id",
+          "client_status",
+          "client_reason",
+          "version",
+          "can_edit"
+        ],
+        "title": "ClientStatusOut",
+        "type": "object"
+      },
+      "ClientStatusUpdate": {
+        "additionalProperties": false,
+        "description": "Replaces the client part: status and reason (blank or null clears the reason).",
+        "properties": {
+          "client_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Reason"
+          },
+          "client_status": {
+            "$ref": "#/components/schemas/ClientStatus"
+          },
+          "version": {
+            "description": "The `version` from the last GET. 0 while the board was never saved (the first save creates it). Another version: 409 VERSION_CONFLICT, reload.",
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "client_status"
+        ],
+        "title": "ClientStatusUpdate",
         "type": "object"
       },
       "ClientUpcomingMilestone": {
@@ -13972,6 +14124,131 @@
         "title": "TaskUpdate",
         "type": "object"
       },
+      "TeamBlockerOut": {
+        "properties": {
+          "blocker_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker Note"
+          },
+          "blocker_status": {
+            "$ref": "#/components/schemas/BlockerStatus"
+          },
+          "can_edit": {
+            "description": "True only for a PM who leads this project.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "members": {
+            "description": "Project members, by name.",
+            "items": {
+              "$ref": "#/components/schemas/BoardMember"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "no_developer": {
+            "description": "True when no member has the project role developer.",
+            "title": "No Developer",
+            "type": "boolean"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "stale": {
+            "description": "True when this part was never saved or not saved for 14 days or more.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "description": "Shared by both parts of the board; send it back to save.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated_at",
+          "updated_by",
+          "stale",
+          "project_id",
+          "members",
+          "no_developer",
+          "blocker_status",
+          "blocker_note",
+          "version",
+          "can_edit"
+        ],
+        "title": "TeamBlockerOut",
+        "type": "object"
+      },
+      "TeamBlockerUpdate": {
+        "additionalProperties": false,
+        "description": "Send `version` plus the fields that change. Null or blank `blocker_note` clears it.",
+        "properties": {
+          "blocker_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker Note"
+          },
+          "blocker_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockerStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "description": "The `version` from the last GET. 0 while the board was never saved (the first save creates it). Another version: 409 VERSION_CONFLICT, reload.",
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "TeamBlockerUpdate",
+        "type": "object"
+      },
       "TeamMember": {
         "properties": {
           "email": {
@@ -20624,6 +20901,102 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/client-status": {
+      "get": {
+        "description": "The client part of the board. Never saved: `unknown`, version 0, stale.",
+        "operationId": "get_client_status_api_v1_projects__project_id__client_status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Client Status",
+        "tags": [
+          "portfolio-health"
+        ]
+      },
+      "put": {
+        "description": "Lead PM only. Saves status and reason (max 200 characters) and stamps this part with\nyou and now, even when nothing changed (clears \"stale\"). Audited with old and new values.",
+        "operationId": "put_client_status_api_v1_projects__project_id__client_status_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Client Status",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/decisions": {
       "get": {
         "description": "Active decisions; `status` narrows. Risks: highest score first. Others: oldest first.",
@@ -26097,6 +26470,102 @@
         "summary": "Import Project Tasks",
         "tags": [
           "tasks"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/team-blocker": {
+      "get": {
+        "description": "Members with their project role, the \"no developer\" flag and the blocker part. Never\nsaved: `no_blockers`, version 0, stale.",
+        "operationId": "get_team_blocker_api_v1_projects__project_id__team_blocker_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBlockerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Team Blocker",
+        "tags": [
+          "portfolio-health"
+        ]
+      },
+      "patch": {
+        "description": "Lead PM only. Send `version` plus the fields that change (note max 1,000 characters).\nStamps this part with you and now; audited with old and new values.",
+        "operationId": "patch_team_blocker_api_v1_projects__project_id__team_blocker_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamBlockerUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamBlockerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Team Blocker",
+        "tags": [
+          "portfolio-health"
         ]
       }
     },
