@@ -18,13 +18,13 @@
 .ms-dates span.first { transform: translateX(-24px); }
 .ms-dates .ms-today-label { top: 27px; color: var(--err); font-weight: 600; font-size: 13px; }
 .ms-names { list-style: none; margin: 0; padding: 0; }
-.ms-names li { height: var(--ms-row); padding-top: 9px; }
+.ms-names li { height: var(--ms-row); padding-top: 9px; box-sizing: border-box; overflow: hidden; }
 .ms-names strong { display: block; font-size: 16.5px; font-weight: 600; }
 .ms-names span { font-size: 14.5px; color: var(--muted); }
-.ms-track { height: calc(var(--ms-rows) * var(--ms-row)); }
+.ms-track { height: var(--ms-height); }
 .ms-grid, .ms-today { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
 .ms-today { background: var(--err); width: 2px; top: -3px; margin-left: -1px; z-index: 1; }
-.ms-row { position: absolute; left: 0; right: 0; height: var(--ms-row); top: calc(var(--r) * var(--ms-row) + 9px); }
+.ms-row { position: absolute; left: 0; right: 0; }
 .ms-bar { position: absolute; top: 0; height: 23px; border-radius: 4px; background: var(--muted); overflow: hidden; }
 .ms-bar i { display: block; height: 100%; background: var(--link); border-radius: 4px; }
 button.ms-mark { position: absolute; top: 0; padding: 0; margin: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; z-index: 2; }
@@ -33,7 +33,7 @@ button.ms-mark:focus-visible { outline: 2px solid var(--link); outline-offset: 4
 .ms-diamond { position: absolute; top: 4px; left: -5px; width: 14px; height: 14px; background: var(--muted); transform: rotate(45deg); border-left: 2px solid var(--surface); border-bottom: 2px solid var(--surface); box-shadow: -2px 2px 0 var(--surface); }
 .ms-diamond.reached { background: var(--link); }
 .ms-diamond.late { background: var(--err); }
-.ms-name { position: absolute; top: 32px; left: 7px; white-space: nowrap; line-height: 1.45; }
+.ms-name { position: absolute; top: calc(32px + var(--lane, 0) * 38px); left: 7px; white-space: nowrap; line-height: 1.45; }
 .ms-name.flip { left: auto; right: -7px; text-align: right; }
 .ms-name strong { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }
 .ms-name span { display: block; font-size: 13px; color: var(--muted); }
@@ -60,3 +60,11 @@ button.ms-mark:focus-visible { outline: 2px solid var(--link); outline-offset: 4
 .ms-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-12); color: var(--ink); }
 .ms-dialog footer { display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ms-dialog footer .btn { height: 36px; padding: 0 20px; }
+
+.ms-progress { margin-top: 24px; }
+.ms-progress-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.ms-progress-top strong { color: var(--ink); font-size: 16px; font-weight: 600; }
+.ms-progress-top .late { color: var(--err); }
+.ms-progress-bar { position: relative; height: 10px; margin-top: 8px; border-radius: 5px; background: var(--line); }
+.ms-progress-bar i { display: block; height: 100%; border-radius: 5px; background: var(--link); }
+.ms-progress-bar b { position: absolute; top: -4px; width: 2px; height: 18px; margin-left: -1px; background: var(--err); }
