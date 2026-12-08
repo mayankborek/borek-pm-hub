@@ -71,7 +71,7 @@ const isDone = (m: Milestone) => m.done || m.progress === 100;
 const milestoneProgress = (m: Milestone) => (isDone(m) ? 100 : m.progress ?? 0);
 
 /** Actual progress (from milestone progress) against the share of the project timeline that has elapsed. */
-function ProjectProgress({ r }: { r: Roadmap }) {
+export function ProjectProgress({ r }: { r: Roadmap }) {
   const { t } = usePrefs();
   const ms = allMilestones(r).sort((a, b) => day(a.due_date) - day(b.due_date));
   if (!ms.length || !r.range_start || !r.range_end) return null;
@@ -121,7 +121,7 @@ function assignLanes(ms: Milestone[], x: (m: Milestone) => number, flip: (m: Mil
 
 const allMilestones = (r: Roadmap): Milestone[] => [...r.phases.flatMap((p) => p.milestones), ...r.unphased_milestones];
 
-function Timeline({ r, onOpen }: { r: Roadmap; onOpen?: (id: string) => void }) {
+export function Timeline({ r, onOpen }: { r: Roadmap; onOpen?: (id: string) => void }) {
   const { t } = usePrefs();
   const trackRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
