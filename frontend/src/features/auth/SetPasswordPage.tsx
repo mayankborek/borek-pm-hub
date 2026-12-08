@@ -5,6 +5,7 @@ import { paths } from '@/app/routes';
 import { api, ApiError } from '@/shared/api/client';
 import borekLogo from '@/assets/borek-logo.png';
 import heroArt from '@/assets/login-hero.jpg';
+import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { usePasswordReset } from './authConfig';
 import './login.css';
 
@@ -15,6 +16,7 @@ const readToken = () => new URLSearchParams(window.location.hash.slice(1)).get('
 
 /** Landing page of the link an administrator hands over: choose a password, then sign in. */
 export function SetPasswordPage() {
+  const { t } = usePrefs();
   const navigate = useNavigate();
   const fromInvitation = !!(useLocation().state as { fromInvitation?: boolean } | null)?.fromInvitation;
   const [token] = useState(readToken);
@@ -30,7 +32,7 @@ export function SetPasswordPage() {
   const isClient = info.data?.role === 'client' || fromInvitation;
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState<string | null>(token ? null : 'This link is invalid. Ask your administrator for a new one.');
+  const [error, setError] = useState<string | null>(token ? null : t('This link is invalid. Ask your administrator for a new one.'));
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
 
@@ -50,8 +52,8 @@ export function SetPasswordPage() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (password.length < MIN_LENGTH) return setError(`Use at least ${MIN_LENGTH} characters.`);
-    if (password !== confirm) return setError('The passwords do not match.');
+    if (password.length < MIN_LENGTH) return setError(t('Use at least {n} characters.', { n: MIN_LENGTH }));
+    if (password !== confirm) return setError(t('The passwords do not match.'));
     setError(null);
     setBusy(true);
     try {
@@ -62,7 +64,7 @@ export function SetPasswordPage() {
       navigate(isClient ? paths.clientLogin : paths.login, { replace: true, state: { email } });
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) setExpired(true);
-      setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+      setError(err instanceof ApiError ? err.message : t('Something went wrong. Please try again.'));
       setBusy(false);
     }
   };
@@ -82,23 +84,23 @@ export function SetPasswordPage() {
           <div className="form-wrap" aria-busy={busy}>
             {expired && (
               <>
-                <h2>This link is no longer valid</h2>
-                <p className="sub">Your link has expired or has already been used. Request a new link to continue.</p>
+                <h2>{t('This link is no longer valid')}</h2>
+                <p className="sub">{t('Your link has expired or has already been used. Request a new link to continue.')}</p>
                 {canReset
-                  ? <Link className="btn login" to={paths.forgotPassword}>Request a new link</Link>
-                  : <p className="help">Ask your workspace administrator for a new link.</p>}
+                  ? <Link className="btn login" to={paths.forgotPassword}>{t('Request a new link')}</Link>
+                  : <p className="help">{t('Ask your workspace administrator for a new link.')}</p>}
                 <p className="help">
-                  <Link to={paths.login}>Back to sign in</Link>
+                  <Link to={paths.login}>{t('Back to sign in')}</Link>
                 </p>
               </>
             )}
             {!expired && <>
-            <h2>Set your password</h2>
-            <p className="sub">Choose a password to finish setting up your account.</p>
+            <h2>{t('Set your password')}</h2>
+            <p className="sub">{t('Choose a password to finish setting up your account.')}</p>
 
             <form noValidate onSubmit={(e) => void onSubmit(e)}>
               <div className="field">
-                <label htmlFor="new-password">New password</label>
+                <label htmlFor="new-password">{t('New password')}</label>
                 <input
                   id="new-password"
                   type="password"
@@ -109,7 +111,7 @@ export function SetPasswordPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="confirm-password">Confirm password</label>
+                <label htmlFor="confirm-password">{t('Confirm password')}</label>
                 <input
                   id="confirm-password"
                   type="password"
@@ -120,7 +122,7 @@ export function SetPasswordPage() {
                 />
               </div>
               <button type="submit" className="btn login" disabled={busy || !token}>
-                {busy ? 'Saving…' : 'Set password'}
+                {busy ? t('Saving…') : t('Set password')}
               </button>
             </form>
 
@@ -130,7 +132,7 @@ export function SetPasswordPage() {
               </div>
             )}
             <p className="help">
-              <Link to={paths.login}>Back to sign in</Link>
+              <Link to={paths.login}>{t('Back to sign in')}</Link>
             </p>
             </>}
           </div>

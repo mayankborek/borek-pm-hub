@@ -41,6 +41,8 @@ export interface WorkItem {
   /** The project's own status name. */
   status: string;
   done: boolean;
+  /** The status category (backlog, todo, in_progress, blocked, done ...), which sets the Board column tone. */
+  category?: string;
   priority: WorkPriority;
   /** ISO date (YYYY-MM-DD); null = no due date. */
   dueDate: string | null;

@@ -1,4 +1,50 @@
-/* Portfolio Health: built on the global theme tokens so it follows light/dark in the PM, Manager and Account Manager shells. */
+/* Portfolio Health: built on the global theme tokens so it follows light/dark in the PM, Manager and Account Manager shells.
+   Same shape as the Change Requests roll-up: page heading, one card with a count, filter tabs and search, then a table. */
 .ph { display: flex; flex-direction: column; gap: 20px; color: var(--ink); }
-.ph-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.ph-title { margin: 0; font-size: var(--fs-22); }
+.ph-head { display: flex; flex-direction: column; gap: 4px; }
+.ph-head .page-title { margin: 0; }
+
+.ph-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.ph-card > h3 { margin: 0; padding: 18px 20px 12px; font-size: var(--fs-16); font-weight: 600; }
+.ph-card > h3 small { margin-left: 8px; font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+
+.ph-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px 16px; }
+.ph-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ph-tabs button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-13); cursor: pointer; }
+.ph-tabs button span { color: var(--muted); }
+.ph-tabs button.on { background: var(--btn-primary); border-color: var(--btn-primary); color: #fff; font-weight: 500; }
+.ph-tabs button.on span { color: #fff; }
+.ph-tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.ph-search { width: 260px; max-width: 100%; }
+
+.ph-scroll { overflow-x: auto; }
+.ph-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: var(--fs-13); }
+.ph-table th { padding: 12px 20px; background: var(--surface-2); text-align: left; font-size: var(--fs-11); font-weight: 600; color: var(--muted); }
+.ph-table td { padding: 16px 20px; border-top: 1px solid var(--line); vertical-align: top; }
+.ph-table th:first-child, .ph-table td:first-child { width: 20%; }
+.ph-table td:last-child { width: 16%; }
+
+.ph-name { display: block; font-weight: 600; color: var(--ink); }
+.ph-sub { display: block; margin-top: 2px; font-size: var(--fs-11); color: var(--muted); }
+td > .pill + .ph-sub { margin-top: 6px; }
+.ph-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ph-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ph-note.ph-sub { margin: 0; }
+.ph-status .ph-sub { margin-top: 0; }
+.ph-stale { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--warn-bg); color: var(--ink); font-size: var(--fs-10); font-weight: 600; }
+.ph-edit { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: var(--fs-12); font-weight: 500; cursor: pointer; }
+.ph-edit:hover { text-decoration: underline; }
+.ph-edit:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+.ph-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(13, 18, 64, .35); }
+.ph-dialog { width: min(480px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; background: var(--surface); border-radius: 8px; box-shadow: 0 16px 48px rgba(13, 18, 64, .25); }
+.ph-dialog header { display: flex; align-items: center; justify-content: space-between; }
+.ph-dialog h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; }
+.ph-dialog header button { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--ink); cursor: pointer; }
+.ph-dialog .field label { font-size: var(--fs-11); color: var(--muted); font-weight: 400; }
+.ph-dialog .input { max-width: none; width: 100%; font-size: var(--fs-12); }
+.ph-dialog textarea.input { height: auto; padding: 8px 12px; resize: vertical; font-family: inherit; }
+.ph-dialog footer { display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ph-dialog footer .btn { height: 36px; padding: 0 20px; }
+
+@media (max-width: 700px) { .ph-search { width: 100%; } }

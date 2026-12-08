@@ -4,9 +4,17 @@ import { useProjectContext } from '@/features/client/ClientProjectLayout';
 import { paddedDate, shortDate } from '@/features/client/format';
 import { EmptyCard } from '@/features/client/ui';
 import { CR_LABEL } from '@/features/client/labels';
-import { statusColor, statusNames } from './amWork';
-import { Person, PriorityMark, StatusText } from './AmWorkParts';
+import { PRIORITY_ICON, PRIORITY_LABEL, avatarColor, initialsOf, statusNames } from './amWork';
+import '@/features/projects/projects.css';
+import '@/features/projects/backlog.css';
+import '@/features/projects/board.css';
 import './amWork.css';
+
+const PER_PAGE = 10;
+/** Same rule as the PM Board: named workflow states keep their heading colour, other statuses use their category colour. */
+const NAME_TONE: Record<string, string> = { 'code review': 'review', testing: 'testing' };
+const tone = (name: string, category = 'todo') => NAME_TONE[name.toLowerCase()] ?? category;
+const slug = (name: string) => name.toLowerCase().replace(/\s+/g, '-');
 
 /** Open tasks of the current project that match the search box. */
 function useOpenTasks() {
@@ -23,74 +31,121 @@ function useOpenTasks() {
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search tasks ...')} aria-label={t('Search tasks')} />
     </div>
   );
-  return { open, search };
+  return { open, search, searching: needle !== '' };
 }
 
-/** Backlog tab: the project's open tasks as a list. */
+const Face = ({ name }: { name: string | null }) => {
+  const { t } = usePrefs();
+  return name ? (
+    <span className="avatar round" title={name} style={{ background: avatarColor(name) }} aria-hidden="true">{initialsOf(name)}</span>
+  ) : (
+    <span className="avatar round unassigned" title={t('Unassigned')} aria-label={t('Unassigned')}>?</span>
+  );
+};
+
+/** Backlog tab, laid out like the PM Backlog: the project's open tasks as a sheet (Task, Status, Due date, Priority, Assignee). */
 export function AmBacklogPage() {
   const { t, lang } = usePrefs();
-  const { open, search } = useOpenTasks();
+  const { open, search, searching } = useOpenTasks();
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(open.length / PER_PAGE));
+  const current = Math.min(page, pages);
+  const shown = open.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+  const from = open.length ? (current - 1) * PER_PAGE + 1 : 0;
   return (
-    <div className="wk">
+    <div className="task-list-page bl2" style={{ marginTop: 20 }}>
       {search}
-      <section className="card wk-card">
-        <h3>{t('Backlog')} <small>{t('{n} tasks', { n: open.length })}</small></h3>
-        {open.length === 0 ? (
-          <p className="small wk-empty">{t('No open tasks.')}</p>
-        ) : (
-          <table className="wk-table">
-            <thead><tr><th>{t('Task')}</th><th>{t('Status')}</th><th>{t('Due date')}</th><th>{t('Priority')}</th><th>{t('Assignee')}</th></tr></thead>
+      <section className="sheet backlog" aria-label={t('Backlog')}>
+        <h2>{t('Backlog')}</h2>
+        <div className="scroll">
+          <table aria-label={t('Backlog')}>
+            <colgroup><col /><col className="c-status" /><col className="c-due" /><col className="c-pri" /><col className="c-who" /></colgroup>
+            <thead>
+              <tr>
+                <th scope="col">{t('Task')}</th>
+                <th scope="col">{t('Status')}</th>
+                <th scope="col">{t('Due date')}</th>
+                <th scope="col">{t('Priority')}</th>
+                <th scope="col">{t('Assignee')}</th>
+              </tr>
+            </thead>
             <tbody>
-              {open.map((w) => (
+              {shown.length === 0 && (
+                <tr className="empty"><td colSpan={5}>{t(searching ? 'No matching tasks. Try another search.' : 'No open tasks.')}</td></tr>
+              )}
+              {shown.map((w) => (
                 <tr key={w.id}>
-                  <td className="wk-title">{w.ref} · {w.title}</td>
-                  <td><StatusText status={w.status} /></td>
-                  <td className="muted">{w.dueDate ? paddedDate(lang, w.dueDate) : '–'}</td>
-                  <td><PriorityMark priority={w.priority} /></td>
-                  <td><Person name={w.assignee} /></td>
+                  <th scope="row">{w.ref} · {w.title}</th>
+                  <td className={`st-${slug(w.status)}`}>{t(w.status)}</td>
+                  <td>{w.dueDate ? <time dateTime={w.dueDate}>{paddedDate(lang, w.dueDate)}</time> : '—'}</td>
+                  <td className={`pr-${w.priority}`}><span className="pri"><img src={PRIORITY_ICON[w.priority]} alt="" width={16} height={16} />{t(PRIORITY_LABEL[w.priority])}</span></td>
+                  <td>{w.assignee ? <span className="who"><Face name={w.assignee} />{w.assignee}</span> : t('Unassigned')}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
+        </div>
+        <div className="pager">
+          <p>{t('Showing {from}–{to} of {total} tasks · {n} per page', { from, to: Math.min(open.length, current * PER_PAGE), total: open.length, n: PER_PAGE })}</p>
+          <nav aria-label={t('Pagination')}>
+            <button type="button" disabled={current <= 1} onClick={() => setPage(current - 1)}>{t('Previous')}</button>
+            {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+              <button key={n} type="button" aria-current={n === current ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>
+            ))}
+            <button type="button" disabled={current >= pages} onClick={() => setPage(current + 1)}>{t('Next')}</button>
+          </nav>
+        </div>
       </section>
     </div>
   );
 }
 
-/** Board tab: open tasks in one column per status (read-only for Account Managers). */
+/** Board tab, laid out like the PM Board: planned work (Backlog stays in its own tab) in one column per status, read-only for Account Managers. */
 export function AmBoardPage() {
   const { t, lang } = usePrefs();
-  const { open, search } = useOpenTasks();
-  const columns = statusNames(open);
+  const { project } = useProjectContext();
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const items = useMemo(
+    () => (project.workItems ?? []).filter((w) => w.category !== 'backlog' && `${w.ref} ${w.title}`.toLowerCase().includes(needle)),
+    [project, needle],
+  );
+  const columns = statusNames(items);
+  const category = (s: string) => items.find((w) => w.status === s)?.category;
   return (
-    <div className="wk">
-      {search}
+    <>
+      <div className="task-filters" role="search">
+        <input type="search" className="input search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search tasks')} aria-label={t('Search tasks')} />
+      </div>
       {columns.length === 0 ? (
-        <EmptyCard title="No open tasks" text="Open tasks of this project appear here, one column per status." />
+        <EmptyCard title={needle ? 'No matching tasks' : 'No tasks on the board'} text={needle ? 'Try changing or clearing the filters.' : 'Tasks that are planned for this project will appear here.'} />
       ) : (
-        <div className="wk-board">
+        <div className="kanban" aria-label={t('Board')}>
           {columns.map((s) => (
-            <section key={s} className="wk-col" aria-label={t(s)}>
-              <h4 style={{ color: statusColor(s) }}>{t(s)}</h4>
-              {open.filter((w) => w.status === s).map((w) => (
-                <article key={w.id} className="wk-cardt">
-                  <header>
-                    <span className="wk-chip"><i style={{ background: statusColor(w.status) }} />{t(w.status)}</span>
-                    <PriorityMark priority={w.priority} label={false} />
-                  </header>
-                  <b>{w.title}</b>
-                  <footer>
-                    <Person name={w.assignee} label={false} />
-                    <span>{w.dueDate ? t('Due {date}', { date: shortDate(lang, w.dueDate) }) : ''}</span>
-                  </footer>
-                </article>
-              ))}
+            <section key={s} className={`kcol tone-${tone(s, category(s))}`} aria-label={t(s)}>
+              <div className="kcol-bar"><h3 className="kcol-head">{t(s)}</h3></div>
+              <ul className="kcol-list">
+                {items.filter((w) => w.status === s).map((w) => (
+                  <li key={w.id}>
+                    <article className="kcard" aria-label={`${w.ref} · ${w.title}`}>
+                      <span className="kcard-top">
+                        <span className="kchip"><i />{t(s)}</span>
+                        <img src={PRIORITY_ICON[w.priority]} alt={t(PRIORITY_LABEL[w.priority])} title={t(PRIORITY_LABEL[w.priority])} width={16} height={16} />
+                      </span>
+                      <span className="kcard-title">{w.title}</span>
+                      <span className="kcard-foot">
+                        <Face name={w.assignee} />
+                        <span className="kcard-due">{w.dueDate ? t('Due {date}', { date: shortDate(lang, w.dueDate) }) : t('No due date')}</span>
+                      </span>
+                    </article>
+                  </li>
+                ))}
+              </ul>
             </section>
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
 

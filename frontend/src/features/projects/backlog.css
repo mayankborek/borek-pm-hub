@@ -119,3 +119,40 @@
 .bl2 .backlog tbody tr { height: 43px; }
 .bl2 .create-task { gap: 7px; min-height: 0; margin: 8px 0 8px 11px; padding: 0; width: auto; border: 0; font-size: 12px; font-weight: 500; }
 .bl2 .create-task:hover { background: none; text-decoration: underline; }
+
+/* Developer Backlog: strictly website-redesign-backlog.html (header, toolbar chip, sheets, pagers). */
+.dv-app .dv-content:has(> .project-page > .project-head) { padding: 23px 29px 40px; }
+.dv-app .project-head .proj-eyebrow { font-size: 11px; font-weight: 400; line-height: 1.4; color: var(--muted); }
+.dv-app .project-head .page-header { min-height: 0; }
+.dv-app .proj-switch { gap: 12px; margin-top: 2px; }
+.dv-app .project-head .page-title { margin: 0; font-size: 25.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
+.dv-app .proj-switch-btn { padding: 2px; }
+.dv-app .project-head .tabs { gap: 16px; margin: 36px 0 0; font-size: 13px; }
+.dv-app .project-head .tab { padding-bottom: 12px; border-bottom: 2px solid transparent; color: var(--ink); font-size: 13px; line-height: 1.4; }
+.dv-app .project-head .tab.active { font-weight: 600; border-bottom: 2px solid var(--ink); }
+.dv-app .bl2 { padding-top: 25px; font-size: 12px; line-height: 1.4; }
+.dv-app .bl2 .task-filters { margin-bottom: 3px; }
+.dv-app .bl2 .task-filters .filter-btn { width: 98px; justify-content: center; gap: 7px; }
+.dv-app .bl2 .dv-chip { min-width: 125px; height: 32px; padding: 0 7px 0 5px; gap: 7px; border: 1px solid #6c7f9f; border-radius: 5px; font-size: 12px; font-weight: 400; white-space: nowrap; }
+.dv-app .bl2 .dv-chip button { margin: 0 0 0 auto; padding: 2px; font-size: 13px; }
+.dv-app .bl2 .dv-av { width: 21px; height: 21px; font-size: 8px; }
+
+.dv-app .bl2 .sprint-bar { gap: 0; }
+.dv-app .bl2 .sprint-bar .sname { width: 102px; margin: 0; font-size: 13.5px; font-weight: 600; }
+.dv-app .bl2 .sprint-bar .toggle { display: none; }
+.dv-app .bl2 .sprint-bar .badge { margin-right: 9px; }
+.dv-app .bl2 .sprint-bar time { min-width: 0; }
+.dv-app .bl2 .sprint-bar time:first-of-type { min-width: 88px; }
+.dv-app .bl2 .sprint-bar .dash { width: 45px; margin: 0; text-align: center; }
+
+.dv-app .bl2 td { color: var(--muted); }
+.dv-app .bl2 tbody th { font-size: 11px; font-weight: 600; }
+.dv-app .bl2 td[class*='cat-'] { color: var(--link); font-size: 11.5px; font-weight: 500; }
+.dv-app .bl2 .pri img { display: none; }
+.dv-app .bl2 td[class*='pr-'] { color: var(--muted); }
+.dv-app .bl2 tbody tr { border-bottom: 0; }
+.dv-app .bl2 tr.empty td { height: 43px; padding: 0 14px; border: 1px solid var(--line); text-align: center; font-size: 11px; color: var(--muted); white-space: normal; }
+.dv-app .bl2 .create-task { margin: 8px 0 0 11px; }
+.dv-app .bl2 .sheet.backlog .pager { margin-top: 9px; height: 44px; }
+.dv-app .bl2 .pager button.arrow { font-size: 16px; }
+.dv-app .bl2 .pager button[aria-current] { background: none; }

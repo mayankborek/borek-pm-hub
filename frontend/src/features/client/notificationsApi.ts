@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import { paths } from '@/app/routes';
 import { ago } from '@/features/developer/devNotifications';
+import { translate as t } from '@/shared/prefs/translate';
 import type { ClientNotification } from './types';
 
 type Role = 'client' | 'account_manager' | 'manager' | 'pm';
@@ -50,23 +51,23 @@ function headline(n: ApiNotification, role: Role): string {
     case 'milestone.late':
       return 'A milestone is running late';
     case 'task.blocked':
-      return `“${String(n.params.title ?? n.params.key ?? 'A task')}” was blocked`;
+      return t('{task} was blocked', { task: `“${String(n.params.title ?? n.params.key ?? t('A task'))}”` });
     case 'task.commented':
-      return `${n.actor?.name ?? 'Someone'} commented on “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
+      return t('{who} commented on {task}', { who: n.actor?.name ?? t('Someone'), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
     case 'task.mentioned':
-      return `${n.actor?.name ?? 'Someone'} mentioned you in “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
+      return t('{who} mentioned you in {task}', { who: n.actor?.name ?? t('Someone'), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
     case 'task.assigned':
-      return `${n.actor?.name ?? 'Someone'} assigned “${String(n.params.title ?? n.params.key ?? 'a task')}” to you`;
+      return t('{who} assigned {task} to you', { who: n.actor?.name ?? t('Someone'), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
     case 'task.unassigned':
-      return `${n.actor?.name ?? 'Someone'} unassigned you from “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
+      return t('{who} unassigned you from {task}', { who: n.actor?.name ?? t('Someone'), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
     case 'task.attachment_added':
-      return `${n.actor?.name ?? 'Someone'} attached ${String(n.params.name ?? 'a file')} to “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
+      return t('{who} attached {file} to {task}', { who: n.actor?.name ?? t('Someone'), file: String(n.params.name ?? t('a file')), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
     case 'task.updated':
       return n.params.status
-        ? `“${String(n.params.title ?? n.params.key ?? 'A task')}” moved to ${String(n.params.status)}`
-        : `${n.actor?.name ?? 'Someone'} updated “${String(n.params.title ?? n.params.key ?? 'a task')}”`;
+        ? t('{task} moved to {status}', { task: `“${String(n.params.title ?? n.params.key ?? t('A task'))}”`, status: t(String(n.params.status)) })
+        : t('{who} updated {task}', { who: n.actor?.name ?? t('Someone'), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
     case 'project.member_added':
-      return `You were added to ${String(n.params.name ?? 'a project')}`;
+      return t('You were added to {name}', { name: String(n.params.name ?? t('a project')) });
     default:
       return 'You have a new update';
   }

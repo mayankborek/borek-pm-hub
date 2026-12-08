@@ -1,4 +1,9 @@
 import type { WorkItem, WorkPriority } from '@/features/client/types';
+import highestIcon from '@/features/projects/assets/priority-highest.svg';
+import highIcon from '@/features/projects/assets/priority-high.svg';
+import mediumIcon from '@/features/projects/assets/priority-medium.svg';
+import lowIcon from '@/features/projects/assets/priority-low.svg';
+import lowestIcon from '@/features/projects/assets/priority-lowest.svg';
 
 /** Status colours from the design: text colour of a status name. */
 export const STATUS_COLOR: Record<string, string> = {
@@ -26,6 +31,7 @@ export const PRIORITY_COLOR: Record<WorkPriority, string> = {
   low: '#2E61D6',
   lowest: '#2E61D6',
 };
+export const PRIORITY_ICON: Record<WorkPriority, string> = { highest: highestIcon, high: highIcon, medium: mediumIcon, low: lowIcon, lowest: lowestIcon };
 /** Chevron path per priority (up = high, bars = medium, down = low). */
 const PATH: Record<WorkPriority, string> = {
   highest: 'M3 8l4-4 4 4M3 12l4-4 4 4',

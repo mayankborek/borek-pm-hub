@@ -16,6 +16,7 @@ function titleFor(pathname: string) {
   if (pathname === paths.managerHome) return 'Dashboard';
   if (pathname.startsWith(paths.managerProfile)) return 'Profile';
   if (pathname === paths.managerTeam) return 'Team';
+  if (pathname === paths.managerAllChangeRequests) return 'Change Requests';
   if (pathname === paths.managerPortfolioHealth) return 'Portfolio Health';
   if (pathname === paths.managerMyTasks) return 'My tasks';
   if (/^\/manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';

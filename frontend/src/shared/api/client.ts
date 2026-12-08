@@ -1,4 +1,5 @@
 import { env } from '@/shared/config/env';
+import { translate as t } from '@/shared/prefs/translate';
 
 export class ApiError extends Error {
   constructor(
@@ -27,11 +28,11 @@ export function describeApiError(err: unknown, fallback: string): string {
   const body = err.body as { error?: { code?: string; message?: string }; request_id?: string } | undefined;
   let message = body?.error?.message ?? `${fallback} (${err.status})`;
   if (err.status === 429 || body?.error?.code === 'RATE_LIMITED') {
-    message = err.retryAfter !== undefined ? `Too many requests. Try again in ${err.retryAfter} s.` : 'Too many requests. Try again shortly.';
+    message = err.retryAfter !== undefined ? t('Too many requests. Try again in {n} s.', { n: err.retryAfter }) : t('Too many requests. Try again shortly.');
   } else if (err.status === 413 || body?.error?.code === 'PAYLOAD_TOO_LARGE') {
-    message = 'That request is too large.';
+    message = t('That request is too large.');
   }
-  return body?.request_id ? `${message} (request ${body.request_id})` : message;
+  return body?.request_id ? `${message} (${t('request')} ${body.request_id})` : message;
 }
 
 // Phase 1 auth: the selected seeded user id is sent on every request

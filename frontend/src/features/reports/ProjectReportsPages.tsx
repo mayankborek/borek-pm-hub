@@ -41,7 +41,7 @@ const AUDIENCE_LABEL: Record<Audience, string> = { account_manager: 'Account Man
 const SLICE_COLOR: Record<string, string> = { done: '#17785a', in_progress: '#3b6bdb', todo: '#868a9e', backlog: '#b4b7c6', blocked: '#c43d3d' };
 const NAME_COLOR: Record<string, string> = { 'code review': '#7b4fc4', testing: '#e07b00' };
 
-const long = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const long = (iso: string) => new Date(iso).toLocaleDateString(document.documentElement.lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** "24–30 Oct 2026", "09 Nov 2026 – 15 Nov 2026" or "Overall". */

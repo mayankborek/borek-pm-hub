@@ -36,7 +36,9 @@ import { AmBacklogPage, AmBoardPage, AmChangeRequestsPage } from '@/features/acc
 import { AmHomePage } from '@/features/accountManager/AmHomePage';
 import { AmProjectsPage } from '@/features/accountManager/AmProjectsPage';
 import { AmProjectLayout } from '@/features/accountManager/AmProjectLayout';
+import { ManagerOverviewPage } from '@/features/manager/ManagerOverviewPage';
 import { AmOverviewPage } from '@/features/accountManager/AmOverviewPage';
+import { AmReportsPage } from '@/features/accountManager/AmReportsPage';
 import { AmNotificationsPage, AmPreferencesPage, AmProfilePage, AmSecurityPage } from '@/features/accountManager/AmSettingsPages';
 import { PmNotificationsPage, PmPreferencesPage, PmProfilePage, PmSecurityPage } from '@/features/profile/PmAccountPages';
 import { AdminLayout } from '@/features/admin/AdminLayout';
@@ -47,6 +49,7 @@ import { AdminAccessPage, AdminPersonAccessPage } from '@/features/admin/AdminAc
 import { AdminSettingsPage } from '@/features/admin/AdminSettingsPages';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { PortfolioHealthPage } from '@/features/portfolioHealth/PortfolioHealthPage';
+import { AllChangeRequestsPage } from '@/features/changeRequests/AllChangeRequestsPage';
 import { ProjectsPage } from '@/features/projects/ProjectsPage';
 import { ProjectLayout } from '@/features/projects/ProjectLayout';
 import { ProjectCreatePage, ProjectEditPage } from '@/features/projects/ProjectFormPage';
@@ -132,6 +135,7 @@ export const router = createBrowserRouter([
               { path: 'profile/preferences', element: <AmPreferencesPage /> },
               { path: 'tasks', element: <AmTasksPage /> },
               { path: 'portfolio-health', element: <PortfolioHealthPage /> },
+              { path: 'change-requests', element: <AllChangeRequestsPage /> },
               { path: 'projects', element: <AmProjectsPage /> },
               {
                 path: 'projects/:projectId',
@@ -142,7 +146,7 @@ export const router = createBrowserRouter([
                   { path: 'board', element: <AmBoardPage /> },
                   { path: 'change-requests', element: <AmChangeRequestsPage /> },
                   { path: 'milestones', element: <AmMilestonesPage /> },
-                  { path: 'reports', element: <ClientReportsPage /> },
+                  { path: 'reports', element: <AmReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
                   { path: 'stakeholders', element: <StakeholdersPage /> },
                 ],
@@ -174,7 +178,7 @@ export const router = createBrowserRouter([
                 path: 'projects/:projectId',
                 element: <ClientProjectLayout />,
                 children: [
-                  { index: true, element: <ClientOverviewPage /> },
+                  { index: true, element: <ManagerOverviewPage /> },
                   { path: 'milestones', element: <ClientMilestonesPage /> },
                   { path: 'reports', element: <ClientReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
@@ -184,6 +188,7 @@ export const router = createBrowserRouter([
                 ],
               },
               { path: 'portfolio-health', element: <PortfolioHealthPage /> },
+              { path: 'change-requests', element: <AllChangeRequestsPage /> },
               { path: 'team', element: <ManagerTeamPage /> },
               {
                 element: <RequirePermission permission="my_tasks" />,

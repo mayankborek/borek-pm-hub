@@ -20,6 +20,7 @@ function titleFor(pathname: string) {
   if (pathname === paths.amProjects) return 'Projects';
   if (pathname === paths.amTasks) return 'Task List';
   if (pathname === paths.amPortfolioHealth) return 'Portfolio Health';
+  if (pathname === paths.amAllChangeRequests) return 'Change Requests';
   if (/^\/account-manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
   if (/^\/account-manager\/projects\/[^/]+\/backlog\/?$/.test(pathname)) return 'Backlog';
   if (/^\/account-manager\/projects\/[^/]+\/board\/?$/.test(pathname)) return 'Board';

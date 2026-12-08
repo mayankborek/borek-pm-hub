@@ -1,138 +1,142 @@
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { dayMonth } from '@/features/client/format';
 import { nextMilestone } from '@/features/client/clientPortalApi';
 import { useProjectContext } from '@/features/client/ClientProjectLayout';
-import { CR_LABEL, HEALTH_LABEL, MILESTONE_BADGE } from '@/features/client/labels';
-import type { ChangeRequestStatus } from '@/features/client/types';
-import { milestoneBadge } from './amUi';
-import { PRIORITIES, PRIORITY_COLOR, PRIORITY_LABEL, statusColor, statusNames } from './amWork';
-import './amWork.css';
+import { PRIORITIES, PRIORITY_COLOR, PRIORITY_ICON, PRIORITY_LABEL, statusColor, statusNames } from './amWork';
+import { dateText } from './amUi';
+import '@/features/projects/projects.css';
 
-const R = 76;
-const C = 2 * Math.PI * R;
-const CR_ORDER: ChangeRequestStatus[] = ['in_review', 'approved', 'declined'];
+const BAR_AREA = 184;
+const WEEK = 7 * 86_400_000;
 
-/** Project overview (borek-flow-portal/project.html): health, progress, change requests, milestones, latest report. */
+/** Project overview, laid out like the PM Overview: metrics, next milestone and blockers, tasks by status and priority. */
 export function AmOverviewPage() {
   const { project, today } = useProjectContext();
   const { t, lang } = usePrefs();
-  const progress = project.progress ?? 0;
+  const [showDone, setShowDone] = useState(false);
   const next = nextMilestone(project, today);
-  const crs = project.changeRequests;
-  const inReview = crs.filter((c) => c.status === 'in_review').length;
-  const work = project.workItems ?? [];
-  const open = work.filter((w) => !w.done);
-  const dueSoon = open.filter((w) => w.dueDate && w.dueDate >= today && w.dueDate <= new Date(Date.parse(today) + 7 * 86_400_000).toISOString().slice(0, 10)).length;
-  const byStatus = statusNames(open).map((s) => [s, open.filter((w) => w.status === s).length] as const);
-  const byPriority = PRIORITIES.map((p) => [p, work.filter((w) => w.priority === p).length] as const);
-  const maxStatus = Math.max(1, ...byStatus.map(([, n]) => n));
-  const maxPriority = Math.max(1, ...byPriority.map(([, n]) => n));
-  const latest = [...project.reports].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
+
+  const stats = useMemo(() => {
+    const work = project.workItems ?? [];
+    const done = work.filter((w) => w.done).length;
+    const open = work.filter((w) => !w.done);
+    const weekEnd = new Date(Date.parse(today) + WEEK).toISOString().slice(0, 10);
+    const slices = statusNames(work).map((name) => ({ name, count: work.filter((w) => w.status === name).length }));
+    const byPriority = PRIORITIES.map((p) => ({ key: p, count: work.filter((w) => w.priority === p).length }));
+    return {
+      total: work.length,
+      done,
+      open: open.length,
+      percent: work.length ? Math.round((done / work.length) * 100) : 0,
+      due: open.filter((w) => w.dueDate && w.dueDate >= today && w.dueDate < weekEnd).length,
+      blocked: open.filter((w) => w.status === 'Blocked').length,
+      slices,
+      byPriority,
+      maxPriority: Math.max(5, ...byPriority.map((p) => p.count)),
+    };
+  }, [project, today]);
+
+  const metrics = [
+    { label: t('Open tasks'), value: stats.open, note: t('{n} due this week', { n: stats.due }) },
+    { label: t('Progress'), value: `${stats.percent}%`, note: t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
+    { label: t('Completed'), value: stats.done, note: t('Completed tasks') },
+    { label: t('Team members'), value: project.teamSize ?? '—', note: t('Assigned to this project') },
+  ];
+  const axisMax = Math.ceil(stats.maxPriority / 5) * 5;
+  const ticks = [axisMax, (axisMax * 2) / 3, axisMax / 3, 0].map(Math.round);
+  const visible = stats.slices.filter((s) => showDone || s.name !== 'Done');
+  const activeTotal = stats.slices.filter((s) => s.name !== 'Done').reduce((n, s) => n + s.count, 0);
+  const barMax = Math.max(1, ...visible.map((s) => s.count));
 
   return (
-    <>
-      <div className="grid4" style={{ marginTop: 20 }}>
-        <div className="card stat sm"><div className="label">{t('Project health')}</div><div className="num blue">{t(HEALTH_LABEL[project.health ?? 'none'])}</div><div className="small">{t('Progressing as planned')}</div></div>
-        <div className="card stat sm"><div className="label">{t('Published progress')}</div><div className="num">{progress}%</div><div className="small">{t('Latest shared delivery progress')}</div></div>
-        <div className="card stat sm">
-          <div className="label">{t('Next milestone')}</div>
-          <div className="num">{next ? dayMonth(lang, next.dueDate) : '–'}</div>
-          <div className="small">{next ? `${next.name} · ${t(MILESTONE_BADGE[next.state].label)}` : t('Nothing planned')}</div>
-        </div>
-        <div className="card stat sm"><div className="label">{t('Change requests')}</div><div className="num">{crs.length}</div><div className="small">{t('{n} in review', { n: inReview })}</div></div>
+    <div className="ov" style={{ marginTop: 20 }}>
+      <div className="ov-metrics">
+        {metrics.map((m, i) => (
+          <section className="ov-metric" key={m.label} aria-label={m.label}>
+            <span className={i === 2 ? 'ov-metric-label good' : 'ov-metric-label'}>{m.label}</span>
+            <strong>{m.value}</strong>
+            <span className="ov-metric-note">{m.note}</span>
+          </section>
+        ))}
       </div>
 
-      <div className="grid4">
-        <div className="card stat sm"><div className="label">{t('Open tasks')}</div><div className="num">{open.length}</div><div className="small">{t('{n} due this week', { n: dueSoon })}</div></div>
-        <div className="card stat sm"><div className="label">{t('Completed')}</div><div className="num">{work.length - open.length}</div><div className="small">{t('{a} of {b} tasks complete', { a: work.length - open.length, b: work.length })}</div></div>
-        <div className="card stat sm"><div className="label">{t('Team members')}</div><div className="num">{project.teamSize ?? 0}</div></div>
+      <div className="ov-alerts">
+        <section className="ov-alert" aria-label={t('Next milestone')}>
+          <div>
+            <b>{t('Next milestone')}</b>
+            <span>{next ? `${next.name} · ${dateText(lang, next.dueDate)}` : t('Not set')}</span>
+          </div>
+          <Link to={paths.amMilestones(project.id)}>{t('View milestones')}</Link>
+        </section>
+        <section className="ov-alert" aria-label={t('Blockers')}>
+          <div>
+            {stats.blocked > 0 ? (
+              <>
+                <b className="red">{t(stats.blocked === 1 ? '{n} blocker needs attention' : '{n} blockers need attention', { n: stats.blocked })}</b>
+                <span>{t('Review linked work before confirming delivery.')}</span>
+              </>
+            ) : (
+              <>
+                <b>{t('No blockers')}</b>
+                <span>{t('Nothing is blocked right now.')}</span>
+              </>
+            )}
+          </div>
+          {stats.blocked > 0 && <Link to={paths.amBoard(project.id)}>{t('Review blocker')}</Link>}
+        </section>
       </div>
 
-      <div className="grid2">
-        <section className="card">
+      <div className="ov-charts">
+        <section className="ov-card" aria-label={t('Tasks by status')}>
           <h3>{t('Tasks by status')}</h3>
-          <div className="small">{t('{n} active tasks', { n: open.length })}</div>
-          {byStatus.map(([s, n]) => (
-            <div className="ov-row" key={s}>
-              <span>{t(s)}</span>
-              <div className="bar"><i style={{ width: `${(n / maxStatus) * 100}%`, background: statusColor(s) }} /></div>
-              <b>{n}</b>
-            </div>
-          ))}
+          <div className="ov-sub">
+            <span>{t('{active} active tasks · {done} done', { active: activeTotal, done: stats.done })}</span>
+            <label className="ov-check">
+              <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
+              {t('Done')}
+            </label>
+          </div>
+          <div className="sbars" role="img" aria-label={t('{n} tasks by status', { n: stats.total })}>
+            {visible.map((s) => (
+              <div className="sbar" key={s.name}>
+                <span>{t(s.name)}</span>
+                <div className="sbar-track">
+                  <i style={{ width: `${(s.count / barMax) * 100}%`, background: statusColor(s.name) }} />
+                </div>
+                <b>{s.count}</b>
+              </div>
+            ))}
+          </div>
         </section>
-        <section className="card">
+
+        <section className="ov-card" aria-label={t('Tasks by priority')}>
           <h3>{t('Tasks by priority')}</h3>
-          <div className="small">{t('How the {n} tasks of this project are prioritized.', { n: work.length })}</div>
-          <div className="ov-cols">
-            {byPriority.map(([p, n]) => (
-              <div key={p}>
-                <b>{n}</b>
-                <i style={{ height: `${(n / maxPriority) * 120}px`, background: PRIORITY_COLOR[p] }} />
-                <span>{t(PRIORITY_LABEL[p])}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <div className="grid2">
-        <section className="card">
-          <h3>{t('Delivery progress')}</h3>
-          <div className="small">{t('Latest published progress')}</div>
-          <div className="donutwrap">
-            <div className="donut">
-              <svg width="180" height="180" viewBox="0 0 180 180" aria-hidden="true">
-                <circle cx="90" cy="90" r={R} fill="none" stroke="var(--bg)" strokeWidth="22" />
-                <circle cx="90" cy="90" r={R} fill="none" stroke="var(--blue)" strokeWidth="22" strokeDasharray={C} strokeDashoffset={C * (1 - progress / 100)} />
-              </svg>
-              <div className="c"><b>{progress}%</b><span>{t('Complete')}</span></div>
+          <p className="ov-desc">{t('How the project’s {n} tasks are prioritized.', { n: stats.total })}</p>
+          <div className="pchart">
+            <div className="pchart-axis" style={{ height: BAR_AREA }} aria-hidden="true">
+              {ticks.map((tick) => (
+                <span key={tick}>{tick}</span>
+              ))}
             </div>
-            <div className="legend">
-              <div><i />{t('Complete')}<b>{progress}%</b></div>
-              <div><i className="r" />{t('Remaining')}<b>{100 - progress}%</b></div>
+            <div className="pchart-cols">
+              {stats.byPriority.map((p) => (
+                <div className="pcol" key={p.key}>
+                  <div className="pcol-bar" style={{ height: BAR_AREA }}>
+                    <strong>{p.count}</strong>
+                    <i style={{ height: p.count ? (p.count / axisMax) * (BAR_AREA - 24) : 1, background: p.count ? PRIORITY_COLOR[p.key] : 'var(--line)' }} />
+                  </div>
+                  <span className="pcol-label">
+                    <img src={PRIORITY_ICON[p.key]} alt="" width={16} height={16} />
+                    {t(PRIORITY_LABEL[p.key])}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         </section>
-
-        <section className="card">
-          <h3>{t('Change requests')}</h3>
-          <div className="small">{t('{n} requests in total', { n: crs.length })}</div>
-          {CR_ORDER.map((status) => {
-            const n = crs.filter((c) => c.status === status).length;
-            return (
-              <div className="cr" key={status}>
-                <div className="h"><span>{t(CR_LABEL[status])}</span><b>{n}</b></div>
-                <div className="bar">{n > 0 && <i style={{ width: `${(n / crs.length) * 100}%` }} />}</div>
-              </div>
-            );
-          })}
-        </section>
       </div>
-
-      <div className="grid2">
-        <section className="card">
-          <h3>{t('Milestones')}</h3>
-          <div style={{ marginTop: 14 }}>
-            {project.milestones.filter((m) => m.state !== 'done').map((m) => (
-              <div className="mrow" key={m.id}>
-                <span className="d">{dayMonth(lang, m.dueDate)}</span>
-                <span>{m.name}</span>
-                <span className={milestoneBadge(m.state)}>{t(MILESTONE_BADGE[m.state].label)}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section className="card">
-          <h3>{t('Latest report')}</h3>
-          {latest ? (
-            <Link className="report" to={paths.amReport(project.id, latest.id)}>{latest.title}</Link>
-          ) : (
-            <p className="small">{t('No reports have been shared yet.')}</p>
-          )}
-        </section>
-      </div>
-    </>
+    </div>
   );
 }

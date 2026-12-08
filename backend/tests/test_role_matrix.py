@@ -509,6 +509,22 @@ def cases(w: World) -> list[Case]:
         Case("POST", f"{p}/people/{{user_id}}/invite", inside_project(LEADS)),
         Case("DELETE", f"{p}/people/{{user_id}}/invite", inside_project(LEADS)),
         Case("DELETE", f"{p}/people/{{user_id}}", inside_project(LEADS)),
+        # status board (BE-03): Managers, the client's Account Manager and the lead PM read it;
+        # only the PM who leads the project edits it (not the Manager)
+        Case("GET", f"{p}/client-status", inside_project({"manager", "am_own", "pm_lead"})),
+        Case(
+            "PUT",
+            f"{p}/client-status",
+            inside_project({"pm_lead"}),
+            {"version": 0, "client_status": "happy"},
+        ),
+        Case("GET", f"{p}/team-blocker", inside_project({"manager", "am_own", "pm_lead"})),
+        Case(
+            "PATCH",
+            f"{p}/team-blocker",
+            inside_project({"pm_lead"}),
+            {"version": 0, "blocker_status": "blocker"},
+        ),
         # generated reports: people who write status reports
         Case("GET", f"{p}/reports", inside_project(REPORTERS)),
         Case(

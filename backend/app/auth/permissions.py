@@ -80,6 +80,11 @@ class Action(StrEnum):
     TEAM_WORKLOAD = "team:workload"
     RESERVATION_MANAGE = "reservation:manage"
     SCHEDULE_MANAGE = "schedule:manage"
+    # Portfolio health status board of a project (client status, team + blockers, BE-03):
+    # Managers, the client's Account Manager and the project's lead PM read it; only the lead PM
+    # edits it. Managers are refused on purpose (the PM owns the assessment).
+    STATUS_BOARD_VIEW = "status_board:view"
+    STATUS_BOARD_EDIT = "status_board:edit"
     # The client portal (/client/...): client contacts only, and only their organisation's
     # external projects. Nobody else, not even the Manager, uses these routes.
     CLIENT_PORTAL = "client:portal"
@@ -167,6 +172,7 @@ _ACCOUNT_MANAGER_ON_PROJECT = frozenset(
         Action.CHANGE_REQUEST_VIEW,
         Action.CHANGE_REQUEST_SUBMIT,
         Action.PEOPLE_VIEW,
+        Action.STATUS_BOARD_VIEW,
     }
 )
 # Developers need project membership for these.
@@ -313,6 +319,14 @@ def _built_in(user: User, action: Action, resource: Resource | None) -> bool:
         )
     if action in ADMIN_ONLY:
         return False
+    if action is Action.STATUS_BOARD_EDIT:
+        # Only a PM who leads this project: not the Manager, not the Account Manager.
+        return (
+            user.global_role == GlobalRole.PM
+            and resource is not None
+            and resource.is_member
+            and resource.is_project_lead
+        )
     if sees_all_projects(user):
         return True
     resource = resource or Resource()

@@ -91,11 +91,6 @@ function SprintRow({ projectId, sprint, onChange }: { projectId: string; sprint:
     },
     onError: fail,
   });
-  const start = useMutation({
-    mutationFn: () => api(`${base}/start`, { method: 'POST', body: JSON.stringify({ version: sprint.version }) }),
-    onSuccess: onChange,
-    onError: fail,
-  });
   const archive = useMutation({ mutationFn: () => api(base, { method: 'DELETE' }), onSuccess: onChange, onError: fail });
   const remove = () => {
     if (window.confirm(t('Remove {name}? Its tasks go back to the backlog.', { name: sprint.name }))) archive.mutate();
@@ -137,10 +132,7 @@ function SprintRow({ projectId, sprint, onChange }: { projectId: string; sprint:
         </div>
         <div className="more">
           {sprint.state === 'planned' && (
-            <>
-              <button type="button" className="btn primary" disabled={start.isPending} onClick={() => start.mutate()}>{t('Start sprint')}</button>
-              <button type="button" className="btn" onClick={() => setAdding((a) => !a)}>{t('Add tasks')}</button>
-            </>
+            <button type="button" className="btn" onClick={() => setAdding((a) => !a)}>{t('Add tasks')}</button>
           )}
         </div>
       </div>
@@ -149,7 +141,7 @@ function SprintRow({ projectId, sprint, onChange }: { projectId: string; sprint:
   );
 }
 
-/** Manage sprints dialog (board.html): every open sprint with Edit / Archive / Delete, Start sprint and Add tasks. */
+/** Manage sprints dialog (board.html): every open sprint with Edit / Archive / Delete and Add tasks. */
 function ManageSprints({ projectId, projectName, items, onChange, onClose }: { projectId: string; projectName: string; items: Sprint[]; onChange: () => void; onClose: () => void }) {
   const { t } = usePrefs();
   const toast = useToast();
@@ -192,11 +184,10 @@ function ManageSprints({ projectId, projectName, items, onChange, onClose }: { p
   );
 }
 
-/** Board header (board.html): the active sprint, its dates, the Manage sprints burger and Complete sprint. Unfinished tasks go back to the backlog. */
-export function SprintBar({ projectId, projectName = '', collapsed, onToggle }: { projectId: string; projectName?: string; collapsed?: boolean; onToggle?: () => void }) {
+/** Board header (board.html): the active sprint, its dates and the Manage sprints burger. */
+export function SprintBar({ projectId, projectName = '', collapsed, onToggle, padDay }: { projectId: string; projectName?: string; collapsed?: boolean; onToggle?: () => void; padDay?: boolean }) {
   const { t } = usePrefs();
   const { user } = useAuth();
-  const toast = useToast();
   const qc = useQueryClient();
   const [managing, setManaging] = useState(false);
   const sprints = useQuery({ queryKey: sprintKey(projectId), queryFn: () => api<{ items: Sprint[] }>(`/projects/${projectId}/sprints`), retry: false });
@@ -205,21 +196,12 @@ export function SprintBar({ projectId, projectName = '', collapsed, onToggle }: 
     void qc.invalidateQueries({ queryKey: ['projects', projectId] });
     void qc.invalidateQueries({ queryKey: ['tasks'] });
   };
-  const complete = useMutation({
-    mutationFn: (s: Sprint) => api(`/projects/${projectId}/sprints/${s.id}/complete`, { method: 'POST', body: JSON.stringify({ version: s.version }) }),
-    onSuccess: refresh,
-    onError: (e) => toast.error(describeApiError(e, t('Could not complete the sprint.'))),
-  });
 
   const items = sprints.data?.items ?? [];
   const active = items.find((s) => s.state === 'active');
   // No active sprint: show the next planned one, or an empty bar, so the board header keeps its place.
   const shown = active ?? items.find((s) => s.state === 'planned');
   const isPm = user?.role === 'pm';
-
-  const confirmComplete = () => {
-    if (active && window.confirm(t('Complete {name}? Unfinished tasks move back to the backlog.', { name: active.name }))) complete.mutate(active);
-  };
 
   return (
     <div className="sprint-bar">
@@ -233,9 +215,9 @@ export function SprintBar({ projectId, projectName = '', collapsed, onToggle }: 
       {shown && <span className={shown.state === 'active' ? 'badge active' : 'badge'}>{t(shown.state === 'active' ? 'Active' : 'Planned')}</span>}
       {shown && (
         <>
-          <time dateTime={shown.start_date ?? undefined}>{formatDate(shown.start_date)}</time>
+          <time dateTime={shown.start_date ?? undefined}>{formatDate(shown.start_date, padDay)}</time>
           <span className="dash">–</span>
-          <time dateTime={shown.end_date ?? undefined}>{formatDate(shown.end_date)}</time>
+          <time dateTime={shown.end_date ?? undefined}>{formatDate(shown.end_date, padDay)}</time>
         </>
       )}
       {isPm && (
@@ -243,11 +225,6 @@ export function SprintBar({ projectId, projectName = '', collapsed, onToggle }: 
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <path d="M3 4h10M3 8h10M3 12h10" />
           </svg>
-        </button>
-      )}
-      {active && isPm && (
-        <button type="button" className="btn primary" disabled={complete.isPending} onClick={confirmComplete}>
-          {t('Complete sprint')}
         </button>
       )}
       {managing && <ManageSprints projectId={projectId} projectName={projectName} items={items} onChange={refresh} onClose={() => setManaging(false)} />}

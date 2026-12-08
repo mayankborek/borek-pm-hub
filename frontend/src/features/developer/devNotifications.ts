@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { paths } from '@/app/routes';
 import { api } from '@/shared/api/client';
+import { translate as t } from '@/shared/prefs/translate';
 
 /** GET /me/notifications for a developer; the text is built here from `type` and `params`. */
 interface ApiNotification {
@@ -31,27 +32,27 @@ export interface DevNotification {
 const KEY = ['dev-notifications'];
 
 const headline = (n: ApiNotification): string => {
-  const who = n.actor?.name ?? 'Someone';
-  const task = `“${String(n.params.title ?? n.params.key ?? 'a task')}”`;
+  const who = n.actor?.name ?? t('Someone');
+  const task = `“${String(n.params.title ?? n.params.key ?? t('a task'))}”`;
   switch (n.type) {
     case 'task.assigned':
-      return `${who} assigned ${task} to you.`;
+      return t('{who} assigned {task} to you.', { who, task });
     case 'task.unassigned':
-      return `${who} unassigned you from ${task}.`;
+      return t('{who} unassigned you from {task}.', { who, task });
     case 'task.mentioned':
-      return `${who} mentioned you in ${task}.`;
+      return t('{who} mentioned you in {task}.', { who, task });
     case 'task.commented':
-      return `${who} commented on ${task}.`;
+      return t('{who} commented on {task}.', { who, task });
     case 'task.blocked':
-      return `${task} was blocked.`;
+      return t('{task} was blocked.', { task });
     case 'task.attachment_added':
-      return `${who} attached ${String(n.params.name ?? 'a file')} to ${task}.`;
+      return t('{who} attached {file} to {task}.', { who, file: String(n.params.name ?? t('a file')), task });
     case 'task.updated':
-      return n.params.status ? `${task} moved to ${String(n.params.status)}.` : `${who} updated ${task}.`;
+      return n.params.status ? t('{task} moved to {status}.', { task, status: t(String(n.params.status)) }) : t('{who} updated {task}.', { who, task });
     case 'project.member_added':
-      return `You were added to ${String(n.params.name ?? 'a project')}.`;
+      return t('You were added to {name}.', { name: String(n.params.name ?? t('a project')) });
     default:
-      return 'You have a new update.';
+      return t('You have a new update.');
   }
 };
 
