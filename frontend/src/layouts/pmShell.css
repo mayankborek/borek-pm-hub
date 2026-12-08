@@ -15,9 +15,9 @@
 .shell.pm .sidebar { background: var(--pm-navy); border-right: 1px solid var(--line); padding: 28px 24px 24px; gap: 0; }
 .shell.pm .brand { display: block; margin: 0 0 0 -4px; }
 .shell.pm .sidebar nav { margin-top: 24px; }
-.shell.pm .nav-link { position: relative; height: 44px; padding: 0 31px; border-radius: var(--pm-r-ctl); color: #fff; font-size: var(--fs-15); }
+.shell.pm .nav-link { position: relative; height: 44px; padding: 0 31px; border-radius: var(--pm-r-ctl); color: #fff; font-size: var(--fs-14); font-weight: 400; }
 .shell.pm .nav-link:hover { background: rgba(255, 255, 255, .07); }
-.shell.pm .nav-link.active { background: var(--pm-navy-2); color: #fff; padding-left: 31px; }
+.shell.pm .nav-link.active { background: var(--pm-navy-2); color: #fff; padding-left: 31px; font-weight: 500; }
 .shell.pm .nav-link.active::before { position: absolute; left: 16px; top: 12px; width: 3px; height: 20px; border-radius: 2px; background: var(--pm-accent); }
 .shell.pm .nav-chevron { color: #c9cfea; }
 .shell.pm .nav-sub a, .shell.pm .nav-note { color: #c9cfea; }
@@ -30,7 +30,7 @@
 .shell.pm .main:has(.dashboard) { background: var(--pm-page); }
 .shell.pm .topbar { justify-content: flex-start; align-items: stretch; height: 70px; padding: 0 50px 0 32px; }
 .shell.pm .topbar-row { height: 70px; align-items: flex-start; }
-.shell.pm .topbar-title { min-width: 286px; height: 70px; padding-top: 22px; font-size: var(--fs-18); line-height: 26px; font-weight: 500; border-bottom: 2px solid var(--navy); }
+.shell.pm .topbar-title { min-width: 286px; height: 70px; padding-top: 22px; font-size: var(--fs-24); line-height: 32px; font-weight: 400; border-bottom: 2px solid var(--navy); }
 .shell.pm .topbar { overflow: visible; position: relative; z-index: 20; }
 .shell.pm .topbar-actions { height: 36px; margin-top: 17px; gap: 0; }
 .shell.pm .topbar-divider { height: 24px; margin: 6px 10px; align-self: center; }
@@ -85,8 +85,8 @@
 .shell.pm .project-head .page-header { min-height: 0; }
 .shell.pm .project-head .page-title { margin: 2px 0 0; font-size: var(--fs-20); font-weight: 600; letter-spacing: -.2px; line-height: 1.2; }
 .shell.pm .project-head .btn { height: 38px; }
-.shell.pm .tabs { gap: 16px; margin: 30px 0 28px; font-size: var(--fs-15); }
-.shell.pm .tab { padding: 0; border-bottom: 0; font-size: var(--fs-15); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.shell.pm .tabs { gap: 16px; margin: 30px 0 28px; font-size: var(--fs-14); }
+.shell.pm .tab { padding: 0; border-bottom: 0; font-size: var(--fs-14); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .shell.pm .tab.active { color: var(--ink); font-weight: 700; border-bottom: 0; }
 .shell.pm .project-page > .ov,
 .shell.pm .project-page > .task-list-page,

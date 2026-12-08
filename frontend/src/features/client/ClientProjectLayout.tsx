@@ -8,6 +8,7 @@ import type { ClientProject } from './types';
 import { Icon } from './icons';
 import { EmptyCard, PortalPending } from './ui';
 import './clientScreens.css';
+import '@/features/manager/managerOverview.css';
 
 export interface ProjectContext {
   project: ClientProject;
@@ -98,7 +99,8 @@ export function ClientProjectLayout() {
   // The manager shell is not inside the client portal's `.cp` scope, which the switcher menu and button reset rely on.
   const Wrap = isManager ? 'div' : Fragment;
   return (
-    <Wrap {...(isManager ? { className: 'cp' } : {})}>
+    <Wrap {...(isManager ? { className: 'cp mo-head' } : {})}>
+      {isManager && <p className="mo-eyebrow">{project.category}</p>}
       <ProjectSwitcher current={project} projects={data.projects} />
       <nav className="cx-tabs" aria-label={t('Project sections')}>
         {tabs.map(([to, label, end]) => (

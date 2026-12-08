@@ -36,6 +36,7 @@ import { AmBacklogPage, AmBoardPage, AmChangeRequestsPage } from '@/features/acc
 import { AmHomePage } from '@/features/accountManager/AmHomePage';
 import { AmProjectsPage } from '@/features/accountManager/AmProjectsPage';
 import { AmProjectLayout } from '@/features/accountManager/AmProjectLayout';
+import { ManagerOverviewPage } from '@/features/manager/ManagerOverviewPage';
 import { AmOverviewPage } from '@/features/accountManager/AmOverviewPage';
 import { AmReportsPage } from '@/features/accountManager/AmReportsPage';
 import { AmNotificationsPage, AmPreferencesPage, AmProfilePage, AmSecurityPage } from '@/features/accountManager/AmSettingsPages';
@@ -177,7 +178,7 @@ export const router = createBrowserRouter([
                 path: 'projects/:projectId',
                 element: <ClientProjectLayout />,
                 children: [
-                  { index: true, element: <ClientOverviewPage /> },
+                  { index: true, element: <ManagerOverviewPage /> },
                   { path: 'milestones', element: <ClientMilestonesPage /> },
                   { path: 'reports', element: <ClientReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
