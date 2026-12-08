@@ -11,7 +11,9 @@ import '@/features/projects/board.css';
 import './amWork.css';
 
 const PER_PAGE = 10;
-const tone = (name: string) => ({ 'To do': 'todo', 'In progress': 'in_progress', 'Code review': 'review', Testing: 'testing', Blocked: 'blocked', Done: 'done' })[name] ?? 'todo';
+/** Same rule as the PM Board: named workflow states keep their heading colour, other statuses use their category colour. */
+const NAME_TONE: Record<string, string> = { 'code review': 'review', testing: 'testing' };
+const tone = (name: string, category = 'todo') => NAME_TONE[name.toLowerCase()] ?? category;
 const slug = (name: string) => name.toLowerCase().replace(/\s+/g, '-');
 
 /** Open tasks of the current project that match the search box. */
@@ -98,23 +100,32 @@ export function AmBacklogPage() {
   );
 }
 
-/** Board tab, laid out like the PM Board: open tasks in one column per status (read-only for Account Managers). */
+/** Board tab, laid out like the PM Board: planned work (Backlog stays in its own tab) in one column per status, read-only for Account Managers. */
 export function AmBoardPage() {
   const { t, lang } = usePrefs();
-  const { open, search } = useOpenTasks();
-  const columns = statusNames(open);
+  const { project } = useProjectContext();
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const items = useMemo(
+    () => (project.workItems ?? []).filter((w) => w.category !== 'backlog' && `${w.ref} ${w.title}`.toLowerCase().includes(needle)),
+    [project, needle],
+  );
+  const columns = statusNames(items);
+  const category = (s: string) => items.find((w) => w.status === s)?.category;
   return (
-    <div style={{ marginTop: 20 }}>
-      {search}
+    <>
+      <div className="task-filters" role="search">
+        <input type="search" className="input search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search tasks')} aria-label={t('Search tasks')} />
+      </div>
       {columns.length === 0 ? (
-        <EmptyCard title="No open tasks" text="Open tasks of this project appear here, one column per status." />
+        <EmptyCard title={needle ? 'No matching tasks' : 'No tasks on the board'} text={needle ? 'Try changing or clearing the filters.' : 'Tasks that are planned for this project will appear here.'} />
       ) : (
         <div className="kanban" aria-label={t('Board')}>
           {columns.map((s) => (
-            <section key={s} className={`kcol tone-${tone(s)}`} aria-label={t(s)}>
+            <section key={s} className={`kcol tone-${tone(s, category(s))}`} aria-label={t(s)}>
               <div className="kcol-bar"><h3 className="kcol-head">{t(s)}</h3></div>
               <ul className="kcol-list">
-                {open.filter((w) => w.status === s).map((w) => (
+                {items.filter((w) => w.status === s).map((w) => (
                   <li key={w.id}>
                     <article className="kcard" aria-label={`${w.ref} · ${w.title}`}>
                       <span className="kcard-top">
@@ -134,7 +145,7 @@ export function AmBoardPage() {
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }
 

@@ -165,6 +165,7 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
         title: t.title,
         status: t.status.name,
         done: t.status.category === 'done',
+        category: t.status.category,
         priority: t.priority,
         dueDate: t.due_date,
         assignee: t.assignee?.name ?? null,
