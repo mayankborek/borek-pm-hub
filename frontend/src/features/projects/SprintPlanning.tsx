@@ -107,25 +107,14 @@ export function useSprints(projectId: string) {
 }
 
 /**
- * Sprint planning inside the Backlog tab (sprint-planning.html): the planned sprint with its tasks and Start sprint, or
+ * Sprint planning inside the Backlog tab (sprint-planning.html): the planned sprint with its tasks, or
  * a prompt to create one. Backlog rows add tasks to the planned sprint.
  */
 export function SprintPlanning({ projectId, isPm, active, planned, nextName }: { projectId: string; isPm: boolean; active?: Sprint; planned?: Sprint; nextName: string }) {
   const { t } = usePrefs();
-  const toast = useToast();
-  const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
   const plannedTasks = useProjectTasks(projectId, emptyFilter, { sprintId: planned?.id, enabled: !!planned });
   const inSprint = planned ? plannedTasks.data?.items ?? [] : [];
-  const start = useMutation({
-    mutationFn: (s: Sprint) => api(`/projects/${projectId}/sprints/${s.id}/start`, { method: 'POST', body: JSON.stringify({ version: s.version }) }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: sprintKey(projectId) });
-      void qc.invalidateQueries({ queryKey: ['projects', projectId] });
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
-    },
-    onError: (e) => toast.error(describeApiError(e, t('Could not update the sprint.'))),
-  });
   const count = (n: number) => t(n === 1 ? '{n} task' : '{n} tasks', { n });
 
   if (!planned && !isPm) return null;
@@ -135,7 +124,6 @@ export function SprintPlanning({ projectId, isPm, active, planned, nextName }: {
         <section className="sp-card" id="planned" aria-label={planned.name}>
           <div className="sp-card-top">
             <h3>{planned.name} · {t('Planned')}</h3>
-            {isPm && <button type="button" className="btn" disabled={!!active || start.isPending} onClick={() => start.mutate(planned)}>{t('Start sprint')}</button>}
           </div>
           <p>{formatDate(planned.start_date)} – {formatDate(planned.end_date)} · {count(inSprint.length)}</p>
           {planned.goal && <p className="sp-goal">{t('Goal: {goal}', { goal: planned.goal })}</p>}
