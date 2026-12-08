@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DE } from './de';
+import { fill } from './translate';
 import { readCookie, writeCookie } from './cookies';
 
 export type Lang = 'en' | 'de';
@@ -57,8 +58,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback(
     (text: string, vars?: Record<string, string | number>) => {
-      const base = lang === 'de' ? DE[text] ?? text : text;
-      return vars ? base.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? '')) : base;
+      return fill(lang === 'de' ? DE[text] ?? text : text, vars);
     },
     [lang],
   );

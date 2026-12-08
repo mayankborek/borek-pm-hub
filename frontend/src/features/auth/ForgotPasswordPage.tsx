@@ -2,6 +2,7 @@ import { useLayoutEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { api, ApiError, describeApiError } from '@/shared/api/client';
+import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useAuthConfig } from './authConfig';
 import borekLogo from '@/assets/borek-logo.png';
 import heroArt from '@/assets/login-hero.jpg';
@@ -11,6 +12,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Password recovery (Figma "Profile and recovery"): ask for the work email, then tell the person to check the inbox. */
 export function ForgotPasswordPage() {
+  const { t } = usePrefs();
   const prefill = (useLocation().state as { email?: string } | null)?.email ?? '';
   const [email, setEmail] = useState(prefill);
   const [error, setError] = useState('');
@@ -36,7 +38,7 @@ export function ForgotPasswordPage() {
       await api<void>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email: email.trim() }) });
       setSent(true);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 429 ? describeApiError(e, 'Too many attempts.') : 'We couldn’t send the link. Try again in a moment.');
+      setError(e instanceof ApiError && e.status === 429 ? describeApiError(e, t('Too many attempts.')) : t('We couldn’t send the link. Try again in a moment.'));
     } finally {
       setBusy(false);
     }
@@ -44,7 +46,7 @@ export function ForgotPasswordPage() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!EMAIL_RE.test(email.trim())) return setError('Enter a valid email address.');
+    if (!EMAIL_RE.test(email.trim())) return setError(t('Enter a valid email address.'));
     setError('');
     void send();
   };
@@ -64,29 +66,29 @@ export function ForgotPasswordPage() {
           <div className="form-wrap" aria-busy={busy}>
             {unavailable ? (
               <>
-                <h2>Password reset isn’t available</h2>
-                <p className="sub">Ask your workspace administrator for a new sign-in link.</p>
+                <h2>{t('Password reset isn’t available')}</h2>
+                <p className="sub">{t('Ask your workspace administrator for a new sign-in link.')}</p>
               </>
             ) : sent ? (
               <>
-                <h2>Check your email</h2>
-                <p className="sub">If an account exists for this email, you’ll receive a password reset link.</p>
+                <h2>{t('Check your email')}</h2>
+                <p className="sub">{t('If an account exists for this email, you’ll receive a password reset link.')}</p>
                 <div className="note">
-                  <b>Check your inbox and spam folder.</b>
-                  Use the most recent email to reset your password. The link works once and expires after an hour.
+                  <b>{t('Check your inbox and spam folder.')}</b>
+                  {t('Use the most recent email to reset your password. The link works once and expires after an hour.')}
                 </div>
                 <button type="button" className="btn login" disabled={busy} onClick={() => void send()}>
-                  {busy ? 'Sending...' : 'Resend reset link'}
+                  {busy ? t('Sending...') : t('Resend reset link')}
                 </button>
                 {error && <p className="field-err" role="alert">{error}</p>}
               </>
             ) : (
               <>
-                <h2>Forgot password?</h2>
-                <p className="sub">Enter your work email and we’ll send you a link to reset your password.</p>
+                <h2>{t('Forgot password?')}</h2>
+                <p className="sub">{t('Enter your work email and we’ll send you a link to reset your password.')}</p>
                 <form noValidate onSubmit={onSubmit}>
                   <div className="field">
-                    <label htmlFor="forgot-email">Work email *</label>
+                    <label htmlFor="forgot-email">{t('Work email *')}</label>
                     <input
                       id="forgot-email"
                       type="email"
@@ -104,15 +106,15 @@ export function ForgotPasswordPage() {
                     {error && <p className="field-err" id="forgot-err" role="alert">{error}</p>}
                   </div>
                   <button type="submit" className="btn login" disabled={busy || !!error}>
-                    {busy ? 'Sending...' : 'Send reset link'}
+                    {busy ? t('Sending...') : t('Send reset link')}
                   </button>
                 </form>
               </>
             )}
-            <Link className="back-link" to={paths.login}>← Back to sign in</Link>
+            <Link className="back-link" to={paths.login}>← {t('Back to sign in')}</Link>
             <p className="help" style={{ marginTop: 32 }}>
-              <b style={{ display: 'block', marginBottom: 8 }}>Using a Microsoft company account?</b>
-              Manage your password through your organization.
+              <b style={{ display: 'block', marginBottom: 8 }}>{t('Using a Microsoft company account?')}</b>
+              {t('Manage your password through your organization.')}
             </p>
           </div>
         </main>

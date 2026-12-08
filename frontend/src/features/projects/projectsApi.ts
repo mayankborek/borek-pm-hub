@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '@/shared/api/client';
+import { translate } from '@/shared/prefs/translate';
 import type { Page, Project, ProjectInput } from './types';
 
 export const qs = (params: Record<string, string | number | undefined>) => {
@@ -105,10 +106,10 @@ export function parseApiError(err: unknown): { message: string; fields: FieldErr
   if (err instanceof ApiError) {
     const e = (err.body as { error?: { message?: string; details?: { field?: string; issue?: string }[] } } | undefined)?.error;
     const fields: FieldErrors = {};
-    for (const d of e?.details ?? []) if (d.field) fields[d.field] = d.issue ?? 'Invalid value';
-    if (err.status === 403) return { message: 'You do not have permission to do this.', fields };
-    if (err.status === 409) return { message: e?.message ?? 'This project was changed by someone else. Reload and try again.', fields };
-    return { message: e?.message ?? `Request failed (${err.status}).`, fields };
+    for (const d of e?.details ?? []) if (d.field) fields[d.field] = d.issue ?? translate('Invalid value');
+    if (err.status === 403) return { message: translate('You do not have permission to do this.'), fields };
+    if (err.status === 409) return { message: e?.message ?? translate('This project was changed by someone else. Reload and try again.'), fields };
+    return { message: e?.message ?? translate('Request failed ({n}).', { n: err.status }), fields };
   }
-  return { message: 'Could not reach the server. Check your connection and try again.', fields: {} };
+  return { message: translate('Could not reach the server. Check your connection and try again.'), fields: {} };
 }
