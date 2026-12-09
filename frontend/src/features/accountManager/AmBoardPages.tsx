@@ -113,7 +113,7 @@ export function AmBoardPage() {
   const columns = statusNames(items);
   const category = (s: string) => items.find((w) => w.status === s)?.category;
   return (
-    <>
+    <div className="shell pm" style={{ display: 'contents' }}>
       <div className="task-filters" role="search">
         <input type="search" className="input search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search tasks')} aria-label={t('Search tasks')} />
       </div>
@@ -145,7 +145,7 @@ export function AmBoardPage() {
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 

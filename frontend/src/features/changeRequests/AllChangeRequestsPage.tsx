@@ -12,6 +12,7 @@ import { useProjects } from '@/features/projects/projectsApi';
 import { STATUS } from './ProjectChangeRequestsPage';
 import type { StaffCr, StaffCrList } from './changeRequestsStaffApi';
 import '@/features/accountManager/am.css';
+import '@/features/accountManager/amWork.css';
 
 const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'approved', 'declined'];
 const day = (stamp: string | null) => (stamp ? stamp.slice(0, 10) : '–');
