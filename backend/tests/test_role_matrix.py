@@ -75,6 +75,7 @@ PMS = {"pm_lead", "pm_member", "pm_out"}
 DEVELOPERS = {"dev_lead", "dev_member", "dev_other", "dev_out"}
 ACCOUNT_MANAGERS = {"am_own", "am_other"}
 PROJECT_PEOPLE = {"manager"} | PMS | DEVELOPERS
+OVERVIEW = {"manager"} | PMS | ACCOUNT_MANAGERS  # Portfolio overview tab (BE-01)
 LIST_USERS = PROJECT_PEOPLE | ACCOUNT_MANAGERS
 
 # No role rule to test: open to everyone, or to anyone signed in.
@@ -609,12 +610,11 @@ def cases(w: World) -> list[Case]:
         ),
         # oversight
         Case("GET", "/portfolio", everywhere({"manager"} | ACCOUNT_MANAGERS)),
-        # portfolio roadmap (BE-07): each user gets only their overview projects (Manager all,
-        # Account Manager their clients', PM the ones they lead, others none); BE-01 will turn
-        # "none" into 403 for Developers and Clients
-        Case("GET", "/portfolio-health/roadmap", everywhere(set(ACTORS))),
-        # all change requests (Rina 09.12): same overview scope, others get an empty list
-        Case("GET", "/change-requests", everywhere(set(ACTORS))),
+        # Portfolio overview (BE-01): Managers, PMs and Account Managers; rows follow their
+        # overview projects (Manager all, Account Manager their clients', PM the ones they lead)
+        Case("GET", "/portfolio-health/roadmap", everywhere(OVERVIEW)),
+        # all change requests (Rina 09.12): same access and rows
+        Case("GET", "/change-requests", everywhere(OVERVIEW)),
         Case("GET", "/manager/dashboard", everywhere({"manager"} | ACCOUNT_MANAGERS)),
         # team: Managers see workload and capacity; Admins and Managers set schedules
         Case("GET", "/manager/workload", everywhere({"manager"})),

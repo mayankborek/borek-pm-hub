@@ -85,6 +85,10 @@ class Action(StrEnum):
     # edits it. Managers are refused on purpose (the PM owns the assessment).
     STATUS_BOARD_VIEW = "status_board:view"
     STATUS_BOARD_EDIT = "status_board:edit"
+    # The Portfolio overview tab and its cross-project calls (BE-01): Managers (every project),
+    # PMs (the projects they lead) and Account Managers (their clients' projects). Which
+    # projects each one sees is `overview_project_ids()`; Developers, Clients and Admins: 403.
+    PORTFOLIO_OVERVIEW_VIEW = "portfolio_overview:view"
     # The client portal (/client/...): client contacts only, and only their organisation's
     # external projects. Nobody else, not even the Manager, uses these routes.
     CLIENT_PORTAL = "client:portal"
@@ -135,7 +139,13 @@ _PM_ONLY = frozenset(
 )
 # A PM has these without being in any project; every other right depends on the project role.
 _PM_WITHOUT_PROJECT = frozenset(
-    {Action.PROJECT_CREATE, Action.DASHBOARD_VIEW, Action.USER_LIST, Action.ORGANISATION_VIEW}
+    {
+        Action.PROJECT_CREATE,
+        Action.DASHBOARD_VIEW,
+        Action.USER_LIST,
+        Action.ORGANISATION_VIEW,
+        Action.PORTFOLIO_OVERVIEW_VIEW,  # rows limited to the projects they lead
+    }
 )
 # Oversight across projects and money: never part of a project lead's rights.
 NOT_FOR_LEADS = frozenset(
@@ -156,6 +166,7 @@ _ACCOUNT_MANAGER_ANYWHERE = frozenset(
     {
         Action.PROJECT_LIST,
         Action.PORTFOLIO_VIEW,
+        Action.PORTFOLIO_OVERVIEW_VIEW,
         Action.ORGANISATION_VIEW,
         Action.DASHBOARD_VIEW,
         Action.MY_TASKS,
