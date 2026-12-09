@@ -90,7 +90,8 @@ export function ClientProjectLayout() {
         [pp.project(project.id), 'Overview', true],
         [pp.milestones(project.id), 'Milestones'],
         [pp.reports(project.id), 'Reports'],
-        [pp.changeRequests(project.id), 'Change Requests'],
+        // Managers use the Change Requests page on the sidebar instead of a per-project tab
+        ...(isManager ? [] : ([[pp.changeRequests(project.id), 'Change Requests']] as Tab[])),
         [pp.people(project.id), isManager ? 'Stakeholders' : 'Contacts'],
       ];
   // The server decides what each role may open; every tab of the project is listed.

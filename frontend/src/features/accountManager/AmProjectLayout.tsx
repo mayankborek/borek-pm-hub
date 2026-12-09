@@ -65,7 +65,6 @@ export function AmProjectLayout() {
     [paths.amProject(project.id), 'Overview', true],
     [paths.amBacklog(project.id), 'Backlog'],
     [paths.amBoard(project.id), 'Board'],
-    [paths.amChangeRequests(project.id), 'Change Requests'],
     [paths.amMilestones(project.id), 'Milestones'],
     [paths.amReports(project.id), 'Reports'],
     [paths.amStakeholders(project.id), 'Stakeholders'],

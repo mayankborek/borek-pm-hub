@@ -32,7 +32,7 @@ import { ManagerStakeholdersPage } from '@/features/manager/ManagerStakeholdersP
 import { ManagerTeamPage } from '@/features/manager/ManagerTeamPage';
 import { ManagerMyTasksPage } from '@/features/manager/ManagerMyTasksPage';
 import { AmTasksPage } from '@/features/accountManager/AmTasksPage';
-import { AmBacklogPage, AmBoardPage, AmChangeRequestsPage } from '@/features/accountManager/AmBoardPages';
+import { AmBacklogPage, AmBoardPage } from '@/features/accountManager/AmBoardPages';
 import { AmHomePage } from '@/features/accountManager/AmHomePage';
 import { AmProjectsPage } from '@/features/accountManager/AmProjectsPage';
 import { AmProjectLayout } from '@/features/accountManager/AmProjectLayout';
@@ -62,7 +62,7 @@ import { TasksPage } from '@/features/tasks/TaskPages';
 import { TaskCreatePage } from '@/features/tasks/TaskCreatePage';
 import { MyWorkPage } from '@/features/tasks/MyWorkPage';
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
-import { ManagerChangeRequestPage, ManagerChangeRequestsPage } from '@/features/changeRequests/ManagerChangeRequests';
+import { ManagerChangeRequestPage } from '@/features/changeRequests/ManagerChangeRequests';
 import { DeveloperLayout } from '@/features/developer/DeveloperLayout';
 import { ForbiddenPage, NotFoundPage } from '@/features/errors/ErrorPages';
 import { ByRole, RedirectIfAuthed, RequireAuth, RequirePermission, RequireRole, RoleHome, StaffOnly } from './guards';
@@ -144,7 +144,7 @@ export const router = createBrowserRouter([
                   { index: true, element: <AmOverviewPage /> },
                   { path: 'backlog', element: <AmBacklogPage /> },
                   { path: 'board', element: <AmBoardPage /> },
-                  { path: 'change-requests', element: <AmChangeRequestsPage /> },
+                  { path: 'change-requests', element: <Navigate to={paths.amAllChangeRequests} replace /> },
                   { path: 'milestones', element: <AmMilestonesPage /> },
                   { path: 'reports', element: <AmReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
@@ -182,7 +182,7 @@ export const router = createBrowserRouter([
                   { path: 'milestones', element: <ClientMilestonesPage /> },
                   { path: 'reports', element: <ClientReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
-                  { path: 'change-requests', element: <ManagerChangeRequestsPage /> },
+                  { path: 'change-requests', element: <Navigate to={paths.managerAllChangeRequests} replace /> },
                   { path: 'change-requests/:requestId', element: <ManagerChangeRequestPage /> },
                   { path: 'stakeholders', element: <ManagerStakeholdersPage /> },
                 ],
