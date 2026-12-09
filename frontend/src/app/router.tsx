@@ -15,7 +15,6 @@ import { ClientHomePage } from '@/features/client/ClientHomePage';
 import { ClientProjectsPage } from '@/features/client/ClientProjectsPage';
 import { ClientProjectLayout } from '@/features/client/ClientProjectLayout';
 import { ClientOverviewPage } from '@/features/client/ClientOverviewPage';
-import { AmMilestonesPage } from '@/features/accountManager/AmMilestonesPage';
 import { ClientMilestonesPage } from '@/features/client/ClientMilestonesPage';
 import { ProjectChangeRequestsPage } from '@/features/changeRequests/ProjectChangeRequestsPage';
 import { RequirementDetailPage } from '@/features/requirements/RequirementDetailPage';
@@ -145,7 +144,6 @@ export const router = createBrowserRouter([
                   { path: 'backlog', element: <AmBacklogPage /> },
                   { path: 'board', element: <AmBoardPage /> },
                   { path: 'change-requests', element: <Navigate to={paths.amAllChangeRequests} replace /> },
-                  { path: 'milestones', element: <AmMilestonesPage /> },
                   { path: 'reports', element: <AmReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
                   { path: 'stakeholders', element: <StakeholdersPage /> },
@@ -179,7 +177,6 @@ export const router = createBrowserRouter([
                 element: <ClientProjectLayout />,
                 children: [
                   { index: true, element: <ManagerOverviewPage /> },
-                  { path: 'milestones', element: <ClientMilestonesPage /> },
                   { path: 'reports', element: <ClientReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
                   { path: 'change-requests', element: <Navigate to={paths.managerAllChangeRequests} replace /> },

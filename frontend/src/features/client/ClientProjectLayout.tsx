@@ -82,13 +82,13 @@ export function ClientProjectLayout() {
   const allTabs: Tab[] = isAm
     ? [
         [pp.project(project.id), 'Overview', true],
-        [pp.milestones(project.id), 'Milestones'],
         [pp.reports(project.id), 'Reports'],
         [pp.people(project.id), 'Stakeholders'],
       ]
     : [
         [pp.project(project.id), 'Overview', true],
-        [pp.milestones(project.id), 'Milestones'],
+        // Account Managers and Managers read milestones on Project Health
+        ...(isManager ? [] : ([[pp.milestones(project.id), 'Milestones']] as Tab[])),
         [pp.reports(project.id), 'Reports'],
         // Managers use the Change Requests page on the sidebar instead of a per-project tab
         ...(isManager ? [] : ([[pp.changeRequests(project.id), 'Change Requests']] as Tab[])),

@@ -41,6 +41,7 @@ export function ClientMilestonesPage() {
       <h2>{t('Project roadmap')}</h2>
       <p>{t('Project phases and delivery milestones · {range}', { range })}</p>
       <div className="cp-gantt">
+       <div className="cp-g-scroll"><div className="cp-g-inner">
         <div className="cp-g-axis">
           {ticks.map((d, i) => (
             <span key={d} style={{ left: pct(d), transform: i === 0 ? 'none' : i === ticks.length - 1 ? 'translateX(-100%)' : undefined }}>{shortDate(lang, d)}</span>
@@ -58,9 +59,13 @@ export function ClientMilestonesPage() {
             const reached = m.state === 'done';
             const left = day(from) - start;
             const width = Math.max(day(m.dueDate) - day(from), 1);
+            // Notes near the right edge hang to the left of the diamond; rows grow with the lines a note holds, so nothing overlaps the next row.
+            const flip = (day(m.dueDate) - start) / span > 0.7;
+            const showCr = !!m.changeRequestRef && (m.state === 'late' || m.state === 'revised' || m.state === 'in_progress');
+            const rowHeight = 96 + ((m.requestedDate ? 1 : 0) + (showCr ? 1 : 0)) * 17;
             const bad = m.state === 'late' || m.state === 'revised';
             return (
-              <div className="cp-g-row" key={m.id}>
+              <div className="cp-g-row" key={m.id} style={{ height: rowHeight }}>
                 <div className="cp-g-label">
                   <b>{m.name}</b>
                   <span>{t(status.label)}</span>
@@ -70,14 +75,14 @@ export function ClientMilestonesPage() {
                     <i style={{ width: `${m.progress ?? 0}%` }} />
                   </div>
                   <span className={`cp-g-dia${reached ? ' cp-on' : ''}`} style={{ left: pct(m.dueDate) }} />
-                  <div className="cp-g-note" style={{ left: pct(m.dueDate) }}>
+                  <div className={`cp-g-note${flip ? ' cp-flip' : ''}`} style={flip ? { right: `calc(100% - ${pct(m.dueDate)} - 7px)` } : { left: pct(m.dueDate) }}>
                     <b>{m.name}</b>
                     <span className={bad ? 'cp-bad' : undefined}>
                       {shortDate(lang, m.dueDate)}{bad ? ` · ${t(status.label)}` : ''}
                     </span>
                     {m.requestedDate && <span>{t('New date requested: {date}', { date: longDate(lang, m.requestedDate) })}</span>}
-                    {m.changeRequestRef && (m.state === 'late' || m.state === 'revised' || m.state === 'in_progress') && (
-                      <Link to={pp.changeRequests(project.id)}>{t('See the change request ({ref})', { ref: m.changeRequestRef })}</Link>
+                    {showCr && (
+                      <Link to={pp.changeRequests(project.id)}>{t('See the change request ({ref})', { ref: m.changeRequestRef ?? '' })}</Link>
                     )}
                   </div>
                 </div>
@@ -85,6 +90,7 @@ export function ClientMilestonesPage() {
             );
           })}
         </div>
+       </div></div>
         <div className="cp-g-legend">
           <span><i className="cp-sq" />{t('Completed share')}</span>
           <span><i className="cp-sq cp-rest" />{t('Remaining work')}</span>

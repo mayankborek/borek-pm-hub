@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { parseApiError } from '@/features/projects/projectsApi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
@@ -18,6 +19,8 @@ import {
   type ProjectRef,
   type TeamBlockerData,
 } from './portfolioHealthApi';
+import { ProjectProgress, Timeline } from '@/features/milestones/MilestonesPage';
+import { useRoadmap as useProjectRoadmap } from '@/features/milestones/milestonesApi';
 import { AttentionCard } from './AttentionSection';
 import './portfolioHealth.css';
 
@@ -73,7 +76,9 @@ export function PortfolioHealthPage() {
   const boards = useBoards(items.map((p) => p.id));
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
+  // Milestone links from other screens arrive as ?project=<id>.
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState<string | null>(params.get('project'));
 
   if (!user) return null;
   if (projects.isError) return <ErrorState title="We couldn’t load the projects" onRetry={() => void projects.refetch()} />;
@@ -148,9 +153,38 @@ function ProjectRow({ row, expanded, onToggle }: { row: Row; expanded: boolean; 
           <ClientCell projectId={project.id} data={client} />
           <BlockerCell projectId={project.id} data={team} />
           <AttentionCard project={project} />
+          <RoadmapCard projectId={project.id} />
         </div>
       )}
     </li>
+  );
+}
+
+/** Milestones of one project on its own timeline (start to target end). Read-only here: progress comes from each milestone's linked tasks, and a milestone is complete once all of them are done. */
+function RoadmapCard({ projectId }: { projectId: string }) {
+  const { t } = usePrefs();
+  const roadmap = useProjectRoadmap(projectId);
+  return (
+    <div className="ph-panel ph-roadmap">
+      <strong className="ph-name">{t('Milestones')}</strong>
+      {roadmap.isPending ? (
+        <span className="ph-sub">{t('Loading…')}</span>
+      ) : roadmap.isError ? (
+        <span className="ph-sub">{t('We couldn’t load the roadmap')}</span>
+      ) : (
+        <>
+          <ProjectProgress r={roadmap.data} />
+          <Timeline r={roadmap.data} />
+          <ul className="ms-legend">
+            <li><i className="key blue" />{t('Completed share')}</li>
+            <li><i className="key" />{t('Remaining work')}</li>
+            <li><i className="key blue dia" />{t('Milestone reached')}</li>
+            <li><i className="key dia" />{t('Milestone ahead')}</li>
+            <li><i className="key line" />{t('Today')}</li>
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 

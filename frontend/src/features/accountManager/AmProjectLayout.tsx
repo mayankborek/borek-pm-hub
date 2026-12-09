@@ -43,7 +43,7 @@ function Switcher({ current, projects }: { current: ClientProject; projects: Cli
   );
 }
 
-/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Backlog / Board / Change Requests / Milestones / Reports / Stakeholders tabs. */
+/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Backlog / Board / Change Requests / Reports / Stakeholders tabs. */
 export function AmProjectLayout() {
   const { projectId } = useParams();
   const { t } = usePrefs();
@@ -65,7 +65,6 @@ export function AmProjectLayout() {
     [paths.amProject(project.id), 'Overview', true],
     [paths.amBacklog(project.id), 'Backlog'],
     [paths.amBoard(project.id), 'Board'],
-    [paths.amMilestones(project.id), 'Milestones'],
     [paths.amReports(project.id), 'Reports'],
     [paths.amStakeholders(project.id), 'Stakeholders'],
   ];

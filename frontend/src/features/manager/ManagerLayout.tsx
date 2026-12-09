@@ -21,7 +21,6 @@ function titleFor(pathname: string) {
   if (pathname === paths.managerMyTasks) return 'My tasks';
   if (/^\/manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
   if (/^\/manager\/projects\/[^/]+\/reports\/[^/]+\/?$/.test(pathname)) return 'Report details';
-  if (/^\/manager\/projects\/[^/]+\/milestones\/?$/.test(pathname)) return 'Milestones';
   if (/^\/manager\/projects\/[^/]+\/reports\/?$/.test(pathname)) return 'Reports';
   if (/^\/manager\/projects\/[^/]+\/stakeholders\/?$/.test(pathname)) return 'Stakeholders';
   if (/^\/manager\/projects\/[^/]+\/change-requests\/?$/.test(pathname)) return 'Change Requests';
