@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action
 from app.change_requests import service
-from app.change_requests.models import ChangeRequestStatus
+from app.change_requests.models import ChangeRequestSize, ChangeRequestStatus
 from app.change_requests.schemas import (
     AttachmentOut,
     ChangeRequestCreate,
@@ -24,11 +24,53 @@ from app.change_requests.schemas import (
     ChangeRequestVersion,
     CommentCreate,
     CommentOut,
+    PortfolioChangeRequestListOut,
+    PortfolioChangeRequestOut,
+    ProjectRef,
 )
+from app.common.validation import PageParam, PageSizeParam
 from app.core.database import SessionDep
 from app.projects.service import authorize
 
 router = APIRouter(prefix="/projects/{project_id}/change-requests", tags=["change requests"])
+all_router = APIRouter(prefix="/change-requests", tags=["change requests"])
+
+
+@all_router.get("", response_model=PortfolioChangeRequestListOut)
+async def list_all_change_requests(
+    user: CurrentUser,
+    session: SessionDep,
+    status: ChangeRequestStatus | None = None,
+    size: ChangeRequestSize | None = None,
+    project_id: uuid.UUID | None = None,
+    q: Annotated[
+        str | None, Query(max_length=200, description="Code, title or project name/code.")
+    ] = None,
+    page: PageParam = 1,
+    page_size: PageSizeParam = 50,
+) -> PortfolioChangeRequestListOut:
+    """Read only: the change requests of all your projects in one table (Manager: all; Account
+    Manager: their clients' projects; PM: the projects they lead; others none), newest first,
+    each with its project, size, status, delivery and impact. `counts` and `waiting` (pending +
+    in review) are over all of them, before the filters. Changes happen inside each project."""
+    rows, counts = await service.list_all(
+        session, user, status=status, size=size, project_id=project_id, q=q
+    )
+    shown = rows[(page - 1) * page_size : page * page_size]
+    outs = await service.requests_out(session, [r for r, _ in shown])
+    return PortfolioChangeRequestListOut(
+        items=[
+            PortfolioChangeRequestOut(
+                **out.model_dump(), project=ProjectRef(id=p.id, code=p.code, name=p.name)
+            )
+            for out, (_, p) in zip(outs, shown, strict=True)
+        ],
+        total=len(rows),
+        page=page,
+        page_size=page_size,
+        counts=counts,
+        waiting=counts["pending"] + counts["in_review"],
+    )
 
 
 @router.get("", response_model=ChangeRequestListOut)
@@ -81,7 +123,8 @@ async def update_change_request(
     session: SessionDep,
 ) -> ChangeRequestOut:
     """While open (pending or in review): correct it and fill in the impact (409
-    CHANGE_REQUEST_CLOSED once decided)."""
+    CHANGE_REQUEST_CLOSED once decided). `size` (major / medium / minor) can also be set after
+    the decision, alone."""
     await authorize(session, user, project_id, Action.CHANGE_REQUEST_DECIDE, writable=True)
     request = await service.update_request(session, user, project_id, request_id, body)
     return (await service.requests_out(session, [request]))[0]

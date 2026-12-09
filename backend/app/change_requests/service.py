@@ -23,6 +23,7 @@ from app.change_requests.models import (
     ChangeRequest,
     ChangeRequestAttachment,
     ChangeRequestComment,
+    ChangeRequestSize,
     ChangeRequestStatus,
 )
 from app.change_requests.schemas import (
@@ -40,6 +41,7 @@ from app.core.errors import AppError
 from app.milestones.models import Milestone
 from app.notifications import events as notifications
 from app.organisations.schemas import PersonBrief
+from app.projects.membership import overview_project_ids
 from app.projects.models import Project
 from app.tasks.details import content_type_for, store_upload
 from app.tasks.models import Task, WorkflowStatus
@@ -151,6 +153,7 @@ async def requests_out(
                 impact_effort_value=r.impact_effort_value,
                 impact_effort_unit=r.impact_effort_unit,
                 impact_scope=r.impact_scope,
+                size=ChangeRequestSize(r.size) if r.size else None,
                 decision_note=r.decision_note,
                 decided_by=person(r.decided_by),
                 decided_at=r.decided_at,
@@ -215,6 +218,52 @@ async def list_requests(
     if q and q.strip():
         needle = q.strip().casefold()
         rows = [r for r in rows if needle in r.code.casefold() or needle in r.title.casefold()]
+    return rows, counts
+
+
+async def list_all(
+    session: AsyncSession,
+    user: User,
+    *,
+    status: ChangeRequestStatus | None,
+    size: ChangeRequestSize | None,
+    project_id: uuid.UUID | None,
+    q: str | None,
+) -> tuple[list[tuple[ChangeRequest, Project]], dict[str, int]]:
+    """Change requests of the user's overview projects (Manager: all; Account Manager: their
+    clients'; PM: the projects they lead), not archived, newest first; counts are over all of
+    them, before the filters."""
+    query = (
+        select(ChangeRequest, Project)
+        .join(Project, Project.id == ChangeRequest.project_id)
+        .where(Project.archived_at.is_(None))
+        .order_by(ChangeRequest.created_at.desc(), Project.code, ChangeRequest.code.desc())
+    )
+    scope = overview_project_ids(user)
+    if scope is not None:
+        query = query.where(Project.id.in_(scope))
+    rows = [(r, p) for r, p in (await session.execute(query)).all()]
+    per_status: Counter[str] = Counter(r.status for r, _ in rows)
+    counts = {
+        "total": len(rows),
+        **{s.value: per_status.get(s.value, 0) for s in ChangeRequestStatus},
+    }
+    if status is not None:
+        rows = [(r, p) for r, p in rows if r.status == status.value]
+    if size is not None:
+        rows = [(r, p) for r, p in rows if r.size == size.value]
+    if project_id is not None:
+        rows = [(r, p) for r, p in rows if p.id == project_id]
+    if q and q.strip():
+        needle = q.strip().casefold()
+        rows = [
+            (r, p)
+            for r, p in rows
+            if needle in r.code.casefold()
+            or needle in r.title.casefold()
+            or needle in p.name.casefold()
+            or needle in p.code.casefold()
+        ]
     return rows, counts
 
 
@@ -289,11 +338,12 @@ async def update_request(
     data: ChangeRequestUpdate,
 ) -> ChangeRequest:
     request = await get_request(session, project_id, request_id)
-    if request.status not in OPEN:
+    changes = data.model_dump(exclude={"version"}, exclude_unset=True)
+    # Once decided only the size may still change (it classifies the request, Rina 09.12.2026).
+    if request.status not in OPEN and set(changes) - {"size"}:
         raise _closed()
     if data.version != request.version:
         raise _version_conflict()
-    changes = data.model_dump(exclude={"version"}, exclude_unset=True)
     if changes.get("milestone_id"):
         await _check_milestone(session, project_id, changes["milestone_id"], for_client=False)
     milestone_id = changes.get("milestone_id", request.milestone_id)

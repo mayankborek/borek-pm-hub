@@ -4,7 +4,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.change_requests.models import ChangeRequestStatus
+from app.change_requests.models import ChangeRequestSize, ChangeRequestStatus
 from app.common.enums import ImpactUnit
 from app.common.validation import check_date, clean_optional_text, clean_text
 from app.organisations.schemas import PersonBrief
@@ -91,6 +91,11 @@ class ChangeRequestUpdate(BaseModel):
     )
     impact_effort_unit: ImpactUnit | None = None
     impact_scope: str | None = None
+    size: ChangeRequestSize | None = Field(
+        default=None,
+        description="major / medium / minor; null clears it. The only field that can still "
+        "change after the decision.",
+    )
 
     @field_validator("title")
     @classmethod
@@ -146,6 +151,9 @@ class ChangeRequestOut(BaseModel):
     impact_effort_value: int | None
     impact_effort_unit: ImpactUnit | None
     impact_scope: str | None
+    size: ChangeRequestSize | None = Field(
+        default=None, description="major / medium / minor; null = not sized yet."
+    )
     decision_note: str | None
     decided_by: PersonBrief | None
     decided_at: datetime | None
@@ -218,3 +226,29 @@ class AttachmentOut(BaseModel):
     size_bytes: int
     uploaded_by: PersonBrief
     created_at: datetime
+
+
+# --- all projects (Rina 09.12.2026: consolidated, read-only table) ------------------------------
+
+
+class ProjectRef(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+class PortfolioChangeRequestOut(ChangeRequestOut):
+    project: ProjectRef
+
+
+class PortfolioChangeRequestListOut(BaseModel):
+    items: list[PortfolioChangeRequestOut] = Field(description="Newest first.")
+    total: int = Field(description="Requests matching the filters (all pages).")
+    page: int
+    page_size: int
+    counts: dict[str, int] = Field(
+        description="Requests per status and `total` over all your projects, unfiltered."
+    )
+    waiting: int = Field(
+        description="Still waiting for a decision (pending + in review), unfiltered."
+    )
