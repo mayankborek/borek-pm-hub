@@ -17,6 +17,7 @@ import {
   type ClientStatusData,
   type TeamBlockerData,
 } from './portfolioHealthApi';
+import { AttentionSection } from './AttentionSection';
 import { ClientTeamSection } from './ClientTeamSection';
 import './portfolioHealth.css';
 
@@ -90,6 +91,7 @@ export function PortfolioHealthPage() {
         <p className="page-desc">{t('Client sentiment, blockers and team coverage across your projects.')}</p>
       </div>
 
+      <AttentionSection projects={items} />
       <ClientTeamSection projects={items} />
 
       <div className="ph-card">
@@ -231,7 +233,7 @@ function BlockerCell({ projectId, data }: { projectId: string; data: TeamBlocker
   );
 }
 
-function EditDialog({ title, error, busy, onSubmit, onClose, children }: { title: string; error: string; busy: boolean; onSubmit: () => void; onClose: () => void; children: ReactNode }) {
+export function EditDialog({ title, error, busy, onSubmit, onClose, children }: { title: string; error: string; busy: boolean; onSubmit: () => void; onClose: () => void; children: ReactNode }) {
   const { t } = usePrefs();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

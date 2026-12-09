@@ -55,3 +55,17 @@ td > .pill + .ph-sub { margin-top: 6px; }
 .ph-kpi strong { font-size: var(--fs-20, 20px); font-weight: 600; }
 .ph-kpi-warn { color: var(--danger, #c0392b); }
 .ph-concerns { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+
+/* Attention items: one card per project */
+.ph-att-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; padding: 0 20px 20px; }
+.ph-att { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.ph-att > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ph-att > p { margin: 0; }
+.ph-att ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.ph-att li { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ph-att li:first-child { padding-top: 0; border-top: 0; }
+.ph-att-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.ph-att-actions { display: flex; gap: 16px; }
+.ph-att-done { opacity: .5; }
+.ph-edit:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
+.ph-att .ph-note { display: block; -webkit-line-clamp: unset; font-size: var(--fs-13); }
