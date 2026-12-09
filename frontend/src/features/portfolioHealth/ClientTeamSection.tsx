@@ -31,15 +31,16 @@ const initials = (name: string) =>
 
 /**
  * Client & Team Management: how happy each client is, and who is on each project with any blocker the team raised.
- * Read-only overview of every project the role can see; the lead PM edits the boards in the project list above.
+ * Read-only overview of every project the role can see. Internal projects have no client, so `showClient` is off for them.
  */
-export function ClientTeamSection({ rows }: { rows: HealthRow[] }) {
+export function ClientTeamSection({ rows, showClient = true }: { rows: HealthRow[]; showClient?: boolean }) {
   const { t } = usePrefs();
   if (rows.length === 0) return null;
   const pending = (b: Board) => (b.client.isError || b.team.isError ? t('No access to this status board.') : t('Loading…'));
 
   return (
     <>
+      {showClient && (
       <section className="ph-card" aria-labelledby="ph-client-title">
         <h2 id="ph-client-title">{t('Client management')}</h2>
         <p className="ph-card-sub">{t('How happy each client is right now: Happy, Neutral or At risk, with the reason.')}</p>
@@ -56,6 +57,7 @@ export function ClientTeamSection({ rows }: { rows: HealthRow[] }) {
           })}
         </ul>
       </section>
+      )}
 
       <section className="ph-card" aria-labelledby="ph-team-title">
         <h2 id="ph-team-title">{t('Team management')}</h2>

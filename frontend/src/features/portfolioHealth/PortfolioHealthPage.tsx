@@ -99,7 +99,7 @@ export function PortfolioHealthPage() {
         })}
       </div>
 
-      <ClientTeamSection rows={shown} />
+      <ClientTeamSection rows={shown} showClient={type === 'external'} />
 
       <PortfolioRoadmap type={type} week={week} initialOpen={params.get('project')} />
     </section>
