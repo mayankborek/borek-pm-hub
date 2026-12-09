@@ -293,6 +293,9 @@ async def test_each_row_explains_its_verdict(client: httpx.AsyncClient, world: W
     assert red["client"]["updated_by"]["id"] == str(world.lead.id)
     assert red["team"]["stale"] is True and red["team"]["updated_by"] is None
     assert red["next_milestone"]["code"] == "M-01"
+    # only a milestone: the timeline is its date, no phase
+    due = red["next_milestone"]["due_date"]
+    assert (red["timeline_start"], red["timeline_end"], red["current_phase"]) == (due, due, None)
     assert red["client_organisation"]["name"] == "Acme"
     assert [p["id"] for p in red["leads"]] == [str(world.lead.id)]
 

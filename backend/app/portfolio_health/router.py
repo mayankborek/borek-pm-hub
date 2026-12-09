@@ -16,14 +16,15 @@ import uuid
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action, require
 from app.common.enums import BlockedCategory, ProjectType
 from app.common.validation import PageParam, PageSizeParam
 from app.core.database import SessionDep
-from app.portfolio_health import overview, roadmap, service
+from app.milestones import service as milestones
+from app.portfolio_health import overview, pdf, roadmap, service
 from app.portfolio_health.schemas import (
     BlockedTasksOut,
     ClientStatusOut,
@@ -161,4 +162,32 @@ async def portfolio_blocked_tasks(
         category=category,
         page=page,
         page_size=page_size,
+    )
+
+
+@portfolio_router.get(
+    "/pdf",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The Portfolio overview as a PDF (A4 landscape)",
+            "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
+async def portfolio_health_pdf(
+    user: CurrentUser, session: SessionDep, type: TypeFilter = None
+) -> Response:
+    """The Project Health page as a PDF (BE-08), for the same projects as `GET
+    /portfolio-health` (Manager: all; Account Manager: their clients'; PM: the ones they lead):
+    summary, projects and health (worst first, with reasons), roadmap table, client and team
+    management, on-hold tasks, open attention items, change requests. No money. Figures are
+    today's. File `portfolio-overview-YYYY-MM-DD.pdf`. Developers, Clients and Admins: 403."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    content = await pdf.overview_pdf(session, user, project_type=type)
+    name = f"portfolio-overview-{milestones.today().isoformat()}.pdf"
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )

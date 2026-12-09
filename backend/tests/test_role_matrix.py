@@ -615,6 +615,7 @@ def cases(w: World) -> list[Case]:
         Case("GET", "/portfolio-health/roadmap", everywhere(OVERVIEW)),
         Case("GET", "/portfolio-health", everywhere(OVERVIEW)),  # BE-06 overview + health
         Case("GET", "/portfolio-health/blocked-tasks", everywhere(OVERVIEW)),
+        Case("GET", "/portfolio-health/pdf", everywhere(OVERVIEW)),  # BE-08
         # all change requests (Rina 09.12): same access and rows
         Case("GET", "/change-requests", everywhere(OVERVIEW)),
         Case("GET", "/manager/dashboard", everywhere({"manager"} | ACCOUNT_MANAGERS)),
