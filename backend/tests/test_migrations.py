@@ -387,3 +387,99 @@ def test_existing_milestones_keep_their_state_with_0043(test_db_url: str) -> Non
         asyncio.run(_run(test_db_url, wipe))
     assert rows == [("M-01", True, False), ("M-02", False, False)]
     assert open_auto == "rejected"
+
+
+def test_the_backfill_completes_milestones_whose_tasks_are_all_done(test_db_url: str) -> None:
+    """0044: open milestones whose (not archived) linked tasks are all done are completed
+    automatically, by the last task's assignee at its done time, audited; the rest is left
+    alone; downgrading reopens exactly those."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE audit_events, tasks, milestones, project_statuses, projects, users CASCADE"
+    pm, dev = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
+    project = "00000000-0000-4000-8000-0000000000b1"
+    done, todo = "00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2"
+    ms = {code: f"00000000-0000-4000-8000-0000000000d{n}" for n, code in enumerate("ABCDE", 1)}
+
+    def task(n: int, milestone: str, status: str, finished: str | None, archived: bool) -> str:
+        return (
+            f"('{project}', 'P-{n}', 't', '{status}', '{pm}', '{pm}', '{dev}', '{ms[milestone]}', "
+            f"{f"'{finished}'" if finished else 'NULL'}, {'now()' if archived else 'NULL'})"
+        )
+
+    command.downgrade(config, "0043")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                "ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only",
+                wipe,
+                "ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only",
+                "INSERT INTO users (id, name, email, global_role) VALUES "
+                f"('{pm}', 'P', 'p@x', 'pm'), ('{dev}', 'D', 'd@x', 'developer')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO project_statuses (id, project_id, name, category, position) VALUES "
+                f"('{done}', '{project}', 'Done', 'done', 2), "
+                f"('{todo}', '{project}', 'To do', 'todo', 1)",
+                "INSERT INTO milestones (id, project_id, code, name, due_date, created_by, "
+                "completed_at, completed_by) VALUES "
+                + ", ".join(
+                    f"('{ms[c]}', '{project}', 'M-{c}', '{c}', '2026-12-31', '{pm}', "
+                    + ("now(), " + f"'{pm}')" if c == "D" else "NULL, NULL)")
+                    for c in "ABCDE"
+                ),
+                "INSERT INTO tasks (project_id, key, title, status_id, created_by, reporter_id, "
+                "assignee_id, milestone_id, completed_at, archived_at) VALUES "
+                + ", ".join(
+                    [
+                        task(1, "A", done, "2026-12-01T09:00:00Z", False),
+                        task(2, "A", done, "2026-12-05T09:00:00Z", False),
+                        task(3, "B", done, "2026-12-01T09:00:00Z", False),
+                        task(4, "B", todo, None, False),
+                        task(5, "D", todo, None, False),
+                        task(6, "E", done, "2026-12-02T09:00:00Z", False),
+                        task(7, "E", todo, None, True),
+                    ]
+                ),
+            )
+        )
+        command.upgrade(config, "0044")
+        after = asyncio.run(
+            _run(
+                test_db_url,
+                "SELECT code, completed_at IS NOT NULL, auto_completed, completed_by::text, "
+                "completed_at = '2026-12-05T09:00:00Z' FROM milestones ORDER BY code",
+                "SELECT count(*) FROM audit_events WHERE action = 'milestone.completed' "
+                "AND after ->> 'backfill' = 'true'",
+            )
+        )
+        command.downgrade(config, "0043")
+        reopened = asyncio.run(
+            _run(test_db_url, "SELECT code, completed_at IS NOT NULL FROM milestones ORDER BY code")
+        )[0]
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(
+            _run(
+                test_db_url,
+                "ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only",
+                wipe,
+                "ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only",
+            )
+        )
+    milestones, audited = after
+    assert milestones == [
+        ("M-A", True, True, dev, True),  # both tasks done: the later one's time and assignee
+        ("M-B", False, False, None, None),  # one task still open
+        ("M-C", False, False, None, None),  # no tasks
+        ("M-D", True, False, pm, False),  # reached by the PM before: untouched
+        ("M-E", True, True, dev, False),  # the open task is archived, so it does not count
+    ]
+    assert audited == [(2,)]
+    assert reopened == [
+        ("M-A", False),
+        ("M-B", False),
+        ("M-C", False),
+        ("M-D", True),
+        ("M-E", False),
+    ]
