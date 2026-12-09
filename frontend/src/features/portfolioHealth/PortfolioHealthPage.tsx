@@ -18,8 +18,7 @@ import {
   type ProjectRef,
   type TeamBlockerData,
 } from './portfolioHealthApi';
-import { AttentionSection } from './AttentionSection';
-import { ClientTeamSection } from './ClientTeamSection';
+import { AttentionCard } from './AttentionSection';
 import './portfolioHealth.css';
 
 const CLIENT_STATUS: Record<ClientStatus, { label: string; tone: Tone }> = {
@@ -36,12 +35,12 @@ const BLOCKER_STATUS: Record<BlockerStatus, { label: string; tone: Tone }> = {
 };
 
 type Filter = 'all' | 'at_risk' | 'blocker' | 'no_developer' | 'stale';
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'at_risk', label: 'Client at risk' },
-  { key: 'blocker', label: 'Blockers' },
-  { key: 'no_developer', label: 'No developer' },
-  { key: 'stale', label: 'Stale' },
+const FILTERS: { key: Filter; label: string; warn: boolean }[] = [
+  { key: 'all', label: 'All projects', warn: false },
+  { key: 'at_risk', label: 'Client at risk', warn: true },
+  { key: 'blocker', label: 'Blockers', warn: true },
+  { key: 'no_developer', label: 'No developer', warn: true },
+  { key: 'stale', label: 'Stale', warn: true },
 ];
 
 type Board = ReturnType<typeof useBoards>[number];
@@ -61,9 +60,9 @@ const matchesFilter = (b: Board, f: Filter) => {
 };
 
 /**
- * Portfolio Health tab, shared by the PM, Manager and Account Manager shells (each mounts it at its own URL).
- * One row per project with its client status and blockers. Only the PM who leads a project edits its board:
- * the server says so per project (`can_edit`), so everyone else sees it read-only.
+ * Project Health, shared by the PM, Manager and Account Manager shells (each mounts it at its own URL).
+ * Clickable counts filter the project list; a project opens to its client status, blockers and attention items.
+ * Only the PM who leads a project edits its board: the server says so per project (`can_edit`), so everyone else sees it read-only.
  */
 export function PortfolioHealthPage() {
   const { user } = useAuth();
@@ -74,10 +73,11 @@ export function PortfolioHealthPage() {
   const boards = useBoards(items.map((p) => p.id));
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
 
   if (!user) return null;
   if (projects.isError) return <ErrorState title="We couldn’t load the projects" onRetry={() => void projects.refetch()} />;
-  if (!projects.data) return <LoadingState title="Loading portfolio health" />;
+  if (!projects.data) return <LoadingState title="Loading project health" />;
 
   const needle = q.trim().toLowerCase();
   const rows: Row[] = items
@@ -88,124 +88,112 @@ export function PortfolioHealthPage() {
 
   return (
     <section className="ph">
-      <div className="ph-head">
-        <h1 className="page-title">{t('Portfolio Health')}</h1>
-        <p className="page-desc">{t('Client sentiment, blockers and team coverage across your projects.')}</p>
+      <h1 className="page-title">{t('Project Health')}</h1>
+
+      <div className="ph-kpis" role="group" aria-label={t('Filter projects')}>
+        {FILTERS.map((f) => {
+          const n = count(f.key);
+          return (
+            <button key={f.key} type="button" className={`ph-kpi${filter === f.key ? ' on' : ''}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+              <strong className={f.warn && n > 0 ? 'ph-kpi-warn' : undefined}>{n}</strong>
+              <span>{t(f.label)}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <AttentionSection projects={items} />
-      <ClientTeamSection projects={items} />
+      <input type="search" className="input ph-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search by name or code')} aria-label={t('Search projects')} />
 
-      <div className="ph-card">
-        <h3>
-          {t('Project health')} <small>{t('{n} projects', { n: items.length })}</small>
-        </h3>
-        <div className="ph-bar">
-          <div className="ph-tabs" role="tablist" aria-label={t('Filter projects')}>
-            {FILTERS.map((f) => (
-              <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} className={filter === f.key ? 'on' : undefined} onClick={() => setFilter(f.key)}>
-                {t(f.label)} <span>{count(f.key)}</span>
-              </button>
-            ))}
-          </div>
-          <input type="search" className="input ph-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search by name or code')} aria-label={t('Search projects')} />
-        </div>
-
-        {items.length === 0 ? (
-          <EmptyState title="No projects yet" />
-        ) : shown.length === 0 ? (
-          <EmptyState title="Nothing matches" text="Choose another filter or search." />
-        ) : (
-          <div className="ph-scroll">
-            <table className="ph-table">
-              <thead>
-                <tr>
-                  <th>{t('Project')}</th>
-                  <th>{t('Client status')}</th>
-                  <th>{t('Blockers')}</th>
-                  <th>{t('Team')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => (
-                  <ProjectRow key={r.project.id} row={r} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {items.length === 0 ? (
+        <EmptyState title="No projects yet" />
+      ) : shown.length === 0 ? (
+        <EmptyState title="Nothing matches" text="Choose another filter or search." />
+      ) : (
+        <ul className="ph-list">
+          {shown.map((r) => (
+            <ProjectRow key={r.project.id} row={r} expanded={open === r.project.id} onToggle={() => setOpen(open === r.project.id ? null : r.project.id)} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
-function ProjectRow({ row }: { row: Row }) {
+function ProjectRow({ row, expanded, onToggle }: { row: Row; expanded: boolean; onToggle: () => void }) {
   const { t } = usePrefs();
   const { project, board } = row;
   const client = board.client.data;
   const team = board.team.data;
   const failed = board.client.isError || board.team.isError;
   return (
-    <tr>
-      <td>
-        <strong className="ph-name">{project.name}</strong>
-        <span className="ph-sub">{project.code}</span>
-      </td>
-      {client && team ? (
-        <>
+    <li className={`ph-row${expanded ? ' open' : ''}`}>
+      <button type="button" className="ph-row-head" aria-expanded={expanded} onClick={onToggle}>
+        <span className="ph-row-name">
+          <strong className="ph-name">{project.name}</strong>
+          <span className="ph-sub">{project.code}</span>
+        </span>
+        {client && team ? (
+          <span className="ph-row-pills">
+            <Pill tone={CLIENT_STATUS[client.client_status].tone}>{t(CLIENT_STATUS[client.client_status].label)}</Pill>
+            <Pill tone={BLOCKER_STATUS[team.blocker_status].tone}>{t(BLOCKER_STATUS[team.blocker_status].label)}</Pill>
+            {team.no_developer && <Pill tone="risk">{t('No developer')}</Pill>}
+          </span>
+        ) : (
+          <span className="ph-sub">{failed ? t('No access to this status board.') : t('Loading…')}</span>
+        )}
+        <span className="ph-chev" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+      </button>
+      {expanded && client && team && (
+        <div className="ph-detail">
           <ClientCell projectId={project.id} data={client} />
           <BlockerCell projectId={project.id} data={team} />
-          <td>
-            <strong className="ph-name">{t(team.members.length === 1 ? '{n} member' : '{n} members', { n: team.members.length })}</strong>
-            {team.no_developer ? <Pill tone="risk">No developer</Pill> : <span className="ph-sub">{t('Developer assigned')}</span>}
-          </td>
-        </>
-      ) : (
-        <td colSpan={3} className="ph-sub">
-          {failed ? t('No access to this status board.') : t('Loading…')}
-        </td>
+          <AttentionCard project={project} />
+        </div>
       )}
-    </tr>
+    </li>
   );
 }
 
 function Stamp({ at, by, stale }: { at: string | null; by: string | null; stale: boolean }) {
   const { t } = usePrefs();
+  if (!at && !stale) return null;
   return (
     <span className="ph-sub">
-      {at ? t('Updated {date} by {name}', { date: new Date(at).toLocaleDateString(), name: by ?? '' }) : t('Never updated')}
+      {at ? t('Updated {date} by {name}', { date: new Date(at).toLocaleDateString(), name: by ?? '' }) : null}
       {stale && <b className="ph-stale">{t('Stale')}</b>}
     </span>
   );
 }
 
-function StatusCell({ pill, text, empty, stamp, canEdit, editLabel, onEdit }: { pill: ReactNode; text: string | null; empty: string; stamp: ReactNode; canEdit: boolean; editLabel: string; onEdit: () => void }) {
+function StatusCell({ title, pill, text, stamp, canEdit, editLabel, onEdit }: { title: string; pill: ReactNode; text: string | null; stamp: ReactNode; canEdit: boolean; editLabel: string; onEdit: () => void }) {
   const { t } = usePrefs();
   return (
-    <td>
-      <div className="ph-status">
+    <div className="ph-panel">
+      <div className="ph-panel-head">
+        <strong className="ph-name">{t(title)}</strong>
         {pill}
-        <span className={text ? 'ph-note' : 'ph-note ph-sub'}>{text || t(empty)}</span>
-        {stamp}
-        {canEdit && (
-          <button type="button" className="ph-edit" onClick={onEdit}>
-            {t(editLabel)}
-          </button>
-        )}
       </div>
-    </td>
+      {text && <p className="ph-note">{text}</p>}
+      {stamp}
+      {canEdit && (
+        <button type="button" className="ph-edit" onClick={onEdit}>
+          {t(editLabel)}
+        </button>
+      )}
+    </div>
   );
 }
 
 function ClientCell({ projectId, data }: { projectId: string; data: ClientStatusData }) {
+  const { t } = usePrefs();
   const [editing, setEditing] = useState(false);
   const { label, tone } = CLIENT_STATUS[data.client_status];
   return (
     <>
       <StatusCell
-        pill={<Pill tone={tone}>{label}</Pill>}
+        title="Client"
+        pill={<Pill tone={tone}>{t(label)}</Pill>}
         text={data.client_reason}
-        empty="No reason given"
         stamp={<Stamp at={data.updated_at} by={data.updated_by?.name ?? null} stale={data.stale} />}
         canEdit={data.can_edit}
         editLabel="Update client status"
@@ -217,14 +205,15 @@ function ClientCell({ projectId, data }: { projectId: string; data: ClientStatus
 }
 
 function BlockerCell({ projectId, data }: { projectId: string; data: TeamBlockerData }) {
+  const { t } = usePrefs();
   const [editing, setEditing] = useState(false);
   const { label, tone } = BLOCKER_STATUS[data.blocker_status];
   return (
     <>
       <StatusCell
-        pill={<Pill tone={tone}>{label}</Pill>}
+        title="Blockers"
+        pill={<Pill tone={tone}>{t(label)}</Pill>}
         text={data.blocker_note}
-        empty="No note"
         stamp={<Stamp at={data.updated_at} by={data.updated_by?.name ?? null} stale={data.stale} />}
         canEdit={data.can_edit}
         editLabel="Update blockers"

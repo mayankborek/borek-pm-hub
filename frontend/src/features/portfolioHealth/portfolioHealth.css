@@ -1,36 +1,34 @@
-/* Portfolio Health: built on the global theme tokens so it follows light/dark in the PM, Manager and Account Manager shells.
-   Same shape as the Change Requests roll-up: page heading, one card with a count, filter tabs and search, then a table. */
+/* Project Health: built on the global theme tokens so it follows light/dark in the PM, Manager and Account Manager shells. */
 .ph { display: flex; flex-direction: column; gap: 20px; color: var(--ink); }
-.ph-head { display: flex; flex-direction: column; gap: 4px; }
-.ph-head .page-title { margin: 0; }
 
-.ph-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.ph-card > h3 { margin: 0; padding: 18px 20px 12px; font-size: var(--fs-16); font-weight: 600; }
-.ph-card > h3 small { margin-left: 8px; font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+.ph-search { width: 280px; max-width: 100%; }
 
-.ph-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px 16px; }
-.ph-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.ph-tabs button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-13); cursor: pointer; }
-.ph-tabs button span { color: var(--muted); }
-.ph-tabs button.on { background: var(--btn-primary); border-color: var(--btn-primary); color: #fff; font-weight: 500; }
-.ph-tabs button.on span { color: #fff; }
-.ph-tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-.ph-search { width: 260px; max-width: 100%; }
+/* Clickable counts that filter the list */
+.ph-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.ph-kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-13); text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.ph-kpi strong { font-size: 24px; font-weight: 600; line-height: 1.1; }
+.ph-kpi:hover { border-color: var(--btn-primary); }
+.ph-kpi.on { border-color: var(--btn-primary); box-shadow: inset 0 0 0 1px var(--btn-primary); }
+.ph-kpi:focus-visible, .ph-row-head:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.ph-kpi-warn { color: var(--danger, #c0392b); }
 
-.ph-scroll { overflow-x: auto; }
-.ph-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: var(--fs-13); }
-.ph-table th { padding: 12px 20px; background: var(--surface-2); text-align: left; font-size: var(--fs-11); font-weight: 600; color: var(--muted); }
-.ph-table td { padding: 16px 20px; border-top: 1px solid var(--line); vertical-align: top; }
-.ph-table th:first-child, .ph-table td:first-child { width: 20%; }
-.ph-table td:last-child { width: 16%; }
+/* Project list: a row opens to its details */
+.ph-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.ph-row { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.ph-row.open { border-color: var(--btn-primary); }
+.ph-row-head { width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ph-row-head:hover { background: var(--surface-2); }
+.ph-row-name { flex: 1; min-width: 0; }
+.ph-row-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ph-chev { color: var(--muted); }
+.ph-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; padding: 4px 16px 16px; }
+.ph-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.ph-panel-head { display: flex; align-items: center; gap: 8px; }
 
 .ph-name { display: block; font-weight: 600; color: var(--ink); }
 .ph-sub { display: block; margin-top: 2px; font-size: var(--fs-11); color: var(--muted); }
-td > .pill + .ph-sub { margin-top: 6px; }
-.ph-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .ph-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-note.ph-sub { margin: 0; }
-.ph-status .ph-sub { margin-top: 0; }
 .ph-stale { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--warn-bg); color: var(--ink); font-size: var(--fs-10); font-weight: 600; }
 .ph-edit { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: var(--fs-12); font-weight: 500; cursor: pointer; }
 .ph-edit:hover { text-decoration: underline; }
@@ -47,18 +45,10 @@ td > .pill + .ph-sub { margin-top: 6px; }
 .ph-dialog footer { display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ph-dialog footer .btn { height: 36px; padding: 0 20px; }
 
-@media (max-width: 700px) { .ph-search { width: 100%; } }
+@media (max-width: 700px) { .ph-search { width: 100%; } .ph-row-head { flex-wrap: wrap; } }
 
-/* Client & Team Management (mock data) */
-.ph-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; padding: 0 20px 16px; }
-.ph-kpi { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
-.ph-kpi strong { font-size: var(--fs-20, 20px); font-weight: 600; }
-.ph-kpi-warn { color: var(--danger, #c0392b); }
-.ph-concerns { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-
-/* Attention items: one card per project */
-.ph-att-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; padding: 0 20px 20px; }
-.ph-att { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+/* Attention items of the open project */
+.ph-att { align-items: stretch; }
 .ph-att > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ph-att > p { margin: 0; }
 .ph-att ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }

@@ -17,7 +17,7 @@ function titleFor(pathname: string) {
   if (pathname.startsWith(paths.managerProfile)) return 'Profile';
   if (pathname === paths.managerTeam) return 'Team';
   if (pathname === paths.managerAllChangeRequests) return 'Change Requests';
-  if (pathname === paths.managerPortfolioHealth) return 'Portfolio Health';
+  if (pathname === paths.managerPortfolioHealth) return 'Project Health';
   if (pathname === paths.managerMyTasks) return 'My tasks';
   if (/^\/manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
   if (/^\/manager\/projects\/[^/]+\/reports\/[^/]+\/?$/.test(pathname)) return 'Report details';
@@ -46,7 +46,7 @@ export function ManagerLayout() {
             <NavLink to={paths.managerHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
             <NavLink to={paths.managerProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
             <NavLink to={paths.managerTeam} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Team')}</NavLink>
-            <NavLink to={paths.managerPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Portfolio Health')}</NavLink>
+            <NavLink to={paths.managerPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project Health')}</NavLink>
             <NavLink to={paths.managerAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>
           </nav>
           <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />

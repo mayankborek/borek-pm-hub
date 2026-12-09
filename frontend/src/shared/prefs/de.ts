@@ -4,7 +4,7 @@ export const DE: Record<string, string> = {
   Dashboard: 'Dashboard',
   'My Work': 'Meine Arbeit',
   'Task List': 'Aufgabenliste',
-  'Portfolio Health': 'Portfolio-Status',
+  'Project Health': 'Projektzustand',
   Profile: 'Profil',
   'Project Overview': 'Projektübersicht',
   'Create Project': 'Projekt erstellen',
@@ -1733,5 +1733,5 @@ export const DE: Record<string, string> = {
   'Update client status': 'Kundenstatus aktualisieren',
   'Update blockers': 'Blocker aktualisieren',
   'We couldn’t load the projects': 'Die Projekte konnten nicht geladen werden',
-  'Loading portfolio health': 'Portfolio-Status wird geladen',
+  'Loading project health': 'Projektzustand wird geladen',
 };

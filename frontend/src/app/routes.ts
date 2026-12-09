@@ -131,5 +131,5 @@ export const navItems: NavItem[] = [
   { label: 'My Task', to: paths.myWork, roles: ['developer'], icon: '✓' },
   { label: 'Task List', to: paths.tasks, roles: ['pm'], icon: '☰' },
   { label: 'Projects', to: paths.projects, roles: ['pm'], icon: '▤' },
-  { label: 'Portfolio Health', to: paths.portfolioHealth, roles: ['pm'], icon: '◔' },
+  { label: 'Project Health', to: paths.portfolioHealth, roles: ['pm'], icon: '◔' },
 ];

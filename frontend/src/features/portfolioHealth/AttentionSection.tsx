@@ -23,25 +23,10 @@ const STATE: Record<AttentionState, { label: string; tone: Tone }> = {
   resolved: { label: 'Resolved', tone: 'neutral' },
 };
 
-/** Management attention items: one card per project. The lead PM adds, edits and resolves (max 5 open); everyone else reads. */
-export function AttentionSection({ projects }: { projects: ProjectRef[] }) {
-  const { t } = usePrefs();
-  if (projects.length === 0) return null;
-  return (
-    <div className="ph-card">
-      <h3>{t('Attention items')}</h3>
-      <div className="ph-att-grid">
-        {projects.map((p) => (
-          <AttentionCard key={p.id} project={p} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 type Editing = { item: AttentionItem } | 'new' | null;
 
-function AttentionCard({ project }: { project: ProjectRef }) {
+/** Management attention items of one project. The lead PM adds, edits and resolves (max 5 open); everyone else reads. */
+export function AttentionCard({ project }: { project: ProjectRef }) {
   const { t } = usePrefs();
   const toast = useToast();
   const { data, isError } = useAttentionItems(project.id);
@@ -56,15 +41,12 @@ function AttentionCard({ project }: { project: ProjectRef }) {
 
   const full = !!data && data.open_count >= data.limit;
   return (
-    <section className="ph-att" aria-label={project.name}>
+    <section className="ph-att ph-panel" aria-label={project.name}>
       <header>
-        <div>
-          <strong className="ph-name">{project.name}</strong>
-          <span className="ph-sub">
-            {project.code}
-            {data ? ` · ${t('{n} of {max} open', { n: data.open_count, max: data.limit })}` : ''}
-          </span>
-        </div>
+        <strong className="ph-name">
+          {t('Attention items')}
+          {data ? ` · ${data.open_count}/${data.limit}` : ''}
+        </strong>
         {data?.can_edit && (
           <button type="button" className="ph-edit" disabled={full} title={full ? t('Open items are limited to {max}', { max: data.limit }) : undefined} onClick={() => setEditing('new')}>
             {t('+ Add item')}
