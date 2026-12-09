@@ -1,5 +1,5 @@
 /* ---- Milestones (Figma "Milestones"): roadmap card and New milestone dialog ---- */
-.ms { --ms-label: 297px; --ms-row: 82.4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 29px 71px 29px 28px; color: var(--ink); }
+.ms { --ms-label: 297px; --ms-row: 82.4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 29px 28px; color: var(--ink); }
 .ms-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .ms-head h2 { margin: 0; font-size: 19px; font-weight: 600; }
 .ms-head p { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
@@ -8,36 +8,45 @@
 .ms-head .btn.primary { height: 44px; border-color: var(--ink); background: var(--btn-primary); color: #fff; font-weight: 500; font-size: 13.5px; }
 .ms-empty { margin: 32px 0; color: var(--muted); font-size: var(--fs-14); }
 
-/* Timeline follows milestones.html: 297px name column, 82.4px rows, bars 23px, 14px diamonds. */
-.ms-scroll { overflow-x: auto; }
-.ms-chart { min-width: 900px; margin-top: 29px; padding-right: 31px; }
-.ms-axis, .ms-body { display: grid; grid-template-columns: var(--ms-label) 1fr; }
-.ms-dates, .ms-track { position: relative; }
-.ms-dates { height: 60px; font-size: 12px; color: var(--muted); }
-.ms-dates span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
-.ms-dates span.first { transform: translateX(-24px); }
-.ms-dates .ms-today-label { top: 27px; color: var(--err); font-weight: 600; font-size: 11.5px; }
-.ms-names { list-style: none; margin: 0; padding: 0; }
-.ms-names li { height: var(--ms-row); padding-top: 9px; box-sizing: border-box; overflow: hidden; }
-.ms-names strong { display: block; font-size: 13.5px; font-weight: 600; }
-.ms-names span { font-size: 12px; color: var(--muted); }
-.ms-track { height: var(--ms-height); }
-.ms-grid, .ms-today { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
-.ms-today { background: var(--err); width: 2px; top: -3px; margin-left: -1px; z-index: 1; }
-.ms-row { position: absolute; left: 0; right: 0; }
-.ms-bar { position: absolute; top: 0; height: 23px; border-radius: 4px; background: var(--muted); overflow: hidden; }
+/* Timeline: one row per phase and milestone, fluid track, no horizontal scroll. Names wrap in the left column; below 560px the name stacks above its track. */
+.ms-chart { --ms-label: clamp(150px, 28%, 260px); container-type: inline-size; margin-top: 24px; }
+.ms-axis, .ms-grow { display: grid; grid-template-columns: var(--ms-label) minmax(0, 1fr); column-gap: 16px; }
+.ms-dates, .ms-gtrack { position: relative; min-width: 0; }
+.ms-dates { height: 46px; font-size: 12px; color: var(--muted); }
+.ms-dates .tick { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.ms-dates .tick.t0 { transform: none; }
+.ms-dates .tick.t4 { transform: translateX(-100%); }
+.ms-dates .ms-today-label { position: absolute; top: 22px; transform: translateX(-50%); white-space: nowrap; color: var(--err); font-weight: 600; font-size: 11.5px; }
+.ms-dates .ms-today-label.begin { transform: none; }
+.ms-dates .ms-today-label.end { transform: translateX(-100%); }
+.ms-group { border-top: 1px solid var(--line); }
+.ms-grow { align-items: center; }
+.ms-phase { min-height: 56px; padding: 8px 0; }
+.ms-mrow { min-height: 48px; padding: 6px 0; }
+.ms-gname { min-width: 0; overflow-wrap: anywhere; }
+.ms-gname strong { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.ms-gname span { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.ms-gname span.late { color: var(--err); }
+.ms-mrow .ms-gname { padding-left: 14px; }
+.ms-mrow .ms-gname strong { font-size: 13px; font-weight: 500; }
+button.ms-mark { display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.ms-mark:hover strong { text-decoration: underline; }
+button.ms-mark:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 3px; }
+.ms-gtrack { align-self: stretch; min-height: 32px; }
+.ms-grid, .ms-today { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); pointer-events: none; }
+.ms-today { background: var(--err); width: 2px; margin-left: -1px; z-index: 1; }
+.ms-bar { position: absolute; top: 50%; height: 22px; min-width: 6px; transform: translateY(-50%); border-radius: 4px; background: var(--muted); overflow: hidden; }
 .ms-bar i { display: block; height: 100%; background: var(--link); border-radius: 4px; }
-button.ms-mark { position: absolute; top: 0; padding: 0; margin: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; z-index: 2; }
-button.ms-mark:disabled { cursor: default; }
-button.ms-mark:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; }
-.ms-diamond { position: absolute; top: 4px; left: -5px; width: 14px; height: 14px; background: var(--muted); transform: rotate(45deg); border-left: 2px solid var(--surface); border-bottom: 2px solid var(--surface); box-shadow: -2px 2px 0 var(--surface); }
+.ms-diamond { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--muted); transform: rotate(45deg); border: 2px solid var(--surface); box-sizing: content-box; z-index: 2; }
 .ms-diamond.reached { background: var(--link); }
 .ms-diamond.late { background: var(--err); }
-.ms-name { position: absolute; top: calc(32px + var(--lane, 0) * 38px); left: 7px; white-space: nowrap; line-height: 1.45; }
-.ms-name.flip { left: auto; right: -7px; text-align: right; }
-.ms-name strong { display: block; font-size: 12px; font-weight: 600; color: var(--ink); }
-.ms-name span { display: block; font-size: 11px; color: var(--muted); }
-.ms-name span.late { color: var(--err); }
+@container (max-width: 560px) {
+  .ms-axis, .ms-grow { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .ms-axis-gap { display: none; }
+  .ms-mrow .ms-gname { padding-left: 0; }
+  .ms-gtrack { min-height: 30px; }
+}
+@container (max-width: 420px) { .ms-dates .tick.t1, .ms-dates .tick.t3 { display: none; } }
 
 .ms-legend { display: flex; flex-wrap: wrap; gap: 12px 41px; list-style: none; margin: 40px 0 0; padding: 0; font-size: 12px; color: var(--muted); }
 .ms-legend li { display: flex; align-items: center; gap: 9px; }

@@ -10,6 +10,8 @@ export interface ProjectRef {
   id: string;
   code: string;
   name: string;
+  /** The client organisation's name, when the project has one. */
+  client?: string | null;
 }
 
 export const MAX_CLIENT_REASON = 200;
@@ -137,6 +139,7 @@ export interface RoadmapLane {
   name: string;
   status: string;
   project_type: RoadmapType;
+  client_organisation: { id: string; name: string } | null;
   /** Actual progress 0-100; null = no milestones. */
   progress: number | null;
   /** Share of the timeline already passed, 0-100; null without dates. */

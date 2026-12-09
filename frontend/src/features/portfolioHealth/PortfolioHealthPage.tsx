@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { parseApiError } from '@/features/projects/projectsApi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { Pill, type Tone } from '@/shared/ui/Pill';
+import { Pill } from '@/shared/ui/Pill';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import {
@@ -22,20 +22,8 @@ import {
 import { ProjectProgress, Timeline } from '@/features/milestones/MilestonesPage';
 import { useRoadmap as useProjectRoadmap } from '@/features/milestones/milestonesApi';
 import { AttentionCard } from './AttentionSection';
+import { BLOCKER_STATUS, CLIENT_STATUS, ClientTeamSection, type Board, type HealthRow } from './ClientTeamSection';
 import './portfolioHealth.css';
-
-const CLIENT_STATUS: Record<ClientStatus, { label: string; tone: Tone }> = {
-  happy: { label: 'Happy', tone: 'track' },
-  neutral: { label: 'Neutral', tone: 'progress' },
-  at_risk: { label: 'At risk', tone: 'risk' },
-  unknown: { label: 'Unknown', tone: 'neutral' },
-};
-const BLOCKER_STATUS: Record<BlockerStatus, { label: string; tone: Tone }> = {
-  no_blockers: { label: 'No blockers', tone: 'track' },
-  to_discuss: { label: 'To discuss', tone: 'progress' },
-  blocker: { label: 'Blocker', tone: 'blocked' },
-  resolved: { label: 'Resolved', tone: 'neutral' },
-};
 
 type Filter = 'all' | 'at_risk' | 'blocker' | 'no_developer' | 'stale';
 const FILTERS: { key: Filter; label: string; warn: boolean }[] = [
@@ -46,11 +34,7 @@ const FILTERS: { key: Filter; label: string; warn: boolean }[] = [
   { key: 'stale', label: 'Stale', warn: true },
 ];
 
-type Board = ReturnType<typeof useBoards>[number];
-interface Row {
-  project: ProjectRef;
-  board: Board;
-}
+type Row = HealthRow;
 
 const matchesFilter = (b: Board, f: Filter) => {
   const c = b.client.data;
@@ -72,7 +56,7 @@ export function PortfolioHealthPage() {
   const { t } = usePrefs();
   // The roadmap lists exactly the projects this role may see (Manager all, Account Manager their clients', PM the ones they lead).
   const projects = useRoadmap();
-  const items = useMemo<ProjectRef[]>(() => (projects.data?.projects ?? []).map((l) => ({ id: l.project_id, code: l.code, name: l.name })), [projects.data]);
+  const items = useMemo<ProjectRef[]>(() => (projects.data?.projects ?? []).map((l) => ({ id: l.project_id, code: l.code, name: l.name, client: l.client_organisation?.name ?? null })), [projects.data]);
   const boards = useBoards(items.map((p) => p.id));
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
@@ -94,6 +78,8 @@ export function PortfolioHealthPage() {
   return (
     <section className="ph">
       <h1 className="page-title">{t('Project Health')}</h1>
+
+      <ClientTeamSection rows={items.map((project, i) => ({ project, board: boards[i] }))} />
 
       <div className="ph-kpis" role="group" aria-label={t('Filter projects')}>
         {FILTERS.map((f) => {
