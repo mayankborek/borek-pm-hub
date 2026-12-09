@@ -551,6 +551,7 @@ async def create_task(
         await session.flush()
         activity.record(session, task.id, user.id, "created")
         await notifications.task_created(session, user, task)
+        await milestones.sync_completion(session, user, [task.milestone_id])
         await session.commit()
     except IntegrityError:
         await session.rollback()
@@ -635,6 +636,7 @@ async def update_task(session: AsyncSession, task: Task, data: TaskUpdate, actor
     assert old_status is not None
     old_assignee = await _user_name(session, task.assignee_id)
     old_assignee_id = task.assignee_id
+    old_milestone_id = task.milestone_id
     old_reporter = await _user_name(session, task.reporter_id)
     new_reporter = (
         await _user_name(session, changes["reporter_id"])
@@ -680,6 +682,9 @@ async def update_task(session: AsyncSession, task: Task, data: TaskUpdate, actor
             and new_status.category == StatusCategory.BLOCKED.value
             and old_status.category != StatusCategory.BLOCKED.value,
         )
+
+    if changes.keys() & (STATUS_FIELDS | {"milestone_id"}):
+        await milestones.sync_completion(session, actor, [old_milestone_id, task.milestone_id])
 
     try:
         await session.commit()
@@ -727,4 +732,6 @@ async def archive_task(session: AsyncSession, task: Task, actor: User) -> None:
     if task.archived_at is None:
         task.archived_at = datetime.now(UTC)
         activity.record(session, task.id, actor.id, "archived")
+        # an archived task no longer counts: the rest may now all be done
+        await milestones.sync_completion(session, actor, [task.milestone_id])
         await session.commit()
