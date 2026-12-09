@@ -249,7 +249,7 @@ const CATEGORY_COLOR: Record<StatusCategory, string> = {
 /** "Filter" button and popover (Figma 603:8883): Priority and Status checkbox groups; picking an option again clears it. */
 const STATUS_ORDER = ['to do', 'in progress', 'code review', 'blocked', 'testing', 'done'];
 
-function FilterMenu({
+export function FilterMenu({
   filter,
   onChange,
   onClear,
