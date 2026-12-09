@@ -108,3 +108,14 @@
 .ms-nodates { position: absolute; top: 50%; left: 0; transform: translateY(-50%); font-size: var(--fs-12); color: var(--muted); }
 .ms-group.open { background: var(--surface-2); }
 .ms-legend .key.soft { background: color-mix(in srgb, var(--muted) 28%, var(--surface)); }
+
+/* The top bar already shows "Project Health"; keep a heading for screen readers only. */
+.ph-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* PM shell: same spacing, full width and corner scale as the Account Manager shell (12px panels, 8px controls). */
+.shell.pm .content:has(.ph) { padding: 32px; }
+.shell.pm .content:has(.ph) .fit { max-width: none; }
+.shell.pm .ph :is(.ph-card, .ph-row) { border-radius: 12px; }
+.shell.pm .ph :is(.ph-kpi, .ph-client, .ph-team, .ph-panel) { border-radius: 10px; }
+.shell.pm .ph :is(.input, .btn, .pill, .ph-chip) { border-radius: 8px; }
+@media (max-width: 700px) { .shell.pm .content:has(.ph) { padding: 16px; } }

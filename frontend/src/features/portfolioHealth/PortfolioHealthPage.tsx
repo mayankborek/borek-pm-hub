@@ -66,7 +66,7 @@ export function PortfolioHealthPage() {
 
   return (
     <section className="ph">
-      <h1 className="page-title">{t('Project Health')}</h1>
+      <h2 className="ph-sr">{t('Project Health')}</h2>
 
       <div className="ph-tabrow">
         <div className="ph-tabs" role="tablist" aria-label={t('Project type')}>
