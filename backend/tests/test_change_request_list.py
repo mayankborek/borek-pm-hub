@@ -117,7 +117,8 @@ async def test_each_role_sees_the_requests_of_its_projects(
     assert sorted(titles((await call(client, world.lead, "GET", URL)).json())) == ["A1", "B1"]
     # a PM who is only a plain member of AAA sees just the project they lead
     assert titles((await call(client, world.other_pm, "GET", URL)).json()) == ["C1"]
-    assert titles((await call(client, world.dev, "GET", URL)).json()) == []
+    # Developers: 403 (BE-01, tests/test_portfolio_overview_access.py)
+    assert (await call(client, world.dev, "GET", URL)).status_code == 403
 
 
 async def test_size_is_set_by_the_lead_also_after_the_decision(

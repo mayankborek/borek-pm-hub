@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from app.auth.dependencies import CurrentUser
-from app.auth.permissions import Action
+from app.auth.permissions import Action, require
 from app.change_requests import service
 from app.change_requests.models import ChangeRequestSize, ChangeRequestStatus
 from app.change_requests.schemas import (
@@ -50,9 +50,11 @@ async def list_all_change_requests(
     page_size: PageSizeParam = 50,
 ) -> PortfolioChangeRequestListOut:
     """Read only: the change requests of all your projects in one table (Manager: all; Account
-    Manager: their clients' projects; PM: the projects they lead; others none), newest first,
+    Manager: their clients' projects; PM: the projects they lead), newest first,
     each with its project, size, status, delivery and impact. `counts` and `waiting` (pending +
-    in review) are over all of them, before the filters. Changes happen inside each project."""
+    in review) are over all of them, before the filters. Changes happen inside each project.
+    Developers, Clients and Admins: 403 (Portfolio overview access, BE-01)."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
     rows, counts = await service.list_all(
         session, user, status=status, size=size, project_id=project_id, q=q
     )
