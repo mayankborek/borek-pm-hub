@@ -71,9 +71,9 @@ export function AccountManagerLayout() {
             <nav className="nav" aria-label={t('Main')}>
               <NavLink to={paths.amHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
               <NavLink to={paths.amTasks} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Task List')}</NavLink>
+              <NavLink to={paths.amProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
               <NavLink to={paths.amPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Portfolio Health')}</NavLink>
               <NavLink to={paths.amAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>
-              <NavLink to={paths.amProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
             </nav>
             <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />
           </aside>
