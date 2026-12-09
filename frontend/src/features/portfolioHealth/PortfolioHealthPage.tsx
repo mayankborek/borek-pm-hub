@@ -12,7 +12,8 @@ import {
 } from './portfolioHealthApi';
 import { PortfolioRoadmap } from './PortfolioRoadmap';
 import { localToday, mondayOf, weekOptions } from './weeks';
-import { ClientTeamSection, type Board, type HealthRow } from './ClientTeamSection';
+import { AttentionSection } from './AttentionSection';
+import { ClientTeamSection,type Board, type HealthRow } from './ClientTeamSection';
 import './portfolioHealth.css';
 
 type Filter = 'all' | 'at_risk' | 'blocker' | 'no_developer' | 'stale';
@@ -100,6 +101,8 @@ export function PortfolioHealthPage() {
       </div>
 
       <ClientTeamSection rows={shown} showClient={type === 'external'} />
+
+      <AttentionSection projects={shown.map((r) => r.project)} />
 
       <PortfolioRoadmap type={type} week={week} initialOpen={params.get('project')} />
     </section>

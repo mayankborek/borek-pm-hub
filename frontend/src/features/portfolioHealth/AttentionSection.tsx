@@ -25,6 +25,23 @@ const STATE: Record<AttentionState, { label: string; tone: Tone }> = {
 
 type Editing = { item: AttentionItem } | 'new' | null;
 
+/** Attention items for management, one card per project. */
+export function AttentionSection({ projects }: { projects: ProjectRef[] }) {
+  const { t } = usePrefs();
+  if (projects.length === 0) return null;
+  return (
+    <section className="ph-card" aria-labelledby="ph-att-title">
+      <h2 id="ph-att-title">{t('Attention items')}</h2>
+      <p className="ph-card-sub">{t('Decisions, nudges and client answers management needs to act on (up to 5 open per project).')}</p>
+      <div className="ph-atts">
+        {projects.map((p) => (
+          <AttentionCard key={p.id} project={p} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Management attention items of one project. The lead PM adds, edits and resolves (max 5 open); everyone else reads. */
 export function AttentionCard({ project }: { project: ProjectRef }) {
   const { t } = usePrefs();
@@ -44,7 +61,7 @@ export function AttentionCard({ project }: { project: ProjectRef }) {
     <section className="ph-att ph-panel" aria-label={project.name}>
       <header>
         <strong className="ph-name">
-          {t('Attention items')}
+          {project.name}
           {data ? ` · ${data.open_count}/${data.limit}` : ''}
         </strong>
         {data?.can_edit && (
