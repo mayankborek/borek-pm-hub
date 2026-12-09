@@ -12,6 +12,7 @@ from app.auth.permissions import (
     has_lead_rights,
     is_account_manager,
     may_lead_projects,
+    sees_all_projects,
 )
 from app.auth.policy import action_overrides
 from app.common.enums import ProjectRole
@@ -63,6 +64,27 @@ def oversight_project_ids(user: User) -> Select[tuple[uuid.UUID]]:
             Project.archived_at.is_(None),
         )
     return visible_project_ids(user)
+
+
+def overview_project_ids(user: User) -> Select[tuple[uuid.UUID]] | None:
+    """Projects on the Portfolio overview (status board readers): None = every project for a
+    Manager; an Account Manager their clients' projects; a PM the projects they lead; nobody
+    else any. Archived ones are left out."""
+    if sees_all_projects(user):
+        return None
+    if is_account_manager(user):
+        return oversight_project_ids(user)
+    if may_lead_projects(user):
+        return (
+            select(ProjectMember.project_id)
+            .join(Project, Project.id == ProjectMember.project_id)
+            .where(
+                ProjectMember.user_id == user.id,
+                ProjectMember.project_role == ProjectRole.PROJECT_LEAD.value,
+                Project.archived_at.is_(None),
+            )
+        )
+    return select(Project.id).where(Project.id.is_(None))  # nothing
 
 
 def visible_project_ids(user: User) -> Select[tuple[uuid.UUID]]:

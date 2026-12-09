@@ -5037,6 +5037,133 @@
         "title": "LabelOut",
         "type": "object"
       },
+      "LaneMilestone": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "marker": {
+            "$ref": "#/components/schemas/MilestoneMarker"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phase_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Id"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MilestoneState",
+            "description": "Same state as on the project's roadmap."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "due_date",
+          "phase_id",
+          "state",
+          "marker",
+          "progress"
+        ],
+        "title": "LaneMilestone",
+        "type": "object"
+      },
+      "LanePhase": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_late": {
+            "title": "Is Late",
+            "type": "boolean"
+          },
+          "milestones_done": {
+            "title": "Milestones Done",
+            "type": "integer"
+          },
+          "milestones_total": {
+            "title": "Milestones Total",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Done share 0-100, as on the project's roadmap: done tasks of the phase's milestones (without linked tasks: share of done milestones). Null = unknown.",
+            "title": "Progress"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PhaseStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date",
+          "status",
+          "is_late",
+          "progress",
+          "milestones_total",
+          "milestones_done"
+        ],
+        "title": "LanePhase",
+        "type": "object"
+      },
       "LatestUpdate": {
         "properties": {
           "date": {
@@ -5911,6 +6038,16 @@
         ],
         "title": "MilestoneDetailOut",
         "type": "object"
+      },
+      "MilestoneMarker": {
+        "description": "The diamond on the portfolio roadmap.",
+        "enum": [
+          "reached",
+          "ahead",
+          "late"
+        ],
+        "title": "MilestoneMarker",
+        "type": "string"
       },
       "MilestoneOut": {
         "properties": {
@@ -8221,6 +8358,41 @@
           "next_milestone"
         ],
         "title": "PortfolioProject",
+        "type": "object"
+      },
+      "PortfolioRoadmapOut": {
+        "properties": {
+          "projects": {
+            "description": "Every visible project, by code.",
+            "items": {
+              "$ref": "#/components/schemas/RoadmapLane"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "range_end": {
+            "format": "date",
+            "title": "Range End",
+            "type": "string"
+          },
+          "range_start": {
+            "format": "date",
+            "title": "Range Start",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "range_start",
+          "range_end",
+          "projects"
+        ],
+        "title": "PortfolioRoadmapOut",
         "type": "object"
       },
       "PriorityCount": {
@@ -11382,6 +11554,153 @@
           "version"
         ],
         "title": "ReservationUpdate",
+        "type": "object"
+      },
+      "RoadmapLane": {
+        "properties": {
+          "client_organisation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganisationBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "has_dates": {
+            "description": "False when the project has no phases and no milestones at all: show \"No dates yet\". True but empty lists = nothing inside the window.",
+            "title": "Has Dates",
+            "type": "boolean"
+          },
+          "milestones": {
+            "description": "Milestones due in the window.",
+            "items": {
+              "$ref": "#/components/schemas/LaneMilestone"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phases": {
+            "description": "Phases overlapping the window, in order.",
+            "items": {
+              "$ref": "#/components/schemas/LanePhase"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "planned_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it should be today: share of the timeline (timeline_start -> timeline_end) already passed, 0-100. Null without dates. Behind plan when progress is lower.",
+            "title": "Planned Progress"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual progress 0-100: the average of its milestones' progress (done = 100, else share of done tasks, no tasks = 0). Null = no milestones.",
+            "title": "Progress"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_type": {
+            "$ref": "#/components/schemas/ProjectType"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectStatus"
+          },
+          "target_end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target End Date"
+          },
+          "timeline_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Project target end date; without one, the last phase or milestone date.",
+            "title": "Timeline End"
+          },
+          "timeline_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Project start date; without one, the first phase or milestone date.",
+            "title": "Timeline Start"
+          }
+        },
+        "required": [
+          "project_id",
+          "code",
+          "name",
+          "status",
+          "client_organisation",
+          "start_date",
+          "target_end_date",
+          "project_type",
+          "progress",
+          "planned_progress",
+          "timeline_start",
+          "timeline_end",
+          "has_dates",
+          "phases",
+          "milestones"
+        ],
+        "title": "RoadmapLane",
         "type": "object"
       },
       "RoadmapOut": {
@@ -20192,6 +20511,110 @@
         "summary": "Portfolio",
         "tags": [
           "portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio-health/roadmap": {
+      "get": {
+        "description": "One lane per visible project (Manager: all; Account Manager: their clients' projects;\nPM: the projects they lead; not archived or cancelled), by code: phases overlapping the\nwindow with status and done share, milestones due in it with state and marker\n(reached / ahead / late). Values match each project's roadmap. Projects without any phase\nor milestone come with `has_dates: false` and empty lanes. Each lane also has the\nproject's actual `progress` (from its milestones) and `planned_progress` (time passed).",
+        "operationId": "portfolio_roadmap_api_v1_portfolio_health_roadmap_get",
+        "parameters": [
+          {
+            "description": "Zoom: 3, 6 or 12.",
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "description": "Zoom: 3, 6 or 12.",
+              "maximum": 24,
+              "minimum": 1,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Default: first day of this month.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: first day of this month.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Default: `from` + months.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: `from` + months.",
+              "title": "To"
+            }
+          },
+          {
+            "description": "internal or external (the two tabs); all if left out.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "internal or external (the two tabs); all if left out.",
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioRoadmapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Roadmap",
+        "tags": [
+          "portfolio-health"
         ]
       }
     },
