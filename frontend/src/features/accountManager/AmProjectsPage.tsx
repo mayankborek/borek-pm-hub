@@ -8,7 +8,7 @@ import { Icon } from '@/features/client/icons';
 import { EmptyCard, PortalPending } from '@/features/client/ui';
 import '@/features/client/clientScreens.css';
 
-/** Projects (design.html): one card per project beside a portfolio summary. */
+/** Projects (design.html): one card per project. */
 export function AmProjectsPage() {
   const { t, lang } = usePrefs();
   const query = useClientPortal();
@@ -17,8 +17,6 @@ export function AmProjectsPage() {
 
   const { projects, organisation } = data;
   if (!projects.length) return <EmptyCard />;
-  const external = projects.filter((p) => p.organisation).length;
-  const started = projects.filter((p) => p.progress !== null).length;
 
   return (
     <div className="cp">
@@ -54,20 +52,6 @@ export function AmProjectsPage() {
             </article>
           ))}
         </section>
-        <aside className="cx-card am-pj-side">
-          <h3>{t('Your Portfolio')}</h3>
-          <div className="am-pj-n">{t('{n} projects', { n: projects.length })}</div>
-          <h4>{t('By status')}</h4>
-          <div className="am-pj-tiles">
-            <div><span>{t('In Progress')}</span><b>{started}</b></div>
-            <div><span>{t('Planned')}</span><b>{projects.length - started}</b></div>
-          </div>
-          <h4>{t('By project type')}</h4>
-          <dl>
-            <div><dt>{t('External project')}</dt><dd>{external}</dd></div>
-            <div><dt>{t('Internal project')}</dt><dd>{projects.length - external}</dd></div>
-          </dl>
-        </aside>
       </div>
     </div>
   );

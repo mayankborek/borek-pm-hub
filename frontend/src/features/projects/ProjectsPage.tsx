@@ -16,14 +16,12 @@ import '@/features/tasks/tasks.css';
 
 const HEALTH_TONE = { 'On Track': 'good', 'At Risk': 'warn', 'Off Track': 'bad' } as const;
 
-/** "Projects at a glance" cards on the left, the portfolio summary on the right. Both roles see the projects the backend lets them see. */
+/** "Projects at a glance" cards. Both roles see the projects the backend lets them see. */
 function ProjectGrid({ projects, total }: { projects: Project[]; total: number }) {
   const { t } = usePrefs();
   const isPm = useAuth().user?.role === 'pm';
   const [status, setStatus] = useState<ProjectStatus | ''>('');
   const shown = status ? projects.filter((p) => p.status === status) : projects;
-  const count = (s: ProjectStatus) => projects.filter((p) => p.status === s).length;
-  const external = projects.filter((p) => p.type === 'external').length;
   return (
     <>
       <div className="pj-bar">
@@ -69,21 +67,6 @@ function ProjectGrid({ projects, total }: { projects: Project[]; total: number }
             );
           })}
         </div>
-        <aside className="card pj-portfolio" aria-label={t('Your Portfolio')}>
-          <h3>{t('Your Portfolio')}</h3>
-          <strong>{t(total === 1 ? '{n} project' : '{n} projects', { n: total })}</strong>
-          <h4>{t('By status')}</h4>
-          <div className="pj-stats">
-            {PROJECT_STATUSES.filter((s) => count(s) > 0).map((s) => (
-              <div key={s} className={s === 'active' ? 'on' : ''}><span>{t(STATUS_LABEL[s])}</span><b>{count(s)}</b></div>
-            ))}
-          </div>
-          <h4>{t('By project type')}</h4>
-          <dl>
-            <div><dt>{t('External project')}</dt><dd>{external}</dd></div>
-            <div><dt>{t('Internal project')}</dt><dd>{projects.length - external}</dd></div>
-          </dl>
-        </aside>
       </div>
     </>
   );
