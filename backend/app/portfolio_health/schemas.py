@@ -166,3 +166,154 @@ class PortfolioRoadmapOut(BaseModel):
     range_start: date
     range_end: date
     projects: list[RoadmapLane] = Field(description="Every visible project, by code.")
+
+
+# --- portfolio overview (BE-06) -----------------------------------------------------------------
+
+
+class HealthLevel(StrEnum):
+    """The verdict per project, worst first: what management looks at first."""
+
+    NEEDS_INTERVENTION = "needs_intervention"
+    NEEDS_ATTENTION = "needs_attention"
+    ON_TRACK = "on_track"
+
+
+class HealthReasonCode(StrEnum):
+    # needs intervention
+    RAG_RED = "rag_red"  # latest published status report is red
+    CLIENT_AT_RISK = "client_at_risk"
+    BLOCKER = "blocker"  # team-blocker status "blocker"
+    MILESTONE_LATE = "milestone_late"  # due date passed, not reached (detail: codes)
+    BEHIND_PLAN = "behind_plan"  # actual progress behind planned (detail: gap in points)
+    # needs attention
+    RAG_AMBER = "rag_amber"
+    BLOCKER_TO_DISCUSS = "blocker_to_discuss"
+    NO_DEVELOPER = "no_developer"  # active project without a developer member
+    TASKS_PAST_DUE = "tasks_past_due"  # detail: how many
+    ATTENTION_ITEMS_OPEN = "attention_items_open"  # detail: how many
+    CLIENT_STATUS_STALE = "client_status_stale"  # never saved or 14+ days old
+    BLOCKER_STATUS_STALE = "blocker_status_stale"
+
+
+class HealthReason(BaseModel):
+    code: HealthReasonCode
+    level: HealthLevel = Field(description="The level this reason alone leads to.")
+    detail: str | None = Field(
+        default=None,
+        description="milestone_late: the late milestone codes (comma separated); behind_plan: "
+        "the gap in percentage points; tasks_past_due / attention_items_open: the count.",
+    )
+
+
+class ProjectHealth(BaseModel):
+    level: HealthLevel = Field(description="The worst level among the reasons; on_track if none.")
+    reasons: list[HealthReason] = Field(description="Worst first. Empty when on track.")
+
+
+class HealthTasks(BaseModel):
+    open: int = Field(description="Not in a done status (same as task-stats).")
+    on_hold: int = Field(description="In a blocked status.")
+    past_due: int = Field(description="Open with a due date before today.")
+
+
+class HealthMilestone(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    due_date: date
+    state: MilestoneState
+
+
+class HealthClient(BaseModel):
+    status: ClientStatus
+    reason: str | None
+    updated_at: datetime | None
+    updated_by: PersonBrief | None
+    stale: bool
+
+
+class HealthTeam(BaseModel):
+    members: list[BoardMember] = Field(description="Project members, by name.")
+    no_developer: bool
+    blocker_status: BlockerStatus
+    blocker_note: str | None
+    updated_at: datetime | None
+    updated_by: PersonBrief | None
+    stale: bool
+
+
+class ProjectHealthRow(BaseModel):
+    project_id: uuid.UUID
+    code: str
+    name: str
+    status: ProjectStatus
+    project_type: ProjectType
+    client_organisation: OrganisationBrief | None
+    leads: list[PersonBrief] = Field(description="Members with the project role project lead.")
+    rag: str | None = Field(description="green / amber / red of the latest published report.")
+    rag_date: date | None
+    progress: int | None = Field(description="Actual progress, as on the portfolio roadmap.")
+    planned_progress: int | None = Field(description="Planned progress, as on the roadmap.")
+    tasks: HealthTasks
+    next_milestone: HealthMilestone | None = Field(description="First milestone not reached.")
+    late_milestones: int
+    client: HealthClient
+    team: HealthTeam
+    attention_items_open: int = Field(description="Open + communicated attention items.")
+    change_requests_waiting: int = Field(description="Pending + in review.")
+    board_version: int = Field(description="Status board version for saving (0 = never saved).")
+    can_edit: bool = Field(description="True only for the PM who leads this project.")
+    health: ProjectHealth
+
+
+class HealthSummary(BaseModel):
+    projects: int
+    by_health: dict[str, int] = Field(description="Every HealthLevel, zeros included.")
+    tasks: HealthTasks
+    client_at_risk: int
+    blockers: int = Field(description="Projects with blocker status `blocker`.")
+    to_discuss: int = Field(description="Projects with blocker status `to_discuss`.")
+    no_developer: int = Field(description="Active projects without a developer.")
+    stale_boards: int = Field(description="Projects with a stale client or blocker part.")
+    late_milestones: int
+    attention_items_open: int
+    change_requests_waiting: int
+
+
+class PortfolioHealthOut(BaseModel):
+    today: date
+    summary: HealthSummary
+    projects: list[ProjectHealthRow] = Field(
+        description="Worst first (needs intervention, then attention, then on track; more "
+        "reasons first), then by code. Completed projects last, without reasons."
+    )
+
+
+class ProjectBrief(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+class BlockedTaskRow(BaseModel):
+    id: uuid.UUID
+    key: str
+    title: str
+    project: ProjectBrief
+    status: str = Field(description="The task's status name.")
+    blocked_category: str | None
+    blocked_reason: str | None
+    blocked_at: datetime | None
+    assignee: PersonBrief | None
+    due_date: date | None
+
+
+class BlockedTasksOut(BaseModel):
+    items: list[BlockedTaskRow] = Field(description="Longest blocked first.")
+    total: int
+    page: int
+    page_size: int
+    by_category: dict[str, int] = Field(
+        description="Every blocked category (null counted as other), before paging."
+    )

@@ -613,6 +613,8 @@ def cases(w: World) -> list[Case]:
         # Portfolio overview (BE-01): Managers, PMs and Account Managers; rows follow their
         # overview projects (Manager all, Account Manager their clients', PM the ones they lead)
         Case("GET", "/portfolio-health/roadmap", everywhere(OVERVIEW)),
+        Case("GET", "/portfolio-health", everywhere(OVERVIEW)),  # BE-06 overview + health
+        Case("GET", "/portfolio-health/blocked-tasks", everywhere(OVERVIEW)),
         # all change requests (Rina 09.12): same access and rows
         Case("GET", "/change-requests", everywhere(OVERVIEW)),
         Case("GET", "/manager/dashboard", everywhere({"manager"} | ACCOUNT_MANAGERS)),

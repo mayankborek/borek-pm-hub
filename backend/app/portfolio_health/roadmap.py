@@ -107,20 +107,10 @@ async def visible_projects(
     return list(await session.scalars(query.order_by(Project.code)))
 
 
-async def portfolio_roadmap(
-    session: AsyncSession,
-    user: User,
-    *,
-    start: date | None,
-    end: date | None,
-    months: int,
-    project_type: ProjectType | None = None,
-) -> PortfolioRoadmapOut:
-    first, last = window(start, end, months)
-    on = milestones.today()
-    projects = await visible_projects(session, user, project_type)
-    ids = [p.id for p in projects]
-
+async def load_plans(
+    session: AsyncSession, ids: list[uuid.UUID]
+) -> tuple[dict[uuid.UUID, list[ProjectPhase]], dict[uuid.UUID, list[MilestoneOut]]]:
+    """Active phases (in order) and worked-out milestones per project, for all at once."""
     phases: dict[uuid.UUID, list[ProjectPhase]] = defaultdict(list)
     if ids:
         for phase in await session.scalars(
@@ -135,15 +125,35 @@ async def portfolio_roadmap(
     by_project: dict[uuid.UUID, list[MilestoneOut]] = defaultdict(list)
     for m in worked_out:
         by_project[m.project_id].append(m)
+    return phases, by_project
+
+
+async def client_briefs(
+    session: AsyncSession, projects: list[Project]
+) -> dict[uuid.UUID, OrganisationBrief]:
     org_ids = {p.client_organisation_id for p in projects if p.client_organisation_id}
-    orgs = (
-        {
-            o.id: OrganisationBrief(id=o.id, name=o.name)
-            for o in await session.scalars(select(Organisation).where(Organisation.id.in_(org_ids)))
-        }
-        if org_ids
-        else {}
-    )
+    if not org_ids:
+        return {}
+    return {
+        o.id: OrganisationBrief(id=o.id, name=o.name)
+        for o in await session.scalars(select(Organisation).where(Organisation.id.in_(org_ids)))
+    }
+
+
+async def portfolio_roadmap(
+    session: AsyncSession,
+    user: User,
+    *,
+    start: date | None,
+    end: date | None,
+    months: int,
+    project_type: ProjectType | None = None,
+) -> PortfolioRoadmapOut:
+    first, last = window(start, end, months)
+    on = milestones.today()
+    projects = await visible_projects(session, user, project_type)
+    phases, by_project = await load_plans(session, [p.id for p in projects])
+    orgs = await client_briefs(session, projects)
 
     lanes = []
     for project in projects:
