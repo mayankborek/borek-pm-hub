@@ -262,3 +262,45 @@ def test_status_board_rows_keep_their_saver_on_both_parts_when_upgrading(test_db
         asyncio.run(_run(test_db_url, "TRUNCATE project_status_board, projects, users CASCADE"))
     assert stamps == [(pm, pm, True, True)]
     assert back == [(pm,)]
+
+
+def test_blocked_tasks_get_the_other_category_when_upgrading(test_db_url: str) -> None:
+    """0041 (BE-05): tasks blocked before the category existed get `other`, the rest none; a
+    category without a blocked reason is refused."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE tasks, project_statuses, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    status = "00000000-0000-4000-8000-0000000000c1"
+    command.downgrade(config, "0040")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO project_statuses (id, project_id, name, category, position) "
+                f"VALUES ('{status}', '{project}', 'Blocked', 'blocked', 1)",
+                "INSERT INTO tasks (project_id, key, title, status_id, created_by, reporter_id, "
+                f"blocked_reason) VALUES ('{project}', 'P-1', 'a', '{status}', '{pm}', '{pm}', "
+                f"'Waiting'), ('{project}', 'P-2', 'b', '{status}', '{pm}', '{pm}', NULL)",
+            )
+        )
+        command.upgrade(config, "0041")
+        rows = asyncio.run(
+            _run(test_db_url, "SELECT key, blocked_category FROM tasks ORDER BY key")
+        )[0]
+        try:
+            asyncio.run(
+                _run(test_db_url, "UPDATE tasks SET blocked_category = 'other' WHERE key = 'P-2'")
+            )
+            orphan = "accepted"
+        except asyncpg.CheckViolationError:
+            orphan = "rejected"
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert rows == [("P-1", "other"), ("P-2", None)]
+    assert orphan == "rejected"
