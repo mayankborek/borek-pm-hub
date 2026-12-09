@@ -6,7 +6,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.common.enums import EstimateUnit, StatusCategory, TaskPriority
+from app.common.enums import BlockedCategory, EstimateUnit, StatusCategory, TaskPriority
 from app.common.validation import check_date, clean_optional_text, clean_text
 from app.manager.schemas import NextMilestone
 from app.sprints.schemas import SprintBrief
@@ -15,6 +15,11 @@ MAX_LABELS = 10
 MAX_LABEL_INPUT = 50  # raw list size accepted before de-duplication
 MAX_DESCRIPTION = 20_000
 MAX_BLOCKED_REASON = 1_000
+BLOCKED_CATEGORY_HELP = (
+    "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. "
+    "Only used while the status is blocked; left out or null keeps the current one (`other` "
+    "when the task becomes blocked without one). Cleared when the task is unblocked."
+)
 # About a month of work (160 hours) or a quarter (12 weeks); bigger work is split into tasks.
 MAX_ESTIMATE_BY_UNIT = {
     EstimateUnit.MINUTES: 4_800,
@@ -175,6 +180,9 @@ class TaskCreate(BaseModel):
         description="Project leads only: an active project member; left out = the creator.",
     )
     blocked_reason: str | None = None
+    blocked_category: BlockedCategory | None = Field(
+        default=None, description=BLOCKED_CATEGORY_HELP
+    )
 
     _strip_title = field_validator("title")(_clean_title)
     _clean = field_validator("labels")(_clean_labels)
@@ -194,8 +202,8 @@ class TaskCreate(BaseModel):
 class TaskUpdate(BaseModel):
     """PATCH body. Send `version` plus only the fields that change.
 
-    PMs may change everything. Developers may change `status_id` and
-    `blocked_reason` on tasks assigned to them, nothing else.
+    PMs may change everything. Developers may change `status_id`, `blocked_reason` and
+    `blocked_category` on tasks assigned to them, nothing else.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -224,6 +232,9 @@ class TaskUpdate(BaseModel):
         description="Project leads only: a planned or active sprint; null = back to the backlog.",
     )
     blocked_reason: str | None = None
+    blocked_category: BlockedCategory | None = Field(
+        default=None, description=BLOCKED_CATEGORY_HELP
+    )
 
     @field_validator("title")
     @classmethod
@@ -307,6 +318,9 @@ class TaskOut(BaseModel):
         default=None, description="Number, name and state of `sprint_id`; null = backlog."
     )
     blocked_reason: str | None
+    blocked_category: BlockedCategory | None = Field(
+        default=None, description="Why it waits; set while blocked, else null."
+    )
     blocked_at: datetime | None
     completed_at: datetime | None
     created_at: datetime
@@ -385,6 +399,7 @@ class ReportBlocker(BaseModel):
 
     version: int = Field(ge=1, description="Version from the last read (optimistic locking).")
     reason: str = Field(min_length=1, max_length=MAX_BLOCKED_REASON)
+    category: BlockedCategory | None = Field(default=None, description=BLOCKED_CATEGORY_HELP)
 
     @field_validator("reason")
     @classmethod

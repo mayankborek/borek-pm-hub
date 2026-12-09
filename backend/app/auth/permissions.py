@@ -223,6 +223,10 @@ def is_admin(user: User) -> bool:
     return user.global_role == GlobalRole.ADMIN
 
 
+def is_manager(user: User) -> bool:
+    return user.global_role == GlobalRole.MANAGER
+
+
 def is_developer(user: User) -> bool:
     return user.global_role == GlobalRole.DEVELOPER
 

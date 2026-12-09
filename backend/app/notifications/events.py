@@ -17,6 +17,7 @@ Types (the frontend builds the text from type + params):
   days_late); moved/done/late go to leads + Managers, moved/done/shared to the client (shared
   milestones only)
 - requirement.published / .answered  (params: code, title, version, decision)
+- attention_item.added  (params: code, name, type, text) to every Manager (BE-04)
 """
 
 import uuid
@@ -42,6 +43,7 @@ from app.projects.models import Project
 from app.users.models import User
 
 if TYPE_CHECKING:  # avoids import cycles with the domain modules
+    from app.attention.models import AttentionItem
     from app.change_requests.models import ChangeRequest
     from app.reporting.models import StatusReport
     from app.requirements.models import Requirement
@@ -470,4 +472,27 @@ async def requirement_answered(
             "decision": decision,
         },
         recipients=_as(ids, "requirements"),
+    )
+
+
+# --- portfolio overview ---------------------------------------------------------------------------
+
+
+async def attention_item_added(session: AsyncSession, actor: User, item: "AttentionItem") -> None:
+    """Every Manager hears when a lead PM asks management for something (BE-04)."""
+    project = await _project(session, item.project_id)
+    await notify(
+        session,
+        actor,
+        "attention_item.added",
+        entity_type="attention_item",
+        entity_id=item.id,
+        project_id=item.project_id,
+        params={
+            "code": project.code,
+            "name": project.name,
+            "type": item.item_type,
+            "text": item.text[:200],
+        },
+        recipients=_as(await managers(session), "attention_items"),
     )

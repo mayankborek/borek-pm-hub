@@ -20,6 +20,7 @@ from app.auth.permissions import (
     is_admin,
     is_client,
     is_developer,
+    is_manager,
     manager_condition,
     sees_all_projects,
 )
@@ -53,6 +54,8 @@ STAFF_SETTINGS = (
     "milestones",  # project leads and Managers: milestones moved, reached, running late
     "projects",  # I was added to a project
 )
+# Managers also hear when a lead PM asks management for something (attention items, BE-04).
+MANAGER_SETTINGS = (*STAFF_SETTINGS, "attention_items")
 # Developers hear about their tasks, mentions, projects they join and the client's answer on
 # requirements they own (Mayank 25.11.2026). Change requests, reports, milestones and blocked
 # alerts never reach them.
@@ -67,6 +70,8 @@ def settings_for(user: User) -> tuple[str, ...]:
         return CLIENT_SETTINGS
     if is_developer(user):
         return DEVELOPER_SETTINGS
+    if is_manager(user):
+        return MANAGER_SETTINGS
     return STAFF_SETTINGS
 
 

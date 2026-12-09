@@ -695,6 +695,192 @@
         "title": "AssigneeUpdate",
         "type": "object"
       },
+      "AttentionCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "default": "open",
+            "enum": [
+              "open",
+              "communicated"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AttentionType"
+          }
+        },
+        "required": [
+          "text",
+          "type"
+        ],
+        "title": "AttentionCreate",
+        "type": "object"
+      },
+      "AttentionHistoryEntry": {
+        "properties": {
+          "action": {
+            "description": "created, updated, resolved or archived.",
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "required": [
+          "at",
+          "actor",
+          "action",
+          "before",
+          "after"
+        ],
+        "title": "AttentionHistoryEntry",
+        "type": "object"
+      },
+      "AttentionHistoryOut": {
+        "properties": {
+          "items": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/AttentionHistoryEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AttentionHistoryOut",
+        "type": "object"
+      },
+      "AttentionItemOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AttentionState"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AttentionType"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "text",
+          "type",
+          "state",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "resolved_at",
+          "resolved_by",
+          "version"
+        ],
+        "title": "AttentionItemOut",
+        "type": "object"
+      },
       "AttentionList": {
         "description": "The first `limit` tasks that need action; `total` is the full count.",
         "properties": {
@@ -715,6 +901,113 @@
           "items"
         ],
         "title": "AttentionList",
+        "type": "object"
+      },
+      "AttentionListOut": {
+        "properties": {
+          "can_edit": {
+            "description": "True only for a PM who leads this project.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Open and communicated first (oldest first), then resolved (newest first).",
+            "items": {
+              "$ref": "#/components/schemas/AttentionItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "default": 5,
+            "description": "Most open + communicated items allowed.",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "open_count": {
+            "description": "Open + communicated items (the limit counts these).",
+            "title": "Open Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "open_count",
+          "can_edit"
+        ],
+        "title": "AttentionListOut",
+        "type": "object"
+      },
+      "AttentionState": {
+        "enum": [
+          "open",
+          "communicated",
+          "resolved"
+        ],
+        "title": "AttentionState",
+        "type": "string"
+      },
+      "AttentionType": {
+        "enum": [
+          "decision",
+          "nudge",
+          "client_answer"
+        ],
+        "title": "AttentionType",
+        "type": "string"
+      },
+      "AttentionUpdate": {
+        "additionalProperties": false,
+        "description": "Send `version` plus only what changes. Resolved items cannot be changed (409).",
+        "properties": {
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "communicated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "open or communicated; resolve with POST .../resolve.",
+            "title": "State"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttentionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "AttentionUpdate",
         "type": "object"
       },
       "Audience": {
@@ -915,6 +1208,17 @@
         ],
         "title": "AuthConfigOut",
         "type": "object"
+      },
+      "BlockedCategory": {
+        "description": "Why a blocked task waits (BE-05), set together with the blocked reason. Colours the\non-hold tiles of the Portfolio overview. `other` when none is given.",
+        "enum": [
+          "waiting_on_client",
+          "no_resource",
+          "access_or_dependency",
+          "other"
+        ],
+        "title": "BlockedCategory",
+        "type": "string"
       },
       "BlockerStatus": {
         "enum": [
@@ -9892,6 +10196,17 @@
         "additionalProperties": false,
         "description": "Developer entry point \"Report blocker\": moves the task to the project's Blocked status\nwith the reason in one step. The project leads are notified (task.blocked).",
         "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
+          },
           "reason": {
             "maxLength": 1000,
             "minLength": 1,
@@ -13302,6 +13617,17 @@
             "description": "Developers can only assign tasks to themselves.",
             "title": "Assignee Id"
           },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
+          },
           "blocked_reason": {
             "anyOf": [
               {
@@ -13554,6 +13880,17 @@
               }
             ],
             "title": "Blocked At"
+          },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it waits; set while blocked, else null."
           },
           "blocked_reason": {
             "anyOf": [
@@ -13940,7 +14277,7 @@
       },
       "TaskUpdate": {
         "additionalProperties": false,
-        "description": "PATCH body. Send `version` plus only the fields that change.\n\nPMs may change everything. Developers may change `status_id` and\n`blocked_reason` on tasks assigned to them, nothing else.",
+        "description": "PATCH body. Send `version` plus only the fields that change.\n\nPMs may change everything. Developers may change `status_id`, `blocked_reason` and\n`blocked_category` on tasks assigned to them, nothing else.",
         "properties": {
           "assignee_id": {
             "anyOf": [
@@ -13953,6 +14290,17 @@
               }
             ],
             "title": "Assignee Id"
+          },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
           },
           "blocked_reason": {
             "anyOf": [
@@ -14540,6 +14888,21 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "VersionBody",
         "type": "object"
       },
       "WeekOut": {
@@ -20224,6 +20587,395 @@
         "summary": "Update Project",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/attention-items": {
+      "get": {
+        "operationId": "list_items_api_v1_projects__project_id__attention_items_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "recent: open items + resolved in the last 14 days. all: the history.",
+            "in": "query",
+            "name": "include_resolved",
+            "required": false,
+            "schema": {
+              "default": "recent",
+              "description": "recent: open items + resolved in the last 14 days. all: the history.",
+              "enum": [
+                "recent",
+                "all"
+              ],
+              "title": "Include Resolved",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Items",
+        "tags": [
+          "portfolio-health"
+        ]
+      },
+      "post": {
+        "description": "Lead PM only. Managers are notified (attention_item.added).",
+        "operationId": "create_item_api_v1_projects__project_id__attention_items_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttentionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/attention-items/{item_id}": {
+      "delete": {
+        "description": "Lead PM only: removes a mistaken open or communicated item (archived, kept in the\naudit log). Resolved items cannot be removed.",
+        "operationId": "archive_item_api_v1_projects__project_id__attention_items__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      },
+      "get": {
+        "operationId": "get_item_api_v1_projects__project_id__attention_items__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      },
+      "patch": {
+        "description": "Lead PM only: text, type, state (open or communicated).",
+        "operationId": "update_item_api_v1_projects__project_id__attention_items__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttentionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/attention-items/{item_id}/history": {
+      "get": {
+        "description": "Every change of the item, oldest first: who, when, old and new values.",
+        "operationId": "item_history_api_v1_projects__project_id__attention_items__item_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Item History",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/attention-items/{item_id}/resolve": {
+      "post": {
+        "description": "Lead PM only. Final: no reopening, no changes afterwards.",
+        "operationId": "resolve_item_api_v1_projects__project_id__attention_items__item_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Item",
+        "tags": [
+          "portfolio-health"
         ]
       }
     },
