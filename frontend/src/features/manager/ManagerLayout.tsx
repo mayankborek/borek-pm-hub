@@ -46,6 +46,7 @@ export function ManagerLayout() {
             <NavLink to={paths.managerHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
             <NavLink to={paths.managerProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
             <NavLink to={paths.managerPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Portfolio Health')}</NavLink>
+            <NavLink to={paths.managerAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>
             <NavLink to={paths.managerTeam} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Team')}</NavLink>
           </nav>
           <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />
