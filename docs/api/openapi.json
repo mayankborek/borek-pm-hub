@@ -23982,7 +23982,7 @@
     },
     "/api/v1/projects/{project_id}/phases/{phase_id}": {
       "delete": {
-        "description": "Archives an empty phase (409 PHASE_HAS_MILESTONES otherwise). The row stays.",
+        "description": "Archives the phase (the row stays). Its milestones are kept and become milestones\nwithout a phase, with their tasks, dates and state unchanged.",
         "operationId": "archive_phase_api_v1_projects__project_id__phases__phase_id__delete",
         "parameters": [
           {
