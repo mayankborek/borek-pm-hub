@@ -100,7 +100,8 @@ async def update_phase(
 async def archive_phase(
     project_id: uuid.UUID, phase_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> None:
-    """Archives an empty phase (409 PHASE_HAS_MILESTONES otherwise). The row stays."""
+    """Archives the phase (the row stays). Its milestones are kept and become milestones
+    without a phase, with their tasks, dates and state unchanged."""
     await authorize(session, user, project_id, Action.MILESTONE_MANAGE, writable=True)
     await service.archive_phase(session, user, project_id, phase_id)
 
