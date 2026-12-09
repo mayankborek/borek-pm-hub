@@ -5814,6 +5814,12 @@
             "title": "At Risk",
             "type": "boolean"
           },
+          "auto_completed": {
+            "default": false,
+            "description": "Completed by itself when all linked tasks were done (reopens if one reopens); false when the PM marked it reached.",
+            "title": "Auto Completed",
+            "type": "boolean"
+          },
           "change_request_code": {
             "anyOf": [
               {
@@ -6053,6 +6059,12 @@
         "properties": {
           "at_risk": {
             "title": "At Risk",
+            "type": "boolean"
+          },
+          "auto_completed": {
+            "default": false,
+            "description": "Completed by itself when all linked tasks were done (reopens if one reopens); false when the PM marked it reached.",
+            "title": "Auto Completed",
             "type": "boolean"
           },
           "change_request_code": {
