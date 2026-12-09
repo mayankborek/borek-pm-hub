@@ -4,6 +4,7 @@ import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
+import { BlockedDialog } from '@/features/tasks/BlockedDialog';
 import { TaskFilters } from '@/features/tasks/TaskParts';
 import { isFiltered, useUrlFilter } from '@/features/tasks/useUrlFilter';
 import {
@@ -11,16 +12,14 @@ import {
   useStatusActions,
   useMoveTask,
   usePatchTask,
-  useActiveSprintId,
   useProjectTasks,
+  type BlockedCategory,
   type StatusCategory,
   type Task,
-  type TaskPage,
 } from '@/features/tasks/tasksApi';
 import { useProjectContext } from './ProjectLayout';
 import { CardAssignee, CardPriority } from './CardPickers';
 import { QuickCreate } from './QuickCreate';
-import { SprintBar } from './SprintBar';
 import { describeApiError } from '@/shared/api/client';
 import { RenameInput, StatusCreator, StatusMenu } from './StatusParts';
 import gripDots from './assets/grip-dots.svg';
@@ -41,9 +40,7 @@ interface Column {
   tasks: Task[];
 }
 
-const NO_TASKS: TaskPage = { items: [], total: 0, page: 1, page_size: 0 };
-
-/** Board tab: one column per project status, planned work only (Backlog-category tasks stay in the Backlog tab). */
+/** Board tab: one column per project status (Backlog-category tasks stay in the Backlog tab). */
 export function ProjectBoardPage() {
   const { t: tr } = usePrefs();
   const project = useProjectContext();
@@ -54,6 +51,7 @@ export function ProjectBoardPage() {
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const [dragTask, setDragTask] = useState<Task | null>(null);
+  const [blocking, setBlocking] = useState<{ task: Task; col: Column } | null>(null);
   const { user } = useAuth();
   const isPm = user?.role === 'pm';
   const moveTask = useMoveTask();
@@ -63,22 +61,11 @@ export function ProjectBoardPage() {
   const edit = (task: Task, patch: Parameters<typeof patchTask.mutate>[0]['patch']) =>
     patchTask.mutate({ task, patch }, { onError: (e) => setActionError(describeApiError(e, tr('Could not update the task. Try again.'))) });
   const actions = useStatusActions(project.id);
-  // The board shows only the active sprint's tasks; with no active sprint it is empty.
-  const activeSprint = useActiveSprintId(project.id);
-  const activeId = activeSprint.data;
-  const tasksQuery = useProjectTasks(project.id, applied, { sprintId: activeId ?? undefined, enabled: !!activeId });
-  const { data: tasksData, isError: tasksError, refetch: refetchTasks } = tasksQuery;
-  const data = (activeId ? tasksData : undefined) ?? NO_TASKS;
-  const isPending = activeSprint.isPending || (!!activeId && tasksQuery.isPending);
-  const isError = activeSprint.isError || tasksError;
-  const refetch = () => {
-    void activeSprint.refetch();
-    void refetchTasks();
-  };
+  const { data, isPending, isError, refetch } = useProjectTasks(project.id, applied);
   const { data: statuses } = useProjectStatuses(project.id);
 
   const { columns } = useMemo(() => {
-    const tasks = data.items; // already limited to the active sprint by the server
+    const tasks = data?.items ?? [];
     const cols = new Map<string, Column>();
     (statuses ?? [])
       .filter((s) => s.category !== 'backlog')
@@ -115,13 +102,19 @@ export function ProjectBoardPage() {
   /** Moves a card into a column; a blocked column asks for the reason the backend requires. */
   const moveCard = (task: Task, col: Column) => {
     if (task.status.id === col.id || !canMove(task)) return;
-    let reason: string | undefined;
     if (col.category === 'blocked') {
-      reason = window.prompt(tr('Why is {key} blocked?', { key: task.key }))?.trim();
-      if (!reason) return;
+      setBlocking({ task, col });
+      return;
     }
     setActionError('');
-    moveTask.mutate({ task, statusId: col.id, reason }, { onError: fail });
+    moveTask.mutate({ task, statusId: col.id }, { onError: fail });
+  };
+  const confirmBlocked = (reason: string, category: BlockedCategory) => {
+    if (!blocking) return;
+    const { task, col } = blocking;
+    setBlocking(null);
+    setActionError('');
+    moveTask.mutate({ task, statusId: col.id, reason, category }, { onError: fail });
   };
 
   /** Tasks of a deleted status move to the neighbouring column (previous one, or next for the first). */
@@ -153,7 +146,6 @@ export function ProjectBoardPage() {
   return (
     <>
       <TaskFilters filter={filter} onChange={setFilter} onClear={clear} tasks={data.items} combined statuses={statuses} />
-      {isPm && <SprintBar projectId={project.id} projectName={project.name} />}
       {columns.length === 0 && !isPm ? (
         <EmptyState
           title={filtered ? 'No matching tasks' : 'No tasks on the board'}
@@ -233,7 +225,7 @@ export function ProjectBoardPage() {
                   {col.tasks.map((t) => (
                     <li key={t.id}>
                       <Link
-                        className="kcard"
+                        className={`kcard${t.blocked_category ? ` bc-${t.blocked_category}` : ''}`}
                         to={paths.task(t.id)}
                         aria-label={`${t.key} · ${t.title}`}
                         draggable={canMove(t)}
@@ -261,7 +253,7 @@ export function ProjectBoardPage() {
                   ))}
                 </ul>
                 {composing === col.id ? (
-                  <QuickCreate projectId={project.id} statusId={col.id} sprintId={activeId ?? undefined} onClose={() => setComposing(null)} />
+                  <QuickCreate projectId={project.id} statusId={col.id} onClose={() => setComposing(null)} />
                 ) : (
                   <button type="button" className="kcol-link" onClick={() => setComposing(col.id)}>
                     {tr('+ Add task')}
@@ -271,6 +263,7 @@ export function ProjectBoardPage() {
             ))}
             {isPm && <StatusCreator taken={taken} create={(name) => actions.create.mutateAsync(name)} />}
           </div>
+          {blocking && <BlockedDialog taskKey={blocking.task.key} onSubmit={confirmBlocked} onClose={() => setBlocking(null)} />}
           {actionError && (
             <p className="qc-error" role="alert">
               {actionError}

@@ -91,5 +91,8 @@ class PersonProjectAccessOut(BaseModel):
 class MyPermissionsOut(BaseModel):
     role: str
     permissions: dict[str, bool] = Field(
-        description="Role matrix rows for the signed-in user (menus such as projects_menu)."
+        description=(
+            "Role matrix rows for the signed-in user (menus such as projects_menu), plus "
+            "portfolio_overview (the Portfolio overview tab)."
+        )
     )

@@ -71,7 +71,8 @@ export const paths = {
   managerProjects: '/manager/projects',
   managerProjectNew: '/manager/projects/new',
   managerProject: (id: string) => `/manager/projects/${id}`,
-  managerMilestones: (id: string) => `/manager/projects/${id}/milestones`,
+  /** Milestones of a project live on Project Health, with that project opened. */
+  managerMilestones: (id: string) => `/manager/portfolio-health?project=${id}`,
   managerReports: (id: string) => `/manager/projects/${id}/reports`,
   managerReport: (id: string, reportId: string) => `/manager/projects/${id}/reports/${reportId}`,
   managerChangeRequests: (id: string) => `/manager/projects/${id}/change-requests`,
@@ -91,7 +92,7 @@ export const paths = {
   amBacklog: (id: string) => `/account-manager/projects/${id}/backlog`,
   amBoard: (id: string) => `/account-manager/projects/${id}/board`,
   amChangeRequests: (id: string) => `/account-manager/projects/${id}/change-requests`,
-  amMilestones: (id: string) => `/account-manager/projects/${id}/milestones`,
+  amMilestones: (id: string) => `/account-manager/portfolio-health?project=${id}`,
   amReports: (id: string) => `/account-manager/projects/${id}/reports`,
   amReport: (id: string, reportId: string) => `/account-manager/projects/${id}/reports/${reportId}`,
   amStakeholders: (id: string) => `/account-manager/projects/${id}/stakeholders`,
@@ -131,5 +132,5 @@ export const navItems: NavItem[] = [
   { label: 'My Task', to: paths.myWork, roles: ['developer'], icon: '✓' },
   { label: 'Task List', to: paths.tasks, roles: ['pm'], icon: '☰' },
   { label: 'Projects', to: paths.projects, roles: ['pm'], icon: '▤' },
-  { label: 'Portfolio Health', to: paths.portfolioHealth, roles: ['pm'], icon: '◔' },
+  { label: 'Project Health', to: paths.portfolioHealth, roles: ['pm'], icon: '◔' },
 ];

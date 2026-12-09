@@ -7,6 +7,7 @@ always matches the task board.
 
 import uuid
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
@@ -217,6 +218,7 @@ async def milestones_out(
                 done=m.completed_at is not None,
                 completed_at=m.completed_at,
                 completed_by=people.get(m.completed_by) if m.completed_by else None,
+                auto_completed=m.auto_completed,
                 at_risk=m.at_risk,
                 client_visible=m.client_visible,
                 progress=milestone_progress(m, c),
@@ -501,18 +503,27 @@ async def reorder_phases(
 async def archive_phase(
     session: AsyncSession, actor: User, project_id: uuid.UUID, phase_id: uuid.UUID
 ) -> None:
-    """Only an empty phase: move or archive its milestones first."""
+    """Archive the phase. Its milestones are kept (Mayank 09.12.2026: nothing may be lost): they
+    leave the phase and stay on the roadmap without one, with their tasks, dates and state."""
     phase = await get_phase(session, project_id, phase_id)
-    in_use = await session.scalar(
-        select(func.count(Milestone.id)).where(
-            Milestone.phase_id == phase.id, Milestone.archived_at.is_(None)
+    kept = list(
+        await session.scalars(
+            select(Milestone)
+            .where(Milestone.phase_id == phase.id, Milestone.archived_at.is_(None))
+            .order_by(Milestone.due_date, Milestone.code)
         )
     )
-    if in_use:
-        raise AppError(
-            409,
-            "PHASE_HAS_MILESTONES",
-            "The phase still has milestones. Move or archive them first.",
+    for milestone in kept:
+        milestone.phase_id = None
+        record_audit(
+            session,
+            actor,
+            "milestone.updated",
+            "milestone",
+            milestone.id,
+            project_id=project_id,
+            before={"phase_id": str(phase.id), "phase": phase.name},
+            after={"phase_id": None, "phase": None},
         )
     phase.archived_at = datetime.now(UTC)
     record_audit(
@@ -523,6 +534,7 @@ async def archive_phase(
         phase.id,
         project_id=project_id,
         before={"name": phase.name},
+        after={"milestones_moved_out": [m.code for m in kept]},
     )
     await _commit(session, "phase")
 
@@ -630,7 +642,10 @@ async def update_milestone(
     if done is True and milestone.completed_at is None:
         milestone.completed_at = datetime.now(UTC)
         milestone.completed_by = actor.id
-    elif done is False:
+    if done is not None:
+        # The PM decides from now on: a hand-marked milestone does not reopen by itself.
+        milestone.auto_completed = False
+    if done is False:
         milestone.completed_at = None
         milestone.completed_by = None
     for field, value in changes.items():
@@ -655,6 +670,56 @@ async def update_milestone(
     await _commit(session, "milestone")
     await session.refresh(milestone)
     return milestone
+
+
+async def sync_completion(
+    session: AsyncSession, actor: User, milestone_ids: Iterable[uuid.UUID | None]
+) -> None:
+    """Rina 09.12.2026: a milestone completes by itself once all its linked tasks are done
+    (the PM can still mark it reached by hand). One that completed by itself reopens when a
+    linked task is no longer done (a task reopened, or an open task was linked). A hand-marked
+    milestone is never changed here. Call after a task's status or milestone changed, before
+    the commit; the caller commits."""
+    ids = {i for i in milestone_ids if i is not None}
+    if not ids:
+        return
+    await session.flush()  # count the task change being saved
+    counts = await _task_counts(session, list(ids))
+    found = await session.scalars(
+        select(Milestone).where(Milestone.id.in_(ids), Milestone.archived_at.is_(None))
+    )
+    for milestone in found:
+        c = counts.get(milestone.id, TaskCounts())
+        if milestone.completed_at is None and c.total and c.done == c.total:
+            milestone.completed_at = datetime.now(UTC)
+            milestone.completed_by = actor.id
+            milestone.auto_completed = True
+            action = "milestone.completed"
+        elif milestone.auto_completed and c.done < c.total:
+            milestone.completed_at = None
+            milestone.completed_by = None
+            milestone.auto_completed = False
+            action = "milestone.reopened"
+        else:
+            continue
+        record_audit(
+            session,
+            actor,
+            action,
+            "milestone",
+            milestone.id,
+            project_id=milestone.project_id,
+            after={"automatic": True, "tasks_done": c.done, "tasks_total": c.total},
+        )
+        if action == "milestone.completed":
+            await notifications.milestone_changed(
+                session,
+                actor,
+                milestone,
+                was_visible=milestone.client_visible,
+                old_due=milestone.due_date,
+                was_done=False,
+            )
 
 
 async def archive_milestone(

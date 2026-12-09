@@ -12,6 +12,7 @@ import { useProjects } from '@/features/projects/projectsApi';
 import { STATUS } from './ProjectChangeRequestsPage';
 import type { StaffCr, StaffCrList } from './changeRequestsStaffApi';
 import '@/features/accountManager/am.css';
+import '@/features/portfolioHealth/portfolioHealth.css';
 
 const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'approved', 'declined'];
 const day = (stamp: string | null) => (stamp ? stamp.slice(0, 10) : '–');
@@ -67,29 +68,31 @@ export function AllChangeRequestsPage() {
     user.role === 'manager' ? paths.managerChangeRequest(r.project_id, r.id) : paths.amChangeRequests(r.project_id);
 
   return (
-    <div className="wk">
-      <section className="card wk-card" aria-label={t('Change Requests')}>
+    <div className="ph">
+      <section className="ph-card" aria-label={t('Change Requests')}>
         <h3>
           {t('Change Requests')} <small>{t('{n} requests in total', { n: rows.length })}</small>
         </h3>
 
-        <div className="req-filters" role="tablist" aria-label={t('Filter by status')}>
-          {FILTERS.map((f) => (
-            <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'req-on' : undefined} onClick={() => setFilter(f)}>
-              {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{count(f)}</span>
-            </button>
-          ))}
+        <div className="ph-bar">
+          <div className="ph-tabs" role="tablist" aria-label={t('Filter by status')}>
+            {FILTERS.map((f) => (
+              <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'on' : undefined} onClick={() => setFilter(f)}>
+                {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{count(f)}</span>
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            className="input ph-search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t('Search by code, title or project')}
+            aria-label={t('Search by code, title or project')}
+          />
         </div>
-        <input
-          type="search"
-          className="input"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t('Search by code, title or project')}
-          aria-label={t('Search by code, title or project')}
-        />
 
-        {failed > 0 && <p className="small wk-empty" role="alert">{t('Some projects could not be loaded.')}</p>}
+        {failed > 0 && <p className="small ph-sub" role="alert" style={{ padding: '0 20px 16px' }}>{t('Some projects could not be loaded.')}</p>}
 
         {shown.length === 0 ? (
           <EmptyState
@@ -97,7 +100,8 @@ export function AllChangeRequestsPage() {
             text={rows.length === 0 ? undefined : 'Choose another status to see more.'}
           />
         ) : (
-          <table className="wk-table">
+          <div className="ph-scroll">
+          <table className="ph-table">
             <thead>
               <tr>
                 <th>{t('Request')}</th>
@@ -111,8 +115,8 @@ export function AllChangeRequestsPage() {
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id}>
-                  <td className="wk-title">
-                    <Link to={requestPath(r)}>{r.code} · {r.title}</Link>
+                  <td>
+                    <Link className="ph-name" to={requestPath(r)}>{r.code} · {r.title}</Link>
                   </td>
                   <td>{r.projectCode} · {r.projectName}</td>
                   <td><Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill></td>
@@ -123,6 +127,7 @@ export function AllChangeRequestsPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </div>

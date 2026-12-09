@@ -19,13 +19,12 @@ function titleFor(pathname: string) {
   if (SETTINGS.includes(pathname)) return 'Profile';
   if (pathname === paths.amProjects) return 'Projects';
   if (pathname === paths.amTasks) return 'Task List';
-  if (pathname === paths.amPortfolioHealth) return 'Portfolio Health';
+  if (pathname === paths.amPortfolioHealth) return 'Project Health';
   if (pathname === paths.amAllChangeRequests) return 'Change Requests';
   if (/^\/account-manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
   if (/^\/account-manager\/projects\/[^/]+\/backlog\/?$/.test(pathname)) return 'Backlog';
   if (/^\/account-manager\/projects\/[^/]+\/board\/?$/.test(pathname)) return 'Board';
   if (/^\/account-manager\/projects\/[^/]+\/change-requests\/?$/.test(pathname)) return 'Change Requests';
-  if (/^\/account-manager\/projects\/[^/]+\/milestones\/?$/.test(pathname)) return 'Milestones';
   if (/^\/account-manager\/projects\/[^/]+\/reports\/[^/]+\/?$/.test(pathname)) return 'Report details';
   return 'Account Manager';
 }
@@ -71,8 +70,9 @@ export function AccountManagerLayout() {
             <nav className="nav" aria-label={t('Main')}>
               <NavLink to={paths.amHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
               <NavLink to={paths.amTasks} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Task List')}</NavLink>
-              <NavLink to={paths.amPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Portfolio Health')}</NavLink>
               <NavLink to={paths.amProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
+              <NavLink to={paths.amPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project Health')}</NavLink>
+              <NavLink to={paths.amAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>
             </nav>
             <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />
           </aside>

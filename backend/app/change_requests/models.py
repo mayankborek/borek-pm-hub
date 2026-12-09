@@ -25,6 +25,16 @@ from app.common.enums import ImpactUnit, sql_in
 from app.core.database import Base, IdMixin, TimestampMixin
 
 
+class ChangeRequestSize(StrEnum):
+    """How big the change is (Rina 09.12.2026), set by the project lead or a Manager.
+    major: new functionality or a new output; medium: changes how an existing feature or output
+    works; minor: a small adjustment to a screen, field, scope line or commercial term."""
+
+    MAJOR = "major"
+    MEDIUM = "medium"
+    MINOR = "minor"
+
+
 class ChangeRequestStatus(StrEnum):
     """pending (just raised) -> in_review (the lead started the review) -> approved | declined.
     The frontend labels approved as "Accepted"."""
@@ -51,6 +61,7 @@ class ChangeRequest(IdMixin, TimestampMixin, Base):
             name="fk_change_requests_milestone_id_milestones",
         ),
         CheckConstraint(sql_in("status", ChangeRequestStatus), name="status"),
+        CheckConstraint(sql_in("size", ChangeRequestSize), name="size"),
         CheckConstraint(
             "requested_date IS NULL OR milestone_id IS NOT NULL", name="date_needs_milestone"
         ),
@@ -93,6 +104,8 @@ class ChangeRequest(IdMixin, TimestampMixin, Base):
         server_default="pending",
     )
     review_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # major / medium / minor; null = not sized yet. Can be set even after the decision.
+    size: Mapped[str | None] = mapped_column(String(10))
     # Impact, filled in by the project lead or a Manager.
     # Each impact is an amount plus a unit (hours, days, weeks); both set or both null.
     # Schedule: how far the delivery moves (minus = earlier). Effort: extra work.

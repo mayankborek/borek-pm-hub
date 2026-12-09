@@ -15,7 +15,6 @@ import { ClientHomePage } from '@/features/client/ClientHomePage';
 import { ClientProjectsPage } from '@/features/client/ClientProjectsPage';
 import { ClientProjectLayout } from '@/features/client/ClientProjectLayout';
 import { ClientOverviewPage } from '@/features/client/ClientOverviewPage';
-import { AmMilestonesPage } from '@/features/accountManager/AmMilestonesPage';
 import { ClientMilestonesPage } from '@/features/client/ClientMilestonesPage';
 import { ProjectChangeRequestsPage } from '@/features/changeRequests/ProjectChangeRequestsPage';
 import { RequirementDetailPage } from '@/features/requirements/RequirementDetailPage';
@@ -32,7 +31,7 @@ import { ManagerStakeholdersPage } from '@/features/manager/ManagerStakeholdersP
 import { ManagerTeamPage } from '@/features/manager/ManagerTeamPage';
 import { ManagerMyTasksPage } from '@/features/manager/ManagerMyTasksPage';
 import { AmTasksPage } from '@/features/accountManager/AmTasksPage';
-import { AmBacklogPage, AmBoardPage, AmChangeRequestsPage } from '@/features/accountManager/AmBoardPages';
+import { AmBacklogPage, AmBoardPage } from '@/features/accountManager/AmBoardPages';
 import { AmHomePage } from '@/features/accountManager/AmHomePage';
 import { AmProjectsPage } from '@/features/accountManager/AmProjectsPage';
 import { AmProjectLayout } from '@/features/accountManager/AmProjectLayout';
@@ -62,7 +61,7 @@ import { TasksPage } from '@/features/tasks/TaskPages';
 import { TaskCreatePage } from '@/features/tasks/TaskCreatePage';
 import { MyWorkPage } from '@/features/tasks/MyWorkPage';
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
-import { ManagerChangeRequestPage, ManagerChangeRequestsPage } from '@/features/changeRequests/ManagerChangeRequests';
+import { ManagerChangeRequestPage } from '@/features/changeRequests/ManagerChangeRequests';
 import { DeveloperLayout } from '@/features/developer/DeveloperLayout';
 import { ForbiddenPage, NotFoundPage } from '@/features/errors/ErrorPages';
 import { ByRole, RedirectIfAuthed, RequireAuth, RequirePermission, RequireRole, RoleHome, StaffOnly } from './guards';
@@ -144,8 +143,7 @@ export const router = createBrowserRouter([
                   { index: true, element: <AmOverviewPage /> },
                   { path: 'backlog', element: <AmBacklogPage /> },
                   { path: 'board', element: <AmBoardPage /> },
-                  { path: 'change-requests', element: <AmChangeRequestsPage /> },
-                  { path: 'milestones', element: <AmMilestonesPage /> },
+                  { path: 'change-requests', element: <Navigate to={paths.amAllChangeRequests} replace /> },
                   { path: 'reports', element: <AmReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
                   { path: 'stakeholders', element: <StakeholdersPage /> },
@@ -179,10 +177,9 @@ export const router = createBrowserRouter([
                 element: <ClientProjectLayout />,
                 children: [
                   { index: true, element: <ManagerOverviewPage /> },
-                  { path: 'milestones', element: <ClientMilestonesPage /> },
                   { path: 'reports', element: <ClientReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
-                  { path: 'change-requests', element: <ManagerChangeRequestsPage /> },
+                  { path: 'change-requests', element: <Navigate to={paths.managerAllChangeRequests} replace /> },
                   { path: 'change-requests/:requestId', element: <ManagerChangeRequestPage /> },
                   { path: 'stakeholders', element: <ManagerStakeholdersPage /> },
                 ],

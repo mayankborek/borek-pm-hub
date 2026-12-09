@@ -215,6 +215,11 @@ class MilestoneOut(BaseModel):
     done: bool
     completed_at: datetime | None
     completed_by: PersonBrief | None
+    auto_completed: bool = Field(
+        default=False,
+        description="Completed by itself when all linked tasks were done (reopens if one "
+        "reopens); false when the PM marked it reached.",
+    )
     at_risk: bool
     client_visible: bool
     progress: int | None = Field(

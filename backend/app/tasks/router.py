@@ -582,7 +582,12 @@ async def report_blocker(
         raise AppError(
             409, "NO_BLOCKED_STATUS", "The project has no Blocked status. Ask the project lead."
         )
-    change = TaskUpdate(version=body.version, status_id=blocked.id, blocked_reason=body.reason)
+    change = TaskUpdate(
+        version=body.version,
+        status_id=blocked.id,
+        blocked_reason=body.reason,
+        blocked_category=body.category,
+    )
     return await service.update_task(session, task, change, user)
 
 

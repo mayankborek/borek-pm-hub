@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import GlobalRole, ProjectRole
 from app.notifications.models import Notification
-from app.notifications.service import delete_old
+from app.notifications.service import delete_old, settings_for
 from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
@@ -407,6 +407,11 @@ async def test_settings_per_role_and_muting(client: httpx.AsyncClient, world: Wo
         "requirements",
         "projects",
     ]
+    manager = User(name="M", email="m@x", global_role=GlobalRole.MANAGER.value, is_active=True)
+    assert settings_for(manager) == (
+        *[s["key"] for s in staff["settings"]],
+        "attention_items",  # Managers only (BE-04)
+    )
     assert [s["key"] for s in clients["settings"]] == [
         "change_requests",
         "requirements",

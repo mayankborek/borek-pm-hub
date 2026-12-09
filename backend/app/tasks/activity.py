@@ -39,6 +39,7 @@ def snapshot(
         "assignee": assignee_name,
         "reporter": reporter_name,
         "blocked_reason": task.blocked_reason,
+        "blocked_category": task.blocked_category,
     }
 
 

@@ -131,6 +131,7 @@ def test_account_manager_rights_follow_the_role_guide() -> None:
     anywhere = {
         Action.PROJECT_LIST,
         Action.PORTFOLIO_VIEW,
+        Action.PORTFOLIO_OVERVIEW_VIEW,  # Portfolio overview tab, their clients' rows (BE-01)
         Action.ORGANISATION_VIEW,
         Action.DASHBOARD_VIEW,
         Action.MY_TASKS,
@@ -315,3 +316,28 @@ def test_no_role_comparison_outside_the_permission_module() -> None:
         if _ROLE_CHECK.search(line)
     ]
     assert offenders == []
+
+
+@pytest.mark.parametrize(
+    ("role", "expected"),
+    [
+        (GlobalRole.MANAGER, True),
+        (GlobalRole.PM, True),
+        (GlobalRole.ACCOUNT_MANAGER, True),
+        (GlobalRole.DEVELOPER, False),
+        (GlobalRole.CLIENT, False),
+        (GlobalRole.ADMIN, False),
+    ],
+)
+def test_portfolio_overview_is_for_managers_pms_and_account_managers(
+    role: GlobalRole, expected: bool
+) -> None:
+    # BE-01: the tab is a role right; being in a project (own or other) never changes it. Which
+    # rows each role gets is `overview_project_ids()` (tested on the endpoints).
+    for resource in (None, LEAD, MEMBER, OUTSIDER):
+        assert can(make(role), Action.PORTFOLIO_OVERVIEW_VIEW, resource) is expected, resource
+    assert not can(make(role, active=False), Action.PORTFOLIO_OVERVIEW_VIEW)
+    if not expected:
+        with pytest.raises(AppError) as refused:
+            require(make(role), Action.PORTFOLIO_OVERVIEW_VIEW)
+        assert refused.value.status_code == 403

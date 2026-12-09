@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ApiError } from '@/shared/api/client';
-import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Avatar } from '@/features/tasks/TaskParts';
 import { useCreateTask, useProjectMembers, type TaskPriority } from '@/features/tasks/tasksApi';
@@ -19,14 +18,13 @@ const PRIORITIES: { key: TaskPriority; label: string; icon: string }[] = [
 ];
 
 /** Inline task composer at the foot of a Board column (Figma "Task quick composer · Inline"). */
-export function QuickCreate({ projectId, statusId, sprintId, onClose }: { projectId: string; statusId: string; sprintId?: string; onClose: () => void }) {
+export function QuickCreate({ projectId, statusId, onClose }: { projectId: string; statusId: string; onClose: () => void }) {
   const { t } = usePrefs();
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [due, setDue] = useState('');
   const [assigneeId, setAssigneeId] = useState('');
   const dueRef = useRef<HTMLInputElement>(null);
-  const isPm = useAuth().user?.role === 'pm';
   // The backend only accepts project members as assignees (assigning never adds anyone to the project).
   const projectMembers = useProjectMembers(projectId);
   const people = projectMembers.data ?? [];
@@ -46,8 +44,6 @@ export function QuickCreate({ projectId, statusId, sprintId, onClose }: { projec
         priority,
         due_date: due || null,
         assignee_id: assigneeId || null,
-        // Only leads may choose a sprint; without one the card would land in the Backlog and vanish from the Board.
-        ...(isPm && sprintId ? { sprint_id: sprintId } : {}),
       },
       { onSuccess: onClose },
     );

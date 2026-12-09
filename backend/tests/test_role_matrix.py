@@ -20,6 +20,7 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.attention.models import AttentionItem
 from app.capacity.models import Reservation
 from app.change_requests.models import ChangeRequest
 from app.common.enums import GlobalRole
@@ -74,6 +75,7 @@ PMS = {"pm_lead", "pm_member", "pm_out"}
 DEVELOPERS = {"dev_lead", "dev_member", "dev_other", "dev_out"}
 ACCOUNT_MANAGERS = {"am_own", "am_other"}
 PROJECT_PEOPLE = {"manager"} | PMS | DEVELOPERS
+OVERVIEW = {"manager"} | PMS | ACCOUNT_MANAGERS  # Portfolio overview tab (BE-01)
 LIST_USERS = PROJECT_PEOPLE | ACCOUNT_MANAGERS
 
 # No role rule to test: open to everyone, or to anyone signed in.
@@ -525,6 +527,37 @@ def cases(w: World) -> list[Case]:
             inside_project({"pm_lead"}),
             {"version": 0, "blocker_status": "blocker"},
         ),
+        # attention items (BE-04): same readers and editor as the status board
+        Case("GET", f"{p}/attention-items", inside_project({"manager", "am_own", "pm_lead"})),
+        Case(
+            "POST",
+            f"{p}/attention-items",
+            inside_project({"pm_lead"}),
+            {"text": "Need a decision on the budget", "type": "decision"},
+        ),
+        Case(
+            "GET",
+            f"{p}/attention-items/{{attention_id}}",
+            inside_project({"manager", "am_own", "pm_lead"}),
+        ),
+        Case(
+            "PATCH",
+            f"{p}/attention-items/{{attention_id}}",
+            inside_project({"pm_lead"}),
+            {"version": 1, "state": "communicated"},
+        ),
+        Case(
+            "POST",
+            f"{p}/attention-items/{{attention_id}}/resolve",
+            inside_project({"pm_lead"}),
+            {"version": 1},
+        ),
+        Case("DELETE", f"{p}/attention-items/{{attention_id}}", inside_project({"pm_lead"})),
+        Case(
+            "GET",
+            f"{p}/attention-items/{{attention_id}}/history",
+            inside_project({"manager", "am_own", "pm_lead"}),
+        ),
         # generated reports: people who write status reports
         Case("GET", f"{p}/reports", inside_project(REPORTERS)),
         Case(
@@ -577,6 +610,14 @@ def cases(w: World) -> list[Case]:
         ),
         # oversight
         Case("GET", "/portfolio", everywhere({"manager"} | ACCOUNT_MANAGERS)),
+        # Portfolio overview (BE-01): Managers, PMs and Account Managers; rows follow their
+        # overview projects (Manager all, Account Manager their clients', PM the ones they lead)
+        Case("GET", "/portfolio-health/roadmap", everywhere(OVERVIEW)),
+        Case("GET", "/portfolio-health", everywhere(OVERVIEW)),  # BE-06 overview + health
+        Case("GET", "/portfolio-health/blocked-tasks", everywhere(OVERVIEW)),
+        Case("GET", "/portfolio-health/pdf", everywhere(OVERVIEW)),  # BE-08
+        # all change requests (Rina 09.12): same access and rows
+        Case("GET", "/change-requests", everywhere(OVERVIEW)),
         Case("GET", "/manager/dashboard", everywhere({"manager"} | ACCOUNT_MANAGERS)),
         # team: Managers see workload and capacity; Admins and Managers set schedules
         Case("GET", "/manager/workload", everywhere({"manager"})),
@@ -855,7 +896,13 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
         choice = PicklistValue(
             list_key="project_category", value="Website", position=1, created_by=ids["admin"]
         )
-        s.add_all([link, choice, *registers.values()])
+        attention = AttentionItem(
+            project_id=project.id,
+            text="Approve budget",
+            item_type="decision",
+            created_by=ids["pm_lead"],
+        )
+        s.add_all([link, choice, attention, *registers.values()])
         sprint = Sprint(
             project_id=project.id, number=1, name="MTX Sprint 1", created_by=ids["pm_lead"]
         )
@@ -891,6 +938,7 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
             "risk_id": registers["risk"].id,
             "issue_id": registers["issue"].id,
             "decision_id": registers["decision"].id,
+            "attention_id": attention.id,
             "picklist_value_id": choice.id,
             "organisation_id": org.id,
             "status_id": rows[1].id,
@@ -952,6 +1000,7 @@ def _route_of(path: str) -> str:
         .replace("{risk_id}", "{item_id}")
         .replace("{issue_id}", "{item_id}")
         .replace("{decision_id}", "{item_id}")
+        .replace("{attention_id}", "{item_id}")
         .replace("{picklist_key}", "{key}")
         .replace("{policy_role}", "{role}")
         .replace("{policy_permission}", "{permission}")

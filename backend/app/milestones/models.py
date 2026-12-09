@@ -70,6 +70,7 @@ class Milestone(IdMixin, TimestampMixin, Base):
             name="fk_milestones_phase_id_project_phases",
         ),
         CheckConstraint("(completed_at IS NULL) = (completed_by IS NULL)", name="completed_pair"),
+        CheckConstraint("NOT auto_completed OR completed_at IS NOT NULL", name="auto_when_done"),
         Index("ix_milestones_project_id_due_date", "project_id", "due_date"),
     )
 
@@ -89,6 +90,12 @@ class Milestone(IdMixin, TimestampMixin, Base):
     # Set by the PM when the milestone is reached ("Milestone reached" on the roadmap).
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
+    # Completed by itself because all its linked tasks were done (Rina 09.12.2026); then
+    # `completed_by` is whoever finished the last task. Only these reopen when a task reopens;
+    # a milestone the PM marked reached stays reached.
+    auto_completed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     # The PM's warning; a passed due date makes it "late" without any flag.
     at_risk: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()

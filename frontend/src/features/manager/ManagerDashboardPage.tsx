@@ -69,7 +69,7 @@ export function ManagerDashboardPage() {
               <div className="cx-hd">
                 <span className="cx-picon"><Icon name="briefcase" className="cx-ico cx-22" strokeWidth={1.6} /></span>
                 <div>
-                  <h3>{p.name}</h3>
+                  <h3><Link to={paths.managerProject(p.id)}>{p.name}</Link></h3>
                   <div className="cx-co">{p.client_organisation?.name ?? t('Internal')}</div>
                 </div>
               </div>
@@ -94,7 +94,7 @@ export function ManagerDashboardPage() {
           {upcoming.slice(0, 3).map((m) => (
             <div className="cx-ms" key={m.id}>
               <span className="cx-d">{dayMonth(lang, m.due_date)}</span>
-              <div><div className="cx-t">{m.name}</div><div className="cx-s">{m.project.name}</div></div>
+              <div><div className="cx-t">{m.name}</div><div className="cx-s"><Link to={paths.managerProject(m.project.id)}>{m.project.name}</Link></div></div>
             </div>
           ))}
         </article>
@@ -103,7 +103,7 @@ export function ManagerDashboardPage() {
           {updates.slice(0, 3).map((u) => (
             <div className="cx-upd" key={`${u.kind}-${u.entity_id}-${u.occurred_at}`}>
               <div className="cx-t">{t(eventHeadline(u))}</div>
-              <div className="cx-s">{u.project.name} · {u.title}</div>
+              <div className="cx-s"><Link to={paths.managerProject(u.project.id)}>{u.project.name}</Link> · {u.title}</div>
             </div>
           ))}
         </article>

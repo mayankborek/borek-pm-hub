@@ -7,19 +7,30 @@
 Read: Managers, the client's Account Manager and the project's lead PM (STATUS_BOARD_VIEW).
 Write: only the PM who leads the project (STATUS_BOARD_EDIT); Managers and Account Managers get
 403, others who cannot see the project 404. Archived and cancelled projects are read-only.
+
+Cross-project calls under /portfolio-health (BE-01): PORTFOLIO_OVERVIEW_VIEW (Managers, PMs,
+Account Managers); Developers, Clients and Admins get 403. Rows follow `overview_project_ids()`.
 """
 
 import uuid
+from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query, Response
 
 from app.auth.dependencies import CurrentUser
-from app.auth.permissions import Action
+from app.auth.permissions import Action, require
+from app.common.enums import BlockedCategory, ProjectType
+from app.common.validation import PageParam, PageSizeParam
 from app.core.database import SessionDep
-from app.portfolio_health import service
+from app.milestones import service as milestones
+from app.portfolio_health import overview, pdf, roadmap, service
 from app.portfolio_health.schemas import (
+    BlockedTasksOut,
     ClientStatusOut,
     ClientStatusUpdate,
+    PortfolioHealthOut,
+    PortfolioRoadmapOut,
     TeamBlockerOut,
     TeamBlockerUpdate,
 )
@@ -28,6 +39,7 @@ from app.projects.service import allowed_in, authorize
 from app.users.models import User
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["portfolio-health"])
+portfolio_router = APIRouter(prefix="/portfolio-health", tags=["portfolio-health"])
 
 
 async def _can_edit(session: SessionDep, user: User, project: Project) -> bool:
@@ -78,3 +90,104 @@ async def patch_team_blocker(
     changes = body.model_dump(include={"blocker_status", "blocker_note"}, exclude_unset=True)
     await service.save_part(session, user, project_id, "blocker", body.version, changes)
     return await service.team_blocker_out(session, project_id, can_edit=True)
+
+
+@portfolio_router.get("/roadmap", response_model=PortfolioRoadmapOut)
+async def portfolio_roadmap(
+    user: CurrentUser,
+    session: SessionDep,
+    months: Annotated[int, Query(ge=1, le=roadmap.MAX_MONTHS, description="Zoom: 3, 6 or 12.")] = 6,
+    start: Annotated[
+        date | None, Query(alias="from", description="Default: first day of this month.")
+    ] = None,
+    end: Annotated[date | None, Query(alias="to", description="Default: `from` + months.")] = None,
+    type: Annotated[
+        ProjectType | None,
+        Query(description="internal or external (the two tabs); all if left out."),
+    ] = None,
+) -> PortfolioRoadmapOut:
+    """One lane per visible project (Manager: all; Account Manager: their clients' projects;
+    PM: the projects they lead; not archived or cancelled), by code: phases overlapping the
+    window with status and done share, milestones due in it with state and marker
+    (reached / ahead / late). Values match each project's roadmap. Projects without any phase
+    or milestone come with `has_dates: false` and empty lanes. Each lane also has the
+    project's actual `progress` (from its milestones) and `planned_progress` (time passed).
+    Developers, Clients and Admins: 403; a PM who leads no project gets an empty list."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    return await roadmap.portfolio_roadmap(
+        session, user, start=start, end=end, months=months, project_type=type
+    )
+
+
+TypeFilter = Annotated[
+    ProjectType | None, Query(description="internal or external (the two tabs); all if left out.")
+]
+
+
+@portfolio_router.get("", response_model=PortfolioHealthOut)
+async def portfolio_health(
+    user: CurrentUser, session: SessionDep, type: TypeFilter = None
+) -> PortfolioHealthOut:
+    """The Portfolio overview in one call (BE-06): every visible project (Manager: all; Account
+    Manager: their clients' projects; PM: the projects they lead; not archived or cancelled)
+    with its health verdict and the reasons for it, worst first, plus summary counts.
+    `health.level`: needs_intervention (report red, client at risk, blocker, late milestone,
+    20+ points behind plan), needs_attention (report amber, to discuss, no developer, tasks past
+    due, open attention items, 10-19 points behind, board part stale), else on_track. Figures
+    are today's (tasks keep no history). Developers, Clients and Admins: 403."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    return await overview.portfolio_health(session, user, project_type=type)
+
+
+@portfolio_router.get("/blocked-tasks", response_model=BlockedTasksOut)
+async def portfolio_blocked_tasks(
+    user: CurrentUser,
+    session: SessionDep,
+    type: TypeFilter = None,
+    project_id: uuid.UUID | None = None,
+    category: BlockedCategory | None = None,
+    page: PageParam = 1,
+    page_size: PageSizeParam = 50,
+) -> BlockedTasksOut:
+    """Tasks on hold (in a blocked status) across the visible projects, longest blocked first,
+    with category, reason, since when and assignee. `by_category` counts all of them before
+    `category` and paging (a task without a category counts as other). Developers, Clients and
+    Admins: 403."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    return await overview.blocked_tasks(
+        session,
+        user,
+        project_type=type,
+        project_id=project_id,
+        category=category,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@portfolio_router.get(
+    "/pdf",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The Portfolio overview as a PDF (A4 landscape)",
+            "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
+async def portfolio_health_pdf(
+    user: CurrentUser, session: SessionDep, type: TypeFilter = None
+) -> Response:
+    """The Project Health page as a PDF (BE-08), for the same projects as `GET
+    /portfolio-health` (Manager: all; Account Manager: their clients'; PM: the ones they lead):
+    summary, projects and health (worst first, with reasons), roadmap table, client and team
+    management, on-hold tasks, open attention items, change requests. No money. Figures are
+    today's. File `portfolio-overview-YYYY-MM-DD.pdf`. Developers, Clients and Admins: 403."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    content = await pdf.overview_pdf(session, user, project_type=type)
+    name = f"portfolio-overview-{milestones.today().isoformat()}.pdf"
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )

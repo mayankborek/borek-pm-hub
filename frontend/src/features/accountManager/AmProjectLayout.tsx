@@ -30,7 +30,7 @@ function Switcher({ current, projects }: { current: ClientProject; projects: Cli
 
   return (
     <div className="ptitle pswitch" ref={ref}>
-      <h1>{current.name}</h1>
+      <h1 className="page-title">{current.name}</h1>
       <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={t('Switch project')} onClick={() => setOpen((v) => !v)}>⌄</button>
       {open && (
         <nav aria-label={t('Projects')}>
@@ -43,7 +43,7 @@ function Switcher({ current, projects }: { current: ClientProject; projects: Cli
   );
 }
 
-/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Backlog / Board / Change Requests / Milestones / Reports / Stakeholders tabs. */
+/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Backlog / Board / Change Requests / Reports / Stakeholders tabs. */
 export function AmProjectLayout() {
   const { projectId } = useParams();
   const { t } = usePrefs();
@@ -65,23 +65,26 @@ export function AmProjectLayout() {
     [paths.amProject(project.id), 'Overview', true],
     [paths.amBacklog(project.id), 'Backlog'],
     [paths.amBoard(project.id), 'Board'],
-    [paths.amChangeRequests(project.id), 'Change Requests'],
-    [paths.amMilestones(project.id), 'Milestones'],
     [paths.amReports(project.id), 'Reports'],
     [paths.amStakeholders(project.id), 'Stakeholders'],
   ];
 
   return (
+    <div className="shell pm" style={{ display: 'contents' }}>
     <div className="am-page">
-      <div className="crumb"><Link to={paths.amProjects}>{t('Projects')}</Link> / {project.name}</div>
-      <Switcher current={project} projects={data.projects} />
-      <AmProjectActions projectId={project.id} />
-      <nav className="tabs" aria-label={t('Project sections')}>
-        {tabs.map(([to, label, end]) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t(label)}</NavLink>
-        ))}
-      </nav>
+      <div className="project-head">
+        <div className="page-header">
+          <Switcher current={project} projects={data.projects} />
+          <AmProjectActions projectId={project.id} />
+        </div>
+        <nav className="tabs" aria-label={t('Project sections')}>
+          {tabs.map(([to, label, end]) => (
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'tab active' : 'tab')}>{t(label)}</NavLink>
+          ))}
+        </nav>
+      </div>
       <Outlet context={{ project, today: data.today } satisfies ProjectContext} />
+    </div>
     </div>
   );
 }

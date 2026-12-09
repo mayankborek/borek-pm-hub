@@ -262,3 +262,224 @@ def test_status_board_rows_keep_their_saver_on_both_parts_when_upgrading(test_db
         asyncio.run(_run(test_db_url, "TRUNCATE project_status_board, projects, users CASCADE"))
     assert stamps == [(pm, pm, True, True)]
     assert back == [(pm,)]
+
+
+def test_blocked_tasks_get_the_other_category_when_upgrading(test_db_url: str) -> None:
+    """0041 (BE-05): tasks blocked before the category existed get `other`, the rest none; a
+    category without a blocked reason is refused."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE tasks, project_statuses, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    status = "00000000-0000-4000-8000-0000000000c1"
+    command.downgrade(config, "0040")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO project_statuses (id, project_id, name, category, position) "
+                f"VALUES ('{status}', '{project}', 'Blocked', 'blocked', 1)",
+                "INSERT INTO tasks (project_id, key, title, status_id, created_by, reporter_id, "
+                f"blocked_reason) VALUES ('{project}', 'P-1', 'a', '{status}', '{pm}', '{pm}', "
+                f"'Waiting'), ('{project}', 'P-2', 'b', '{status}', '{pm}', '{pm}', NULL)",
+            )
+        )
+        command.upgrade(config, "0041")
+        rows = asyncio.run(
+            _run(test_db_url, "SELECT key, blocked_category FROM tasks ORDER BY key")
+        )[0]
+        try:
+            asyncio.run(
+                _run(test_db_url, "UPDATE tasks SET blocked_category = 'other' WHERE key = 'P-2'")
+            )
+            orphan = "accepted"
+        except asyncpg.CheckViolationError:
+            orphan = "rejected"
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert rows == [("P-1", "other"), ("P-2", None)]
+    assert orphan == "rejected"
+
+
+def test_attention_items_table_comes_and_goes_with_0042(test_db_url: str) -> None:
+    """0042 (BE-04): the table exists at head, rejects a resolved item without a resolver,
+    and is gone after a downgrade to 0041."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE attention_items, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    command.upgrade(config, "head")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+            )
+        )
+        try:
+            asyncio.run(
+                _run(
+                    test_db_url,
+                    "INSERT INTO attention_items (project_id, text, item_type, state, "
+                    f"created_by, resolved_at) VALUES ('{project}', 'x', 'nudge', 'resolved', "
+                    f"'{pm}', now())",
+                )
+            )
+            half = "accepted"
+        except asyncpg.CheckViolationError:
+            half = "rejected"
+        command.downgrade(config, "0041")
+        gone = asyncio.run(_run(test_db_url, "SELECT to_regclass('attention_items') IS NULL"))[0]
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert half == "rejected"
+    assert gone == [(True,)]
+
+
+def test_existing_milestones_keep_their_state_with_0043(test_db_url: str) -> None:
+    """0043: milestones already reached stay reached and count as marked by the PM; the flag
+    cannot be set on an open milestone."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE milestones, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    command.downgrade(config, "0042")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO milestones (project_id, code, name, due_date, created_by, "
+                f"completed_at, completed_by) VALUES ('{project}', 'M-01', 'a', '2026-12-01', "
+                f"'{pm}', now(), '{pm}'), ('{project}', 'M-02', 'b', '2026-12-31', '{pm}', "
+                "NULL, NULL)",
+            )
+        )
+        command.upgrade(config, "0043")
+        rows = asyncio.run(
+            _run(
+                test_db_url,
+                "SELECT code, completed_at IS NOT NULL, auto_completed FROM milestones "
+                "ORDER BY code",
+            )
+        )[0]
+        try:
+            asyncio.run(
+                _run(test_db_url, "UPDATE milestones SET auto_completed = true WHERE code = 'M-02'")
+            )
+            open_auto = "accepted"
+        except asyncpg.CheckViolationError:
+            open_auto = "rejected"
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert rows == [("M-01", True, False), ("M-02", False, False)]
+    assert open_auto == "rejected"
+
+
+def test_the_backfill_completes_milestones_whose_tasks_are_all_done(test_db_url: str) -> None:
+    """0044: open milestones whose (not archived) linked tasks are all done are completed
+    automatically, by the last task's assignee at its done time, audited; the rest is left
+    alone; downgrading reopens exactly those."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE audit_events, tasks, milestones, project_statuses, projects, users CASCADE"
+    pm, dev = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
+    project = "00000000-0000-4000-8000-0000000000b1"
+    done, todo = "00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2"
+    ms = {code: f"00000000-0000-4000-8000-0000000000d{n}" for n, code in enumerate("ABCDE", 1)}
+
+    def task(n: int, milestone: str, status: str, finished: str | None, archived: bool) -> str:
+        return (
+            f"('{project}', 'P-{n}', 't', '{status}', '{pm}', '{pm}', '{dev}', '{ms[milestone]}', "
+            f"{f"'{finished}'" if finished else 'NULL'}, {'now()' if archived else 'NULL'})"
+        )
+
+    command.downgrade(config, "0043")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                "ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only",
+                wipe,
+                "ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only",
+                "INSERT INTO users (id, name, email, global_role) VALUES "
+                f"('{pm}', 'P', 'p@x', 'pm'), ('{dev}', 'D', 'd@x', 'developer')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO project_statuses (id, project_id, name, category, position) VALUES "
+                f"('{done}', '{project}', 'Done', 'done', 2), "
+                f"('{todo}', '{project}', 'To do', 'todo', 1)",
+                "INSERT INTO milestones (id, project_id, code, name, due_date, created_by, "
+                "completed_at, completed_by) VALUES "
+                + ", ".join(
+                    f"('{ms[c]}', '{project}', 'M-{c}', '{c}', '2026-12-31', '{pm}', "
+                    + ("now(), " + f"'{pm}')" if c == "D" else "NULL, NULL)")
+                    for c in "ABCDE"
+                ),
+                "INSERT INTO tasks (project_id, key, title, status_id, created_by, reporter_id, "
+                "assignee_id, milestone_id, completed_at, archived_at) VALUES "
+                + ", ".join(
+                    [
+                        task(1, "A", done, "2026-12-01T09:00:00Z", False),
+                        task(2, "A", done, "2026-12-05T09:00:00Z", False),
+                        task(3, "B", done, "2026-12-01T09:00:00Z", False),
+                        task(4, "B", todo, None, False),
+                        task(5, "D", todo, None, False),
+                        task(6, "E", done, "2026-12-02T09:00:00Z", False),
+                        task(7, "E", todo, None, True),
+                    ]
+                ),
+            )
+        )
+        command.upgrade(config, "0044")
+        after = asyncio.run(
+            _run(
+                test_db_url,
+                "SELECT code, completed_at IS NOT NULL, auto_completed, completed_by::text, "
+                "completed_at = '2026-12-05T09:00:00Z' FROM milestones ORDER BY code",
+                "SELECT count(*) FROM audit_events WHERE action = 'milestone.completed' "
+                "AND after ->> 'backfill' = 'true'",
+            )
+        )
+        command.downgrade(config, "0043")
+        reopened = asyncio.run(
+            _run(test_db_url, "SELECT code, completed_at IS NOT NULL FROM milestones ORDER BY code")
+        )[0]
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(
+            _run(
+                test_db_url,
+                "ALTER TABLE audit_events DISABLE TRIGGER audit_events_append_only",
+                wipe,
+                "ALTER TABLE audit_events ENABLE TRIGGER audit_events_append_only",
+            )
+        )
+    milestones, audited = after
+    assert milestones == [
+        ("M-A", True, True, dev, True),  # both tasks done: the later one's time and assignee
+        ("M-B", False, False, None, None),  # one task still open
+        ("M-C", False, False, None, None),  # no tasks
+        ("M-D", True, False, pm, False),  # reached by the PM before: untouched
+        ("M-E", True, True, dev, False),  # the open task is archived, so it does not count
+    ]
+    assert audited == [(2,)]
+    assert reopened == [
+        ("M-A", False),
+        ("M-B", False),
+        ("M-C", False),
+        ("M-D", True),
+        ("M-E", False),
+    ]

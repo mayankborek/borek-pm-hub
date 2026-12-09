@@ -14,7 +14,7 @@ from app.access_policy.schemas import (
     SwitchUpdate,
 )
 from app.auth.dependencies import CurrentUser
-from app.auth.permissions import Action, require
+from app.auth.permissions import Action, can, require
 from app.auth.policy import navigation_flags
 from app.core.database import SessionDep
 
@@ -107,5 +107,8 @@ async def reset_section(
 @router.get("/me/permissions", response_model=MyPermissionsOut)
 async def my_permissions(user: CurrentUser) -> MyPermissionsOut:
     """The signed-in user's role matrix row (for example `projects_menu`, `my_tasks`), so the
-    frontend shows the same menus the server allows."""
-    return MyPermissionsOut(role=user.global_role, permissions=navigation_flags(user))
+    frontend shows the same menus the server allows, plus `portfolio_overview`: the Portfolio
+    overview tab (Manager, PM, Account Manager; fixed, not a matrix switch)."""
+    flags = navigation_flags(user)
+    flags["portfolio_overview"] = can(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    return MyPermissionsOut(role=user.global_role, permissions=flags)

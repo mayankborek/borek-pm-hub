@@ -3,6 +3,9 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useProjectContext } from '@/features/client/ClientProjectLayout';
 import { paddedDate, shortDate } from '@/features/client/format';
 import { EmptyCard } from '@/features/client/ui';
+import type { WorkItem } from '@/features/client/types';
+import { FilterMenu } from '@/features/tasks/TaskParts';
+import { emptyFilter, type StatusCategory, type TaskFilter } from '@/features/tasks/tasksApi';
 import { CR_LABEL } from '@/features/client/labels';
 import { PRIORITY_ICON, PRIORITY_LABEL, avatarColor, initialsOf, statusNames } from './amWork';
 import '@/features/projects/projects.css';
@@ -16,22 +19,40 @@ const NAME_TONE: Record<string, string> = { 'code review': 'review', testing: 't
 const tone = (name: string, category = 'todo') => NAME_TONE[name.toLowerCase()] ?? category;
 const slug = (name: string) => name.toLowerCase().replace(/\s+/g, '-');
 
-/** Open tasks of the current project that match the search box. */
-function useOpenTasks() {
+/** Search plus the PM Filter menu (Priority, Status) over a project's tasks; the status "id" is its name. */
+function useWorkFilter(items: WorkItem[]) {
   const { t } = usePrefs();
-  const { project } = useProjectContext();
-  const [q, setQ] = useState('');
-  const needle = q.trim().toLowerCase();
-  const open = useMemo(
-    () => (project.workItems ?? []).filter((w) => !w.done && `${w.ref} ${w.title}`.toLowerCase().includes(needle)),
-    [project, needle],
+  const [filter, setFilter] = useState<TaskFilter>(emptyFilter);
+  const needle = filter.q.trim().toLowerCase();
+  const shown = useMemo(
+    () =>
+      items.filter(
+        (w) =>
+          `${w.ref} ${w.title}`.toLowerCase().includes(needle) &&
+          (!filter.priority || w.priority === filter.priority) &&
+          (!filter.statusId || w.status === filter.statusId),
+      ),
+    [items, needle, filter.priority, filter.statusId],
   );
-  const search = (
-    <div className="wk-bar">
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search tasks ...')} aria-label={t('Search tasks')} />
+  const statuses = useMemo(
+    () => statusNames(items).map((name) => ({ id: name, name, category: (items.find((w) => w.status === name)?.category ?? 'todo') as StatusCategory })),
+    [items],
+  );
+  const bar = (
+    <div className="task-filters" role="search">
+      <input type="search" className="input search" value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} placeholder={t('Search tasks')} aria-label={t('Search tasks')} />
+      <FilterMenu filter={filter} onChange={setFilter} onClear={() => setFilter(emptyFilter)} statuses={statuses} />
     </div>
   );
-  return { open, search, searching: needle !== '' };
+  return { shown, bar, filtered: needle !== '' || !!filter.priority || !!filter.statusId };
+}
+
+/** Open tasks of the current project that match the search box and filters. */
+function useOpenTasks() {
+  const { project } = useProjectContext();
+  const items = useMemo(() => (project.workItems ?? []).filter((w) => !w.done), [project]);
+  const { shown, bar, filtered } = useWorkFilter(items);
+  return { open: shown, search: bar, searching: filtered };
 }
 
 const Face = ({ name }: { name: string | null }) => {
@@ -104,19 +125,13 @@ export function AmBacklogPage() {
 export function AmBoardPage() {
   const { t, lang } = usePrefs();
   const { project } = useProjectContext();
-  const [q, setQ] = useState('');
-  const needle = q.trim().toLowerCase();
-  const items = useMemo(
-    () => (project.workItems ?? []).filter((w) => w.category !== 'backlog' && `${w.ref} ${w.title}`.toLowerCase().includes(needle)),
-    [project, needle],
-  );
+  const planned = useMemo(() => (project.workItems ?? []).filter((w) => w.category !== 'backlog'), [project]);
+  const { shown: items, bar, filtered: needle } = useWorkFilter(planned);
   const columns = statusNames(items);
   const category = (s: string) => items.find((w) => w.status === s)?.category;
   return (
     <>
-      <div className="task-filters" role="search">
-        <input type="search" className="input search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search tasks')} aria-label={t('Search tasks')} />
-      </div>
+      {bar}
       {columns.length === 0 ? (
         <EmptyCard title={needle ? 'No matching tasks' : 'No tasks on the board'} text={needle ? 'Try changing or clearing the filters.' : 'Tasks that are planned for this project will appear here.'} />
       ) : (

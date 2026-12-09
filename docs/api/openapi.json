@@ -695,6 +695,192 @@
         "title": "AssigneeUpdate",
         "type": "object"
       },
+      "AttentionCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "default": "open",
+            "enum": [
+              "open",
+              "communicated"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AttentionType"
+          }
+        },
+        "required": [
+          "text",
+          "type"
+        ],
+        "title": "AttentionCreate",
+        "type": "object"
+      },
+      "AttentionHistoryEntry": {
+        "properties": {
+          "action": {
+            "description": "created, updated, resolved or archived.",
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "required": [
+          "at",
+          "actor",
+          "action",
+          "before",
+          "after"
+        ],
+        "title": "AttentionHistoryEntry",
+        "type": "object"
+      },
+      "AttentionHistoryOut": {
+        "properties": {
+          "items": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/AttentionHistoryEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AttentionHistoryOut",
+        "type": "object"
+      },
+      "AttentionItemOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AttentionState"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AttentionType"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "text",
+          "type",
+          "state",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "resolved_at",
+          "resolved_by",
+          "version"
+        ],
+        "title": "AttentionItemOut",
+        "type": "object"
+      },
       "AttentionList": {
         "description": "The first `limit` tasks that need action; `total` is the full count.",
         "properties": {
@@ -715,6 +901,113 @@
           "items"
         ],
         "title": "AttentionList",
+        "type": "object"
+      },
+      "AttentionListOut": {
+        "properties": {
+          "can_edit": {
+            "description": "True only for a PM who leads this project.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Open and communicated first (oldest first), then resolved (newest first).",
+            "items": {
+              "$ref": "#/components/schemas/AttentionItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "default": 5,
+            "description": "Most open + communicated items allowed.",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "open_count": {
+            "description": "Open + communicated items (the limit counts these).",
+            "title": "Open Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "open_count",
+          "can_edit"
+        ],
+        "title": "AttentionListOut",
+        "type": "object"
+      },
+      "AttentionState": {
+        "enum": [
+          "open",
+          "communicated",
+          "resolved"
+        ],
+        "title": "AttentionState",
+        "type": "string"
+      },
+      "AttentionType": {
+        "enum": [
+          "decision",
+          "nudge",
+          "client_answer"
+        ],
+        "title": "AttentionType",
+        "type": "string"
+      },
+      "AttentionUpdate": {
+        "additionalProperties": false,
+        "description": "Send `version` plus only what changes. Resolved items cannot be changed (409).",
+        "properties": {
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "communicated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "open or communicated; resolve with POST .../resolve.",
+            "title": "State"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttentionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "AttentionUpdate",
         "type": "object"
       },
       "Audience": {
@@ -914,6 +1207,153 @@
           "microsoft"
         ],
         "title": "AuthConfigOut",
+        "type": "object"
+      },
+      "BlockedCategory": {
+        "description": "Why a blocked task waits (BE-05), set together with the blocked reason. Colours the\non-hold tiles of the Portfolio overview. `other` when none is given.",
+        "enum": [
+          "waiting_on_client",
+          "no_resource",
+          "access_or_dependency",
+          "other"
+        ],
+        "title": "BlockedCategory",
+        "type": "string"
+      },
+      "BlockedTaskRow": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blocked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked At"
+          },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Category"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectBrief"
+          },
+          "status": {
+            "description": "The task's status name.",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "title",
+          "project",
+          "status",
+          "blocked_category",
+          "blocked_reason",
+          "blocked_at",
+          "assignee",
+          "due_date"
+        ],
+        "title": "BlockedTaskRow",
+        "type": "object"
+      },
+      "BlockedTasksOut": {
+        "properties": {
+          "by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Every blocked category (null counted as other), before paging.",
+            "title": "By Category",
+            "type": "object"
+          },
+          "items": {
+            "description": "Longest blocked first.",
+            "items": {
+              "$ref": "#/components/schemas/BlockedTaskRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "by_category"
+        ],
+        "title": "BlockedTasksOut",
         "type": "object"
       },
       "BlockerStatus": {
@@ -1513,6 +1953,17 @@
             ],
             "title": "Review Started At"
           },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeRequestSize"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "major / medium / minor; null = not sized yet."
+          },
           "status": {
             "$ref": "#/components/schemas/ChangeRequestStatus"
           },
@@ -1566,6 +2017,16 @@
         ],
         "title": "ChangeRequestOut",
         "type": "object"
+      },
+      "ChangeRequestSize": {
+        "description": "How big the change is (Rina 09.12.2026), set by the project lead or a Manager.\nmajor: new functionality or a new output; medium: changes how an existing feature or output\nworks; minor: a small adjustment to a screen, field, scope line or commercial term.",
+        "enum": [
+          "major",
+          "medium",
+          "minor"
+        ],
+        "title": "ChangeRequestSize",
+        "type": "string"
       },
       "ChangeRequestStatus": {
         "description": "pending (just raised) -> in_review (the lead started the review) -> approved | declined.\nThe frontend labels approved as \"Accepted\".",
@@ -1686,6 +2147,17 @@
               }
             ],
             "title": "Requested Date"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeRequestSize"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "major / medium / minor; null clears it. The only field that can still change after the decision."
           },
           "title": {
             "anyOf": [
@@ -4407,6 +4879,198 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthClient": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClientStatus"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "updated_at",
+          "updated_by",
+          "stale"
+        ],
+        "title": "HealthClient",
+        "type": "object"
+      },
+      "HealthLevel": {
+        "description": "The verdict per project, worst first: what management looks at first.",
+        "enum": [
+          "needs_intervention",
+          "needs_attention",
+          "on_track"
+        ],
+        "title": "HealthLevel",
+        "type": "string"
+      },
+      "HealthMilestone": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MilestoneState"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "due_date",
+          "state"
+        ],
+        "title": "HealthMilestone",
+        "type": "object"
+      },
+      "HealthPhase": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Done share 0-100, as on the roadmap.",
+            "title": "Progress"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PhaseStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date",
+          "status",
+          "progress"
+        ],
+        "title": "HealthPhase",
+        "type": "object"
+      },
+      "HealthReason": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/HealthReasonCode"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "milestone_late: the late milestone codes (comma separated); behind_plan: the gap in percentage points; tasks_past_due / attention_items_open: the count.",
+            "title": "Detail"
+          },
+          "level": {
+            "$ref": "#/components/schemas/HealthLevel",
+            "description": "The level this reason alone leads to."
+          }
+        },
+        "required": [
+          "code",
+          "level"
+        ],
+        "title": "HealthReason",
+        "type": "object"
+      },
+      "HealthReasonCode": {
+        "enum": [
+          "rag_red",
+          "client_at_risk",
+          "blocker",
+          "milestone_late",
+          "behind_plan",
+          "rag_amber",
+          "blocker_to_discuss",
+          "no_developer",
+          "tasks_past_due",
+          "attention_items_open",
+          "client_status_stale",
+          "blocker_status_stale"
+        ],
+        "title": "HealthReasonCode",
+        "type": "string"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -4423,6 +5087,169 @@
           "version"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "HealthSummary": {
+        "properties": {
+          "attention_items_open": {
+            "title": "Attention Items Open",
+            "type": "integer"
+          },
+          "blockers": {
+            "description": "Projects with blocker status `blocker`.",
+            "title": "Blockers",
+            "type": "integer"
+          },
+          "by_health": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Every HealthLevel, zeros included.",
+            "title": "By Health",
+            "type": "object"
+          },
+          "change_requests_waiting": {
+            "title": "Change Requests Waiting",
+            "type": "integer"
+          },
+          "client_at_risk": {
+            "title": "Client At Risk",
+            "type": "integer"
+          },
+          "late_milestones": {
+            "title": "Late Milestones",
+            "type": "integer"
+          },
+          "no_developer": {
+            "description": "Active projects without a developer.",
+            "title": "No Developer",
+            "type": "integer"
+          },
+          "projects": {
+            "title": "Projects",
+            "type": "integer"
+          },
+          "stale_boards": {
+            "description": "Projects with a stale client or blocker part.",
+            "title": "Stale Boards",
+            "type": "integer"
+          },
+          "tasks": {
+            "$ref": "#/components/schemas/HealthTasks"
+          },
+          "to_discuss": {
+            "description": "Projects with blocker status `to_discuss`.",
+            "title": "To Discuss",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projects",
+          "by_health",
+          "tasks",
+          "client_at_risk",
+          "blockers",
+          "to_discuss",
+          "no_developer",
+          "stale_boards",
+          "late_milestones",
+          "attention_items_open",
+          "change_requests_waiting"
+        ],
+        "title": "HealthSummary",
+        "type": "object"
+      },
+      "HealthTasks": {
+        "properties": {
+          "on_hold": {
+            "description": "In a blocked status.",
+            "title": "On Hold",
+            "type": "integer"
+          },
+          "open": {
+            "description": "Not in a done status (same as task-stats).",
+            "title": "Open",
+            "type": "integer"
+          },
+          "past_due": {
+            "description": "Open with a due date before today.",
+            "title": "Past Due",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "on_hold",
+          "past_due"
+        ],
+        "title": "HealthTasks",
+        "type": "object"
+      },
+      "HealthTeam": {
+        "properties": {
+          "blocker_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker Note"
+          },
+          "blocker_status": {
+            "$ref": "#/components/schemas/BlockerStatus"
+          },
+          "members": {
+            "description": "Project members, by name.",
+            "items": {
+              "$ref": "#/components/schemas/BoardMember"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "no_developer": {
+            "title": "No Developer",
+            "type": "boolean"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "members",
+          "no_developer",
+          "blocker_status",
+          "blocker_note",
+          "updated_at",
+          "updated_by",
+          "stale"
+        ],
+        "title": "HealthTeam",
         "type": "object"
       },
       "ImpactUnit": {
@@ -4731,6 +5558,133 @@
           "task_count"
         ],
         "title": "LabelOut",
+        "type": "object"
+      },
+      "LaneMilestone": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "marker": {
+            "$ref": "#/components/schemas/MilestoneMarker"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phase_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Id"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MilestoneState",
+            "description": "Same state as on the project's roadmap."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "due_date",
+          "phase_id",
+          "state",
+          "marker",
+          "progress"
+        ],
+        "title": "LaneMilestone",
+        "type": "object"
+      },
+      "LanePhase": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_late": {
+            "title": "Is Late",
+            "type": "boolean"
+          },
+          "milestones_done": {
+            "title": "Milestones Done",
+            "type": "integer"
+          },
+          "milestones_total": {
+            "title": "Milestones Total",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Done share 0-100, as on the project's roadmap: done tasks of the phase's milestones (without linked tasks: share of done milestones). Null = unknown.",
+            "title": "Progress"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PhaseStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date",
+          "status",
+          "is_late",
+          "progress",
+          "milestones_total",
+          "milestones_done"
+        ],
+        "title": "LanePhase",
         "type": "object"
       },
       "LatestUpdate": {
@@ -5383,6 +6337,12 @@
             "title": "At Risk",
             "type": "boolean"
           },
+          "auto_completed": {
+            "default": false,
+            "description": "Completed by itself when all linked tasks were done (reopens if one reopens); false when the PM marked it reached.",
+            "title": "Auto Completed",
+            "type": "boolean"
+          },
           "change_request_code": {
             "anyOf": [
               {
@@ -5608,10 +6568,26 @@
         "title": "MilestoneDetailOut",
         "type": "object"
       },
+      "MilestoneMarker": {
+        "description": "The diamond on the portfolio roadmap.",
+        "enum": [
+          "reached",
+          "ahead",
+          "late"
+        ],
+        "title": "MilestoneMarker",
+        "type": "string"
+      },
       "MilestoneOut": {
         "properties": {
           "at_risk": {
             "title": "At Risk",
+            "type": "boolean"
+          },
+          "auto_completed": {
+            "default": false,
+            "description": "Completed by itself when all linked tasks were done (reopens if one reopens); false when the PM marked it reached.",
+            "title": "Auto Completed",
             "type": "boolean"
           },
           "change_request_code": {
@@ -6075,7 +7051,7 @@
             "additionalProperties": {
               "type": "boolean"
             },
-            "description": "Role matrix rows for the signed-in user (menus such as projects_menu).",
+            "description": "Role matrix rows for the signed-in user (menus such as projects_menu), plus portfolio_overview (the Portfolio overview tab).",
             "title": "Permissions",
             "type": "object"
           },
@@ -7709,6 +8685,324 @@
         "title": "PmDashboard",
         "type": "object"
       },
+      "PortfolioChangeRequestListOut": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Requests per status and `total` over all your projects, unfiltered.",
+            "title": "Counts",
+            "type": "object"
+          },
+          "items": {
+            "description": "Newest first.",
+            "items": {
+              "$ref": "#/components/schemas/PortfolioChangeRequestOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Requests matching the filters (all pages).",
+            "title": "Total",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Still waiting for a decision (pending + in review), unfiltered.",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "counts",
+          "waiting"
+        ],
+        "title": "PortfolioChangeRequestListOut",
+        "type": "object"
+      },
+      "PortfolioChangeRequestOut": {
+        "properties": {
+          "code": {
+            "description": "CR-01, CR-02 ... per project.",
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_started",
+                  "in_progress",
+                  "done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Approved requests with a milestone: not_started until a task linked to the milestone is in progress (or blocked or done), done once the milestone is reached. Otherwise null.",
+            "title": "Delivery"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "impact_effort_unit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactUnit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "impact_effort_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Effort Value"
+          },
+          "impact_schedule_unit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactUnit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "impact_schedule_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Schedule Value"
+          },
+          "impact_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Scope"
+          },
+          "milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "requested_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Date"
+          },
+          "review_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Started At"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeRequestSize"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "major / medium / minor; null = not sized yet."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChangeRequestStatus"
+          },
+          "submitted_by": {
+            "$ref": "#/components/schemas/PersonBrief"
+          },
+          "submitted_by_client": {
+            "description": "Raised by a client contact.",
+            "title": "Submitted By Client",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "code",
+          "title",
+          "description",
+          "reason",
+          "milestone",
+          "requested_date",
+          "status",
+          "review_started_at",
+          "impact_schedule_value",
+          "impact_schedule_unit",
+          "impact_effort_value",
+          "impact_effort_unit",
+          "impact_scope",
+          "decision_note",
+          "decided_by",
+          "decided_at",
+          "submitted_by",
+          "submitted_by_client",
+          "delivery",
+          "version",
+          "created_at",
+          "updated_at",
+          "project"
+        ],
+        "title": "PortfolioChangeRequestOut",
+        "type": "object"
+      },
+      "PortfolioHealthOut": {
+        "properties": {
+          "projects": {
+            "description": "Worst first (needs intervention, then attention, then on track; more reasons first), then by code. Completed projects last, without reasons.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectHealthRow"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/HealthSummary"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "summary",
+          "projects"
+        ],
+        "title": "PortfolioHealthOut",
+        "type": "object"
+      },
       "PortfolioOut": {
         "properties": {
           "by_rag": {
@@ -7919,6 +9213,41 @@
         "title": "PortfolioProject",
         "type": "object"
       },
+      "PortfolioRoadmapOut": {
+        "properties": {
+          "projects": {
+            "description": "Every visible project, by code.",
+            "items": {
+              "$ref": "#/components/schemas/RoadmapLane"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "range_end": {
+            "format": "date",
+            "title": "Range End",
+            "type": "string"
+          },
+          "range_start": {
+            "format": "date",
+            "title": "Range Start",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "range_start",
+          "range_end",
+          "projects"
+        ],
+        "title": "PortfolioRoadmapOut",
+        "type": "object"
+      },
       "PriorityCount": {
         "properties": {
           "count": {
@@ -8019,6 +9348,30 @@
           }
         },
         "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "ProjectBrief": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "title": "ProjectBrief",
         "type": "object"
       },
       "ProjectCard": {
@@ -8604,6 +9957,229 @@
           "members"
         ],
         "title": "ProjectDetailOut",
+        "type": "object"
+      },
+      "ProjectHealth": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/HealthLevel",
+            "description": "The worst level among the reasons; on_track if none."
+          },
+          "reasons": {
+            "description": "Worst first. Empty when on track.",
+            "items": {
+              "$ref": "#/components/schemas/HealthReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "level",
+          "reasons"
+        ],
+        "title": "ProjectHealth",
+        "type": "object"
+      },
+      "ProjectHealthRow": {
+        "properties": {
+          "attention_items_open": {
+            "description": "Open + communicated attention items.",
+            "title": "Attention Items Open",
+            "type": "integer"
+          },
+          "board_version": {
+            "description": "Status board version for saving (0 = never saved).",
+            "title": "Board Version",
+            "type": "integer"
+          },
+          "can_edit": {
+            "description": "True only for the PM who leads this project.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "change_requests_waiting": {
+            "description": "Pending + in review.",
+            "title": "Change Requests Waiting",
+            "type": "integer"
+          },
+          "client": {
+            "$ref": "#/components/schemas/HealthClient"
+          },
+          "client_organisation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganisationBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "current_phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthPhase"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first phase (in order) that is not completed; null without phases."
+          },
+          "health": {
+            "$ref": "#/components/schemas/ProjectHealth"
+          },
+          "late_milestones": {
+            "title": "Late Milestones",
+            "type": "integer"
+          },
+          "leads": {
+            "description": "Members with the project role project lead.",
+            "items": {
+              "$ref": "#/components/schemas/PersonBrief"
+            },
+            "title": "Leads",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthMilestone"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First milestone not reached."
+          },
+          "planned_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Planned progress, as on the roadmap.",
+            "title": "Planned Progress"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual progress, as on the portfolio roadmap.",
+            "title": "Progress"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_type": {
+            "$ref": "#/components/schemas/ProjectType"
+          },
+          "rag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "green / amber / red of the latest published report.",
+            "title": "Rag"
+          },
+          "rag_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag Date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectStatus"
+          },
+          "tasks": {
+            "$ref": "#/components/schemas/HealthTasks"
+          },
+          "team": {
+            "$ref": "#/components/schemas/HealthTeam"
+          },
+          "timeline_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As on the roadmap lane.",
+            "title": "Timeline End"
+          },
+          "timeline_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As on the roadmap lane.",
+            "title": "Timeline Start"
+          }
+        },
+        "required": [
+          "project_id",
+          "code",
+          "name",
+          "status",
+          "project_type",
+          "client_organisation",
+          "leads",
+          "rag",
+          "rag_date",
+          "progress",
+          "planned_progress",
+          "timeline_start",
+          "timeline_end",
+          "current_phase",
+          "tasks",
+          "next_milestone",
+          "late_milestones",
+          "client",
+          "team",
+          "attention_items_open",
+          "change_requests_waiting",
+          "board_version",
+          "can_edit",
+          "health"
+        ],
+        "title": "ProjectHealthRow",
         "type": "object"
       },
       "ProjectInviteIn": {
@@ -9892,6 +11468,17 @@
         "additionalProperties": false,
         "description": "Developer entry point \"Report blocker\": moves the task to the project's Blocked status\nwith the reason in one step. The project leads are notified (task.blocked).",
         "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
+          },
           "reason": {
             "maxLength": 1000,
             "minLength": 1,
@@ -11067,6 +12654,153 @@
           "version"
         ],
         "title": "ReservationUpdate",
+        "type": "object"
+      },
+      "RoadmapLane": {
+        "properties": {
+          "client_organisation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganisationBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "has_dates": {
+            "description": "False when the project has no phases and no milestones at all: show \"No dates yet\". True but empty lists = nothing inside the window.",
+            "title": "Has Dates",
+            "type": "boolean"
+          },
+          "milestones": {
+            "description": "Milestones due in the window.",
+            "items": {
+              "$ref": "#/components/schemas/LaneMilestone"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phases": {
+            "description": "Phases overlapping the window, in order.",
+            "items": {
+              "$ref": "#/components/schemas/LanePhase"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "planned_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it should be today: share of the timeline (timeline_start -> timeline_end) already passed, 0-100. Null without dates. Behind plan when progress is lower.",
+            "title": "Planned Progress"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual progress 0-100: the average of its milestones' progress (done = 100, else share of done tasks, no tasks = 0). Null = no milestones.",
+            "title": "Progress"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_type": {
+            "$ref": "#/components/schemas/ProjectType"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectStatus"
+          },
+          "target_end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target End Date"
+          },
+          "timeline_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Project target end date; without one, the last phase or milestone date.",
+            "title": "Timeline End"
+          },
+          "timeline_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Project start date; without one, the first phase or milestone date.",
+            "title": "Timeline Start"
+          }
+        },
+        "required": [
+          "project_id",
+          "code",
+          "name",
+          "status",
+          "client_organisation",
+          "start_date",
+          "target_end_date",
+          "project_type",
+          "progress",
+          "planned_progress",
+          "timeline_start",
+          "timeline_end",
+          "has_dates",
+          "phases",
+          "milestones"
+        ],
+        "title": "RoadmapLane",
         "type": "object"
       },
       "RoadmapOut": {
@@ -13302,6 +15036,17 @@
             "description": "Developers can only assign tasks to themselves.",
             "title": "Assignee Id"
           },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
+          },
           "blocked_reason": {
             "anyOf": [
               {
@@ -13554,6 +15299,17 @@
               }
             ],
             "title": "Blocked At"
+          },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it waits; set while blocked, else null."
           },
           "blocked_reason": {
             "anyOf": [
@@ -13940,7 +15696,7 @@
       },
       "TaskUpdate": {
         "additionalProperties": false,
-        "description": "PATCH body. Send `version` plus only the fields that change.\n\nPMs may change everything. Developers may change `status_id` and\n`blocked_reason` on tasks assigned to them, nothing else.",
+        "description": "PATCH body. Send `version` plus only the fields that change.\n\nPMs may change everything. Developers may change `status_id`, `blocked_reason` and\n`blocked_category` on tasks assigned to them, nothing else.",
         "properties": {
           "assignee_id": {
             "anyOf": [
@@ -13953,6 +15709,17 @@
               }
             ],
             "title": "Assignee Id"
+          },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
           },
           "blocked_reason": {
             "anyOf": [
@@ -14540,6 +16307,21 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "VersionBody",
         "type": "object"
       },
       "WeekOut": {
@@ -16994,6 +18776,132 @@
         ]
       }
     },
+    "/api/v1/change-requests": {
+      "get": {
+        "description": "Read only: the change requests of all your projects in one table (Manager: all; Account\nManager: their clients' projects; PM: the projects they lead), newest first,\neach with its project, size, status, delivery and impact. `counts` and `waiting` (pending +\nin review) are over all of them, before the filters. Changes happen inside each project.\nDevelopers, Clients and Admins: 403 (Portfolio overview access, BE-01).",
+        "operationId": "list_all_change_requests_api_v1_change_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChangeRequestStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChangeRequestSize"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Size"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "description": "Code, title or project name/code.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Code, title or project name/code.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioChangeRequestListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List All Change Requests",
+        "tags": [
+          "change requests"
+        ]
+      }
+    },
     "/api/v1/client/portal": {
       "get": {
         "description": "Dashboard and project list: the organisation, its projects with published health and\nprogress, the newest published reports and a health summary.",
@@ -18602,7 +20510,7 @@
     },
     "/api/v1/me/permissions": {
       "get": {
-        "description": "The signed-in user's role matrix row (for example `projects_menu`, `my_tasks`), so the\nfrontend shows the same menus the server allows.",
+        "description": "The signed-in user's role matrix row (for example `projects_menu`, `my_tasks`), so the\nfrontend shows the same menus the server allows, plus `portfolio_overview`: the Portfolio\noverview tab (Manager, PM, Account Manager; fixed, not a matrix switch).",
         "operationId": "my_permissions_api_v1_me_permissions_get",
         "responses": {
           "200": {
@@ -19832,6 +21740,324 @@
         ]
       }
     },
+    "/api/v1/portfolio-health": {
+      "get": {
+        "description": "The Portfolio overview in one call (BE-06): every visible project (Manager: all; Account\nManager: their clients' projects; PM: the projects they lead; not archived or cancelled)\nwith its health verdict and the reasons for it, worst first, plus summary counts.\n`health.level`: needs_intervention (report red, client at risk, blocker, late milestone,\n20+ points behind plan), needs_attention (report amber, to discuss, no developer, tasks past\ndue, open attention items, 10-19 points behind, board part stale), else on_track. Figures\nare today's (tasks keep no history). Developers, Clients and Admins: 403.",
+        "operationId": "portfolio_health_api_v1_portfolio_health_get",
+        "parameters": [
+          {
+            "description": "internal or external (the two tabs); all if left out.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "internal or external (the two tabs); all if left out.",
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioHealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Health",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/portfolio-health/blocked-tasks": {
+      "get": {
+        "description": "Tasks on hold (in a blocked status) across the visible projects, longest blocked first,\nwith category, reason, since when and assignee. `by_category` counts all of them before\n`category` and paging (a task without a category counts as other). Developers, Clients and\nAdmins: 403.",
+        "operationId": "portfolio_blocked_tasks_api_v1_portfolio_health_blocked_tasks_get",
+        "parameters": [
+          {
+            "description": "internal or external (the two tabs); all if left out.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "internal or external (the two tabs); all if left out.",
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BlockedCategory"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedTasksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Blocked Tasks",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/portfolio-health/pdf": {
+      "get": {
+        "description": "The Project Health page as a PDF (BE-08), for the same projects as `GET\n/portfolio-health` (Manager: all; Account Manager: their clients'; PM: the ones they lead):\nsummary, projects and health (worst first, with reasons), roadmap table, client and team\nmanagement, on-hold tasks, open attention items, change requests. No money. Figures are\ntoday's. File `portfolio-overview-YYYY-MM-DD.pdf`. Developers, Clients and Admins: 403.",
+        "operationId": "portfolio_health_pdf_api_v1_portfolio_health_pdf_get",
+        "parameters": [
+          {
+            "description": "internal or external (the two tabs); all if left out.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "internal or external (the two tabs); all if left out.",
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The Portfolio overview as a PDF (A4 landscape)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Health Pdf",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/portfolio-health/roadmap": {
+      "get": {
+        "description": "One lane per visible project (Manager: all; Account Manager: their clients' projects;\nPM: the projects they lead; not archived or cancelled), by code: phases overlapping the\nwindow with status and done share, milestones due in it with state and marker\n(reached / ahead / late). Values match each project's roadmap. Projects without any phase\nor milestone come with `has_dates: false` and empty lanes. Each lane also has the\nproject's actual `progress` (from its milestones) and `planned_progress` (time passed).\nDevelopers, Clients and Admins: 403; a PM who leads no project gets an empty list.",
+        "operationId": "portfolio_roadmap_api_v1_portfolio_health_roadmap_get",
+        "parameters": [
+          {
+            "description": "Zoom: 3, 6 or 12.",
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "description": "Zoom: 3, 6 or 12.",
+              "maximum": 24,
+              "minimum": 1,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Default: first day of this month.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: first day of this month.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Default: `from` + months.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: `from` + months.",
+              "title": "To"
+            }
+          },
+          {
+            "description": "internal or external (the two tabs); all if left out.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "internal or external (the two tabs); all if left out.",
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioRoadmapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Roadmap",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
     "/api/v1/projects": {
       "get": {
         "operationId": "list_projects_api_v1_projects_get",
@@ -20227,6 +22453,395 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/attention-items": {
+      "get": {
+        "operationId": "list_items_api_v1_projects__project_id__attention_items_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "recent: open items + resolved in the last 14 days. all: the history.",
+            "in": "query",
+            "name": "include_resolved",
+            "required": false,
+            "schema": {
+              "default": "recent",
+              "description": "recent: open items + resolved in the last 14 days. all: the history.",
+              "enum": [
+                "recent",
+                "all"
+              ],
+              "title": "Include Resolved",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Items",
+        "tags": [
+          "portfolio-health"
+        ]
+      },
+      "post": {
+        "description": "Lead PM only. Managers are notified (attention_item.added).",
+        "operationId": "create_item_api_v1_projects__project_id__attention_items_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttentionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/attention-items/{item_id}": {
+      "delete": {
+        "description": "Lead PM only: removes a mistaken open or communicated item (archived, kept in the\naudit log). Resolved items cannot be removed.",
+        "operationId": "archive_item_api_v1_projects__project_id__attention_items__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      },
+      "get": {
+        "operationId": "get_item_api_v1_projects__project_id__attention_items__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      },
+      "patch": {
+        "description": "Lead PM only: text, type, state (open or communicated).",
+        "operationId": "update_item_api_v1_projects__project_id__attention_items__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttentionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/attention-items/{item_id}/history": {
+      "get": {
+        "description": "Every change of the item, oldest first: who, when, old and new values.",
+        "operationId": "item_history_api_v1_projects__project_id__attention_items__item_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Item History",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/attention-items/{item_id}/resolve": {
+      "post": {
+        "description": "Lead PM only. Final: no reopening, no changes afterwards.",
+        "operationId": "resolve_item_api_v1_projects__project_id__attention_items__item_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Item",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/change-requests": {
       "get": {
         "description": "Newest first, with counts per status over all requests (for the overview card and the\nfilter tabs). `q` searches the code and title.",
@@ -20411,7 +23026,7 @@
         ]
       },
       "patch": {
-        "description": "While open (pending or in review): correct it and fill in the impact (409\nCHANGE_REQUEST_CLOSED once decided).",
+        "description": "While open (pending or in review): correct it and fill in the impact (409\nCHANGE_REQUEST_CLOSED once decided). `size` (major / medium / minor) can also be set after\nthe decision, alone.",
         "operationId": "update_change_request_api_v1_projects__project_id__change_requests__request_id__patch",
         "parameters": [
           {
@@ -22807,7 +25422,7 @@
     },
     "/api/v1/projects/{project_id}/phases/{phase_id}": {
       "delete": {
-        "description": "Archives an empty phase (409 PHASE_HAS_MILESTONES otherwise). The row stays.",
+        "description": "Archives the phase (the row stays). Its milestones are kept and become milestones\nwithout a phase, with their tasks, dates and state unchanged.",
         "operationId": "archive_phase_api_v1_projects__project_id__phases__phase_id__delete",
         "parameters": [
           {

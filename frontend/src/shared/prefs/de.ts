@@ -4,7 +4,7 @@ export const DE: Record<string, string> = {
   Dashboard: 'Dashboard',
   'My Work': 'Meine Arbeit',
   'Task List': 'Aufgabenliste',
-  'Portfolio Health': 'Portfolio-Status',
+  'Project Health': 'Projektzustand',
   Profile: 'Profil',
   'Project Overview': 'Projektübersicht',
   'Create Project': 'Projekt erstellen',
@@ -1224,8 +1224,10 @@ export const DE: Record<string, string> = {
 
   // Milestones
   'Loading roadmap': 'Roadmap wird geladen',
+  'Loading milestones': 'Meilensteine werden geladen',
   'Fetching phases and milestones.': 'Phasen und Meilensteine werden geladen.',
   'We couldn’t load the roadmap': 'Die Roadmap konnte nicht geladen werden',
+  'We couldn’t load the milestones': 'Die Meilensteine konnten nicht geladen werden',
   'Project phases and delivery milestones': 'Projektphasen und Liefermeilensteine',
   'Manage phases': 'Phasen verwalten',
   'Create milestone': 'Meilenstein erstellen',
@@ -1733,5 +1735,5 @@ export const DE: Record<string, string> = {
   'Update client status': 'Kundenstatus aktualisieren',
   'Update blockers': 'Blocker aktualisieren',
   'We couldn’t load the projects': 'Die Projekte konnten nicht geladen werden',
-  'Loading portfolio health': 'Portfolio-Status wird geladen',
+  'Loading project health': 'Projektzustand wird geladen',
 };

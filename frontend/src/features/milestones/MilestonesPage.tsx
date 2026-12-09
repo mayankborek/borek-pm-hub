@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { parseApiError } from '@/features/projects/projectsApi';
 import { useProjectContext } from '@/features/projects/ProjectLayout';
@@ -97,43 +97,15 @@ export function ProjectProgress({ r }: { r: Roadmap }) {
   );
 }
 
-const ROW = 82.4;
-const LANE = 38;
-const LABEL_GAP = 10;
-/** Rough label width: the name or the date line, whichever is wider. */
-const labelWidth = (m: Milestone) => Math.min(240, Math.max(m.name.length * 7.6, 96));
-
-/** Staggers the milestone labels of one row into lanes so no two labels overlap. Returns the lane per milestone id. */
-function assignLanes(ms: Milestone[], x: (m: Milestone) => number, flip: (m: Milestone) => boolean): Map<string, number> {
-  const ends: number[] = [];
-  const lanes = new Map<string, number>();
-  [...ms].sort((a, b) => x(a) - x(b)).forEach((m) => {
-    const w = labelWidth(m);
-    const from = flip(m) ? x(m) - w : x(m) - 7;
-    const to = flip(m) ? x(m) + 7 : x(m) + w;
-    let lane = ends.findIndex((end) => end + LABEL_GAP <= from);
-    if (lane === -1) lane = ends.length;
-    ends[lane] = to;
-    lanes.set(m.id, lane);
-  });
-  return lanes;
-}
-
 const allMilestones = (r: Roadmap): Milestone[] => [...r.phases.flatMap((p) => p.milestones), ...r.unphased_milestones];
 
+/**
+ * Phases and milestones on one project timeline, with no horizontal scroll: every phase and milestone is its own row
+ * (names wrap in a left column, dates and bars sit on a fluid track), so labels can never collide. On narrow containers
+ * the name stacks above its track.
+ */
 export function Timeline({ r, onOpen }: { r: Roadmap; onOpen?: (id: string) => void }) {
   const { t } = usePrefs();
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(600);
-  useLayoutEffect(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    const measure = () => setWidth(el.clientWidth || 600);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  });
   const all = [...r.phases.flatMap((p) => [p.start_date, p.end_date, ...p.milestones.map((m) => m.due_date)]), ...r.unphased_milestones.map((m) => m.due_date), r.today];
   if (r.phases.length === 0 && r.unphased_milestones.length === 0) {
     return <p className="ms-empty">{onOpen ? t('No phases or milestones yet. Create a milestone to start the roadmap.') : t('No phases or milestones yet.')}</p>;
@@ -141,82 +113,75 @@ export function Timeline({ r, onOpen }: { r: Roadmap; onOpen?: (id: string) => v
   const start = Math.min(...all.map(day), r.range_start ? day(r.range_start) : Infinity);
   const end = Math.max(...all.map(day), r.range_end ? day(r.range_end) : -Infinity);
   const span = Math.max(end - start, 1);
-  const pos = (d: string) => `${((day(d) - start) / span) * 100}%`;
-  const ticks = Array.from({ length: 5 }, (_, i) => iso(start + (span * i) / 4));
-
   const fraction = (d: string) => (day(d) - start) / span;
-  const flipped = (m: Milestone) => fraction(m.due_date) > 0.8;
-  const px = (m: Milestone) => fraction(m.due_date) * width;
+  const pos = (d: string) => `${fraction(d) * 100}%`;
+  const ticks = Array.from({ length: 5 }, (_, i) => iso(start + (span * i) / 4));
+  const todayEdge = fraction(r.today) > 0.85 ? ' end' : fraction(r.today) < 0.1 ? ' begin' : '';
 
-  // Each row's height grows with the number of label lanes it needs.
   const groups: { key: string; ms: Milestone[]; phase?: (typeof r.phases)[number] }[] = [
     ...r.phases.map((p) => ({ key: p.id, ms: p.milestones, phase: p })),
     ...(r.unphased_milestones.length > 0 ? [{ key: 'other', ms: r.unphased_milestones }] : []),
   ];
-  let offset = 0;
-  const layout = groups.map((g) => {
-    const lanes = assignLanes(g.ms, px, flipped);
-    const count = g.ms.length ? Math.max(...lanes.values()) + 1 : 1;
-    const height = ROW + (count - 1) * LANE;
-    const out = { ...g, lanes, top: offset, height };
-    offset += height;
-    return out;
-  });
 
-  const diamond = (m: Milestone, lane: number) => {
-    const cls = isDone(m) ? ' reached' : m.state === 'late' ? ' late' : '';
-    return (
-      <button type="button" className="ms-mark" key={m.id} style={{ left: pos(m.due_date), ['--lane' as string]: lane }} aria-label={onOpen ? t('Edit milestone {name}', { name: m.name }) : m.name} disabled={!onOpen} onClick={() => onOpen?.(m.id)}>
-        <span className={`ms-diamond${cls}`} />
-        <span className={`ms-name${flipped(m) ? ' flip' : ''}`}>
-          <strong>{m.name}</strong>
-          <span className={!isDone(m) && m.state === 'late' ? 'late' : undefined}>{short(m.due_date)}{isDone(m) ? ` · ${t('Completed')}` : m.state === 'late' ? ` · ${t('Running late')}` : ''}</span>
-        </span>
-      </button>
-    );
-  };
+  /** Grid lines and the red today line, drawn in every track so they read as one continuous line. */
+  const guides = (
+    <>
+      {ticks.map((d, i) => <i className="ms-grid" key={d} style={{ left: `${(i / 4) * 100}%` }} />)}
+      <i className="ms-today" style={{ left: pos(r.today) }} />
+    </>
+  );
 
   return (
-    <div className="ms-scroll">
-      <div className="ms-chart" style={{ ['--ms-height' as string]: `${offset}px` }}>
-        <div className="ms-axis">
-          <div />
-          <div className="ms-dates">
-            {ticks.map((d, i) => (
-              <span key={d} className={i === 0 ? 'first' : undefined} style={{ left: `${(i / 4) * 100}%` }}>{short(d)}</span>
-            ))}
-            <span className="ms-today-label" style={{ left: pos(r.today) }}>{t('Today')} · {short(r.today)}</span>
-          </div>
+    <div className="ms-chart">
+      <div className="ms-axis">
+        <div className="ms-axis-gap" />
+        <div className="ms-dates">
+          {ticks.map((d, i) => (
+            <span key={d} className={`tick t${i}`} style={{ left: `${(i / 4) * 100}%` }}>{short(d)}</span>
+          ))}
+          <span className={`ms-today-label${todayEdge}`} style={{ left: pos(r.today) }}>{t('Today')} · {short(r.today)}</span>
         </div>
-        <div className="ms-body">
-          <ul className="ms-names">
-            {layout.map((g) => (
-              <li key={g.key} style={{ height: g.height }}>
-                {g.phase ? <><strong>{g.phase.name}</strong><span>{g.phase.is_late ? t('Running late') : t(PHASE_LABEL[g.phase.status])}</span></> : <><strong>{t('Other milestones')}</strong><span>{t('Not in a phase')}</span></>}
-              </li>
-            ))}
-          </ul>
-          <div className="ms-track" ref={trackRef}>
-            {ticks.map((d, i) => <div className="ms-grid" key={d} style={{ left: `${(i / 4) * 100}%` }} />)}
-            <div className="ms-today" style={{ left: pos(r.today) }} />
-            {layout.map((g) => {
-              const p = g.phase;
-              const share = p ? Math.round(p.status === 'completed' ? 100 : p.progress ?? 0) : 0;
-              const range = p ? `${short(p.start_date)}–${short(p.end_date)}` : '';
+      </div>
+      {groups.map((g) => {
+        const p = g.phase;
+        const share = p ? Math.round(p.status === 'completed' ? 100 : p.progress ?? 0) : 0;
+        const range = p ? `${short(p.start_date)}–${short(p.end_date)}` : '';
+        return (
+          <section className="ms-group" key={g.key}>
+            <div className="ms-grow ms-phase">
+              <div className="ms-gname">
+                <strong>{p ? p.name : t('Other milestones')}</strong>
+                <span>{p ? `${p.is_late ? t('Running late') : t(PHASE_LABEL[p.status])} · ${range}` : t('Not in a phase')}</span>
+              </div>
+              <div className="ms-gtrack">
+                {guides}
+                {p && (
+                  <div className="ms-bar" role="img" title={`${p.name}: ${range} · ${t('Completed share')} ${share}%`} aria-label={`${p.name}, ${range}, ${t('Completed share')} ${share}%`} style={{ left: pos(p.start_date), width: `calc(${pos(p.end_date)} - ${pos(p.start_date)})` }}>
+                    <i style={{ width: `${share}%` }} />
+                  </div>
+                )}
+              </div>
+            </div>
+            {g.ms.map((m) => {
+              const done = isDone(m);
+              const late = !done && m.state === 'late';
+              const status = done ? t('Completed') : late ? t('Running late') : m.progress != null ? `${m.progress}%` : '';
+              const label = <><strong>{m.name}</strong><span className={late ? 'late' : undefined}>{short(m.due_date)}{status ? ` · ${status}` : ''}</span></>;
               return (
-                <div className="ms-row" key={g.key} style={{ top: g.top + 9, height: g.height }}>
-                  {p && (
-                    <div className="ms-bar" role="img" title={`${p.name}: ${range} · ${t('Completed share')} ${share}%`} aria-label={`${p.name}, ${range}, ${t('Completed share')} ${share}%`} style={{ left: pos(p.start_date), width: `calc(${pos(p.end_date)} - ${pos(p.start_date)})` }}>
-                      <i style={{ width: `${share}%` }} />
-                    </div>
-                  )}
-                  {g.ms.map((m) => diamond(m, g.lanes.get(m.id) ?? 0))}
+                <div className="ms-grow ms-mrow" key={m.id}>
+                  <div className="ms-gname">
+                    {onOpen ? <button type="button" className="ms-mark" aria-label={t('Edit milestone {name}', { name: m.name })} onClick={() => onOpen(m.id)}>{label}</button> : label}
+                  </div>
+                  <div className="ms-gtrack">
+                    {guides}
+                    <span className={`ms-diamond${done ? ' reached' : late ? ' late' : ''}`} style={{ left: pos(m.due_date) }} title={`${m.name} · ${short(m.due_date)}`} />
+                  </div>
                 </div>
               );
             })}
-          </div>
-        </div>
-      </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
