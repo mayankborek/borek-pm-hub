@@ -501,18 +501,27 @@ async def reorder_phases(
 async def archive_phase(
     session: AsyncSession, actor: User, project_id: uuid.UUID, phase_id: uuid.UUID
 ) -> None:
-    """Only an empty phase: move or archive its milestones first."""
+    """Archive the phase. Its milestones are kept (Mayank 09.12.2026: nothing may be lost): they
+    leave the phase and stay on the roadmap without one, with their tasks, dates and state."""
     phase = await get_phase(session, project_id, phase_id)
-    in_use = await session.scalar(
-        select(func.count(Milestone.id)).where(
-            Milestone.phase_id == phase.id, Milestone.archived_at.is_(None)
+    kept = list(
+        await session.scalars(
+            select(Milestone)
+            .where(Milestone.phase_id == phase.id, Milestone.archived_at.is_(None))
+            .order_by(Milestone.due_date, Milestone.code)
         )
     )
-    if in_use:
-        raise AppError(
-            409,
-            "PHASE_HAS_MILESTONES",
-            "The phase still has milestones. Move or archive them first.",
+    for milestone in kept:
+        milestone.phase_id = None
+        record_audit(
+            session,
+            actor,
+            "milestone.updated",
+            "milestone",
+            milestone.id,
+            project_id=project_id,
+            before={"phase_id": str(phase.id), "phase": phase.name},
+            after={"phase_id": None, "phase": None},
         )
     phase.archived_at = datetime.now(UTC)
     record_audit(
@@ -523,6 +532,7 @@ async def archive_phase(
         phase.id,
         project_id=project_id,
         before={"name": phase.name},
+        after={"milestones_moved_out": [m.code for m in kept]},
     )
     await _commit(session, "phase")
 

@@ -346,20 +346,40 @@ async def test_archiving_a_milestone_unlinks_its_tasks_and_keeps_its_code_used(
     assert (await milestone(client, world, "Next", 12))["code"] == "M-02"
 
 
-async def test_a_phase_with_milestones_cannot_be_archived(
-    client: httpx.AsyncClient, world: World
+async def test_archiving_a_phase_keeps_its_milestones_without_a_phase(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
+    """Rina 09.12: the PM can delete a phase that has milestones; the milestones stay
+    (Mayank: nothing may be lost on live), unphased, with their tasks and state."""
     full = await phase(client, world, "Build", 1, 5)
     empty = await phase(client, world, "Spare", 6, 9)
-    await milestone(client, world, "Ship", 5, phase_id=full["id"])
-    base = f"/projects/{world.project.id}/phases"
+    ship = await milestone(client, world, "Ship", 5, phase_id=full["id"])
+    demo = await milestone(client, world, "Demo", 3, phase_id=full["id"])
+    task = await make_task(session, world.project, world.pm.id)
+    await link(session, task, ship["id"])
+    base = f"/projects/{world.project.id}"
 
-    refused = await call(client, world.pm, "DELETE", f"{base}/{full['id']}")
-    await ok(client, world.pm, "DELETE", f"{base}/{empty['id']}")
+    await ok(client, world.pm, "DELETE", f"{base}/phases/{full['id']}")
+    await ok(client, world.pm, "DELETE", f"{base}/phases/{empty['id']}")
 
-    assert refused.status_code == 409
-    assert refused.json()["error"]["code"] == "PHASE_HAS_MILESTONES"
-    assert [p["name"] for p in await ok(client, world.pm, "GET", base)] == ["Build"]
+    assert await ok(client, world.pm, "GET", f"{base}/phases") == []
+    kept = await ok(client, world.pm, "GET", f"{base}/milestones")
+    assert {m["name"]: m["phase_id"] for m in kept} == {"Demo": None, "Ship": None}
+    assert {m["name"]: m["tasks_total"] for m in kept} == {"Demo": 0, "Ship": 1}
+    roadmap = await ok(client, world.pm, "GET", f"{base}/roadmap")
+    assert roadmap["phases"] == []
+    assert [m["id"] for m in roadmap["unphased_milestones"]] == [demo["id"], ship["id"]]
+    out = await ok(client, world.pm, "GET", f"/tasks/{task.id}")
+    assert out["milestone_id"] == ship["id"]
+    # the milestone's version moved on, so an old edit form is refused instead of overwriting
+    stale = await call(
+        client,
+        world.pm,
+        "PATCH",
+        f"{base}/milestones/{ship['id']}",
+        {"version": ship["version"], "name": "Old form"},
+    )
+    assert stale.status_code == 409
 
 
 async def test_the_lead_changes_a_phase(client: httpx.AsyncClient, world: World) -> None:
