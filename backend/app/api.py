@@ -19,6 +19,7 @@ from app.notifications.router import router as notifications_router
 from app.organisations.router import router as organisations_router
 from app.picklists.router import router as picklists_router
 from app.portfolio.router import router as portfolio_router
+from app.portfolio_health.router import portfolio_router as portfolio_health_list_router
 from app.portfolio_health.router import router as portfolio_health_router
 from app.project_reports.router import router as project_reports_router
 from app.projects.router import router as projects_router
@@ -61,4 +62,5 @@ api_router.include_router(picklists_router)
 api_router.include_router(project_reports_router)
 api_router.include_router(access_policy_router)
 api_router.include_router(portfolio_health_router)
+api_router.include_router(portfolio_health_list_router)
 api_router.include_router(attention_router)

@@ -10,16 +10,20 @@ Write: only the PM who leads the project (STATUS_BOARD_EDIT); Managers and Accou
 """
 
 import uuid
+from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action
+from app.common.enums import ProjectType
 from app.core.database import SessionDep
-from app.portfolio_health import service
+from app.portfolio_health import roadmap, service
 from app.portfolio_health.schemas import (
     ClientStatusOut,
     ClientStatusUpdate,
+    PortfolioRoadmapOut,
     TeamBlockerOut,
     TeamBlockerUpdate,
 )
@@ -28,6 +32,7 @@ from app.projects.service import allowed_in, authorize
 from app.users.models import User
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["portfolio-health"])
+portfolio_router = APIRouter(prefix="/portfolio-health", tags=["portfolio-health"])
 
 
 async def _can_edit(session: SessionDep, user: User, project: Project) -> bool:
@@ -78,3 +83,28 @@ async def patch_team_blocker(
     changes = body.model_dump(include={"blocker_status", "blocker_note"}, exclude_unset=True)
     await service.save_part(session, user, project_id, "blocker", body.version, changes)
     return await service.team_blocker_out(session, project_id, can_edit=True)
+
+
+@portfolio_router.get("/roadmap", response_model=PortfolioRoadmapOut)
+async def portfolio_roadmap(
+    user: CurrentUser,
+    session: SessionDep,
+    months: Annotated[int, Query(ge=1, le=roadmap.MAX_MONTHS, description="Zoom: 3, 6 or 12.")] = 6,
+    start: Annotated[
+        date | None, Query(alias="from", description="Default: first day of this month.")
+    ] = None,
+    end: Annotated[date | None, Query(alias="to", description="Default: `from` + months.")] = None,
+    type: Annotated[
+        ProjectType | None,
+        Query(description="internal or external (the two tabs); all if left out."),
+    ] = None,
+) -> PortfolioRoadmapOut:
+    """One lane per visible project (Manager: all; Account Manager: their clients' projects;
+    PM: the projects they lead; not archived or cancelled), by code: phases overlapping the
+    window with status and done share, milestones due in it with state and marker
+    (reached / ahead / late). Values match each project's roadmap. Projects without any phase
+    or milestone come with `has_dates: false` and empty lanes. Each lane also has the
+    project's actual `progress` (from its milestones) and `planned_progress` (time passed)."""
+    return await roadmap.portfolio_roadmap(
+        session, user, start=start, end=end, months=months, project_type=type
+    )

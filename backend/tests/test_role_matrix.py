@@ -609,6 +609,10 @@ def cases(w: World) -> list[Case]:
         ),
         # oversight
         Case("GET", "/portfolio", everywhere({"manager"} | ACCOUNT_MANAGERS)),
+        # portfolio roadmap (BE-07): each user gets only their overview projects (Manager all,
+        # Account Manager their clients', PM the ones they lead, others none); BE-01 will turn
+        # "none" into 403 for Developers and Clients
+        Case("GET", "/portfolio-health/roadmap", everywhere(set(ACTORS))),
         Case("GET", "/manager/dashboard", everywhere({"manager"} | ACCOUNT_MANAGERS)),
         # team: Managers see workload and capacity; Admins and Managers set schedules
         Case("GET", "/manager/workload", everywhere({"manager"})),
