@@ -613,6 +613,8 @@ def cases(w: World) -> list[Case]:
         # Account Manager their clients', PM the ones they lead, others none); BE-01 will turn
         # "none" into 403 for Developers and Clients
         Case("GET", "/portfolio-health/roadmap", everywhere(set(ACTORS))),
+        # all change requests (Rina 09.12): same overview scope, others get an empty list
+        Case("GET", "/change-requests", everywhere(set(ACTORS))),
         Case("GET", "/manager/dashboard", everywhere({"manager"} | ACCOUNT_MANAGERS)),
         # team: Managers see workload and capacity; Admins and Managers set schedules
         Case("GET", "/manager/workload", everywhere({"manager"})),

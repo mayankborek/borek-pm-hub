@@ -9,6 +9,7 @@ from app.attention.router import router as attention_router
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
 from app.capacity.router import router as capacity_router
+from app.change_requests.router import all_router as all_change_requests_router
 from app.change_requests.router import router as change_requests_router
 from app.client.router import router as client_router
 from app.dashboard.router import router as dashboard_router
@@ -54,6 +55,7 @@ api_router.include_router(reporting_router)
 api_router.include_router(finance_router)
 api_router.include_router(milestones_router)
 api_router.include_router(change_requests_router)
+api_router.include_router(all_change_requests_router)
 api_router.include_router(requirements_router)
 api_router.include_router(sprints_router)
 api_router.include_router(task_links_router)
