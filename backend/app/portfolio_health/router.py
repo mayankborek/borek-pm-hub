@@ -20,12 +20,15 @@ from fastapi import APIRouter, Query
 
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action, require
-from app.common.enums import ProjectType
+from app.common.enums import BlockedCategory, ProjectType
+from app.common.validation import PageParam, PageSizeParam
 from app.core.database import SessionDep
-from app.portfolio_health import roadmap, service
+from app.portfolio_health import overview, roadmap, service
 from app.portfolio_health.schemas import (
+    BlockedTasksOut,
     ClientStatusOut,
     ClientStatusUpdate,
+    PortfolioHealthOut,
     PortfolioRoadmapOut,
     TeamBlockerOut,
     TeamBlockerUpdate,
@@ -112,4 +115,50 @@ async def portfolio_roadmap(
     require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
     return await roadmap.portfolio_roadmap(
         session, user, start=start, end=end, months=months, project_type=type
+    )
+
+
+TypeFilter = Annotated[
+    ProjectType | None, Query(description="internal or external (the two tabs); all if left out.")
+]
+
+
+@portfolio_router.get("", response_model=PortfolioHealthOut)
+async def portfolio_health(
+    user: CurrentUser, session: SessionDep, type: TypeFilter = None
+) -> PortfolioHealthOut:
+    """The Portfolio overview in one call (BE-06): every visible project (Manager: all; Account
+    Manager: their clients' projects; PM: the projects they lead; not archived or cancelled)
+    with its health verdict and the reasons for it, worst first, plus summary counts.
+    `health.level`: needs_intervention (report red, client at risk, blocker, late milestone,
+    20+ points behind plan), needs_attention (report amber, to discuss, no developer, tasks past
+    due, open attention items, 10-19 points behind, board part stale), else on_track. Figures
+    are today's (tasks keep no history). Developers, Clients and Admins: 403."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    return await overview.portfolio_health(session, user, project_type=type)
+
+
+@portfolio_router.get("/blocked-tasks", response_model=BlockedTasksOut)
+async def portfolio_blocked_tasks(
+    user: CurrentUser,
+    session: SessionDep,
+    type: TypeFilter = None,
+    project_id: uuid.UUID | None = None,
+    category: BlockedCategory | None = None,
+    page: PageParam = 1,
+    page_size: PageSizeParam = 50,
+) -> BlockedTasksOut:
+    """Tasks on hold (in a blocked status) across the visible projects, longest blocked first,
+    with category, reason, since when and assignee. `by_category` counts all of them before
+    `category` and paging (a task without a category counts as other). Developers, Clients and
+    Admins: 403."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    return await overview.blocked_tasks(
+        session,
+        user,
+        project_type=type,
+        project_id=project_id,
+        category=category,
+        page=page,
+        page_size=page_size,
     )
