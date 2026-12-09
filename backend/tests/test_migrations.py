@@ -304,3 +304,42 @@ def test_blocked_tasks_get_the_other_category_when_upgrading(test_db_url: str) -
         asyncio.run(_run(test_db_url, wipe))
     assert rows == [("P-1", "other"), ("P-2", None)]
     assert orphan == "rejected"
+
+
+def test_attention_items_table_comes_and_goes_with_0042(test_db_url: str) -> None:
+    """0042 (BE-04): the table exists at head, rejects a resolved item without a resolver,
+    and is gone after a downgrade to 0041."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE attention_items, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    command.upgrade(config, "head")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+            )
+        )
+        try:
+            asyncio.run(
+                _run(
+                    test_db_url,
+                    "INSERT INTO attention_items (project_id, text, item_type, state, "
+                    f"created_by, resolved_at) VALUES ('{project}', 'x', 'nudge', 'resolved', "
+                    f"'{pm}', now())",
+                )
+            )
+            half = "accepted"
+        except asyncpg.CheckViolationError:
+            half = "rejected"
+        command.downgrade(config, "0041")
+        gone = asyncio.run(_run(test_db_url, "SELECT to_regclass('attention_items') IS NULL"))[0]
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert half == "rejected"
+    assert gone == [(True,)]
