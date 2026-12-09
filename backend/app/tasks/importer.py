@@ -225,6 +225,7 @@ async def import_tasks(
                 estimate_unit=row.estimate_unit,
                 assignee_id=assignee.id if assignee else None,
                 blocked_reason=BLOCKED_REASON if is_blocked else None,
+                blocked_category=row.blocked_category if is_blocked else None,
             )
         except ValidationError as error:
             first = error.errors()[0]
@@ -328,7 +329,7 @@ async def _save(
         )
         if row.created_at:
             task.created_at = row.created_at  # keep Jira's date so age and order stay true
-        service.apply_status(task, plan.status, data.blocked_reason)
+        service.apply_status(task, plan.status, data.blocked_reason, data.blocked_category)
         if row.resolved_at and plan.status.category == StatusCategory.DONE.value:
             task.completed_at = row.resolved_at
         session.add(task)

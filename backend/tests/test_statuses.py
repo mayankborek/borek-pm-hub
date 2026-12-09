@@ -382,4 +382,5 @@ async def test_moving_tasks_between_statuses_is_recorded_in_their_history(
         "status": ["Testing", "Blocked"],
         "status_category": ["done", "blocked"],
         "blocked_reason": [None, "Moved to a blocked status."],
+        "blocked_category": [None, "other"],
     }

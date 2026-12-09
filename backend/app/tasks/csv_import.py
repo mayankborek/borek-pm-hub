@@ -18,7 +18,7 @@ from datetime import UTC, date, datetime, time
 from openpyxl import load_workbook
 from pydantic import ValidationError
 
-from app.common.enums import EstimateUnit, TaskPriority
+from app.common.enums import BlockedCategory, EstimateUnit, TaskPriority
 from app.common.validation import MAX_DATE, MIN_DATE
 from app.tasks.details_schemas import LinkIn
 from app.tasks.schemas import MAX_DESCRIPTION, MAX_ESTIMATE_BY_UNIT, MAX_LABELS
@@ -66,6 +66,20 @@ _PRIORITIES = {
     "trivial": TaskPriority.LOWEST,
 }
 
+# "Blocked category" (BE-05): our values or their words, compared like headers.
+_BLOCKED_CATEGORIES = {
+    **{c.value.replace("_", " "): c for c in BlockedCategory},
+    "waiting on client": BlockedCategory.WAITING_ON_CLIENT,
+    "waiting for client": BlockedCategory.WAITING_ON_CLIENT,
+    "client": BlockedCategory.WAITING_ON_CLIENT,
+    "no resource": BlockedCategory.NO_RESOURCE,
+    "no resources": BlockedCategory.NO_RESOURCE,
+    "resource": BlockedCategory.NO_RESOURCE,
+    "access or dependency": BlockedCategory.ACCESS_OR_DEPENDENCY,
+    "access": BlockedCategory.ACCESS_OR_DEPENDENCY,
+    "dependency": BlockedCategory.ACCESS_OR_DEPENDENCY,
+}
+
 # Every column the import reads (headers are compared ignoring case). The rest is reported as
 # ignored, so nothing disappears silently.
 _USED_COLUMNS = frozenset(
@@ -100,6 +114,7 @@ _USED_COLUMNS = frozenset(
         "resolved",
         "comment",
         "attachment",
+        "blocked category",
     }
 )
 
@@ -150,6 +165,8 @@ class ImportRow:
     estimate_unit: EstimateUnit | None
     created_at: datetime | None
     resolved_at: datetime | None
+    # Used only when the task lands in a blocked status; null = `other`.
+    blocked_category: BlockedCategory | None = None
     comments: list[ParsedComment] = field(default_factory=list)
     attachments: list[ParsedAttachment] = field(default_factory=list)
 
@@ -377,6 +394,17 @@ def _priority(row: _Row, warn: Warn) -> TaskPriority:
     return found
 
 
+def _blocked_category(row: _Row, warn: Warn) -> BlockedCategory | None:
+    raw = row.first("blocked category")
+    if not raw:
+        return None
+    found = _BLOCKED_CATEGORIES.get(_norm(raw.replace("_", " ").replace("/", " or ")))
+    if found is None:
+        warn("Blocked category", f"Blocked category '{raw[:30]}' is unknown; set to other.")
+        return BlockedCategory.OTHER
+    return found
+
+
 def _labels(row: _Row, warn: Warn) -> list[str]:
     raw = row.all("labels")
     issue_type = row.first("issue type")
@@ -522,6 +550,7 @@ def _build_row(number: int, row: _Row, names: dict[str, str], parsed: ParsedFile
             estimate_unit=unit,
             created_at=created,
             resolved_at=resolved,
+            blocked_category=_blocked_category(row, warn),
             comments=comments,
             attachments=attachments,
         )

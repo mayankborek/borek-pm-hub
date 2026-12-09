@@ -19,7 +19,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.common.enums import AttachmentKind, EstimateUnit, StatusCategory, TaskPriority, sql_in
+from app.common.enums import (
+    AttachmentKind,
+    BlockedCategory,
+    EstimateUnit,
+    StatusCategory,
+    TaskPriority,
+    sql_in,
+)
 from app.core.database import Base, IdMixin, TimestampMixin
 
 
@@ -65,6 +72,12 @@ class Task(IdMixin, TimestampMixin, Base):
         ),
         CheckConstraint(sql_in("priority", TaskPriority), name="priority"),
         CheckConstraint(sql_in("estimate_unit", EstimateUnit), name="estimate_unit"),
+        CheckConstraint(sql_in("blocked_category", BlockedCategory), name="blocked_category"),
+        # A category only comes with a blocked reason (both cleared when the task is unblocked).
+        CheckConstraint(
+            "blocked_category IS NULL OR blocked_reason IS NOT NULL",
+            name="blocked_category_with_reason",
+        ),
         CheckConstraint("estimate_value IS NULL OR estimate_value > 0", name="estimate_positive"),
         CheckConstraint("(estimate_value IS NULL) = (estimate_unit IS NULL)", name="estimate_pair"),
         CheckConstraint(
@@ -117,6 +130,8 @@ class Task(IdMixin, TimestampMixin, Base):
     # another table so a CHECK constraint cannot see it).
     blocked_reason: Mapped[str | None] = mapped_column(Text)
     blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why it waits (BE-05): set with the reason, `other` when none given; null when not blocked.
+    blocked_category: Mapped[str | None] = mapped_column(String(30))
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
     # Who reported the task. Starts as the creator; a PM can change it (PM design spec). Rights
     # stay with `created_by` (a developer's own task), the reporter only gets notifications.

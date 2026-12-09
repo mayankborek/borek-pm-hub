@@ -916,6 +916,17 @@
         "title": "AuthConfigOut",
         "type": "object"
       },
+      "BlockedCategory": {
+        "description": "Why a blocked task waits (BE-05), set together with the blocked reason. Colours the\non-hold tiles of the Portfolio overview. `other` when none is given.",
+        "enum": [
+          "waiting_on_client",
+          "no_resource",
+          "access_or_dependency",
+          "other"
+        ],
+        "title": "BlockedCategory",
+        "type": "string"
+      },
       "BlockerStatus": {
         "enum": [
           "no_blockers",
@@ -9892,6 +9903,17 @@
         "additionalProperties": false,
         "description": "Developer entry point \"Report blocker\": moves the task to the project's Blocked status\nwith the reason in one step. The project leads are notified (task.blocked).",
         "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
+          },
           "reason": {
             "maxLength": 1000,
             "minLength": 1,
@@ -13302,6 +13324,17 @@
             "description": "Developers can only assign tasks to themselves.",
             "title": "Assignee Id"
           },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
+          },
           "blocked_reason": {
             "anyOf": [
               {
@@ -13554,6 +13587,17 @@
               }
             ],
             "title": "Blocked At"
+          },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it waits; set while blocked, else null."
           },
           "blocked_reason": {
             "anyOf": [
@@ -13940,7 +13984,7 @@
       },
       "TaskUpdate": {
         "additionalProperties": false,
-        "description": "PATCH body. Send `version` plus only the fields that change.\n\nPMs may change everything. Developers may change `status_id` and\n`blocked_reason` on tasks assigned to them, nothing else.",
+        "description": "PATCH body. Send `version` plus only the fields that change.\n\nPMs may change everything. Developers may change `status_id`, `blocked_reason` and\n`blocked_category` on tasks assigned to them, nothing else.",
         "properties": {
           "assignee_id": {
             "anyOf": [
@@ -13953,6 +13997,17 @@
               }
             ],
             "title": "Assignee Id"
+          },
+          "blocked_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a blocked task waits: waiting_on_client, no_resource, access_or_dependency, other. Only used while the status is blocked; left out or null keeps the current one (`other` when the task becomes blocked without one). Cleared when the task is unblocked."
           },
           "blocked_reason": {
             "anyOf": [

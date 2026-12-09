@@ -12,6 +12,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.auth.permissions import joins_projects_condition
 from app.common.enums import (
+    BlockedCategory,
     ProjectStatus,
     StatusCategory,
     TaskPriority,
@@ -66,7 +67,7 @@ DETAIL_FIELDS = frozenset(
 SCHEDULE_FIELDS = frozenset({"start_date", "due_date"})
 # Part of DETAIL_FIELDS, but also editable by a developer on a task assigned to them.
 PRIORITY_FIELDS = frozenset({"priority"})
-STATUS_FIELDS = frozenset({"status_id", "blocked_reason"})
+STATUS_FIELDS = frozenset({"status_id", "blocked_reason", "blocked_category"})
 _NOT_NULL_FIELDS = ("title", "priority", "labels", "status_id", "reporter_id")
 
 Assignee = aliased(User)
@@ -156,6 +157,7 @@ def _to_out(
             else None
         ),
         blocked_reason=task.blocked_reason,
+        blocked_category=task.blocked_category,
         blocked_at=task.blocked_at,
         completed_at=task.completed_at,
         created_at=task.created_at,
@@ -459,10 +461,16 @@ async def _check_assignee(
         raise _invalid(field, "not_a_member", "The person must be a member of the project.")
 
 
-def apply_status(task: Task, status: WorkflowStatus, blocked_reason: str | None) -> None:
+def apply_status(
+    task: Task,
+    status: WorkflowStatus,
+    blocked_reason: str | None,
+    blocked_category: BlockedCategory | None = None,
+) -> None:
     """Set the status and keep completed_at / blocked_* consistent with its category.
 
-    Validates first, so a rejected request changes nothing on the task.
+    Blocked: the category given, else the one the task has, else `other`. Not blocked: reason,
+    time and category are cleared. Validates first, so a rejected request changes nothing.
     """
     now = datetime.now(UTC)
     reason = (blocked_reason or "").strip()
@@ -476,6 +484,11 @@ def apply_status(task: Task, status: WorkflowStatus, blocked_reason: str | None)
         task.completed_at = None
     task.blocked_reason = reason if is_blocked else None
     task.blocked_at = (task.blocked_at or now) if is_blocked else None
+    if is_blocked:
+        category = blocked_category or task.blocked_category or BlockedCategory.OTHER
+        task.blocked_category = BlockedCategory(category).value
+    else:
+        task.blocked_category = None
 
 
 async def create_task(
@@ -532,7 +545,7 @@ async def create_task(
         created_by=user.id,
         reporter_id=data.reporter_id or user.id,
     )
-    apply_status(task, status, data.blocked_reason)
+    apply_status(task, status, data.blocked_reason, data.blocked_category)
     session.add(task)
     try:
         await session.flush()
@@ -635,14 +648,14 @@ async def update_task(session: AsyncSession, task: Task, data: TaskUpdate, actor
         else old_assignee
     )
     new_status: WorkflowStatus | None = None
-    if "status_id" in changes or "blocked_reason" in changes:
+    if changes.keys() & STATUS_FIELDS:
         if "status_id" in changes:
             new_status = await statuses.get_status(session, task.project_id, changes["status_id"])
         else:
             new_status = await session.get(WorkflowStatus, task.status_id)
             assert new_status is not None
         reason = changes["blocked_reason"] if "blocked_reason" in changes else task.blocked_reason
-        apply_status(task, new_status, reason)
+        apply_status(task, new_status, reason, changes.get("blocked_category"))
     for field in DETAIL_FIELDS & changes.keys():
         value = changes[field]
         if field in ("priority", "estimate_unit") and value is not None:

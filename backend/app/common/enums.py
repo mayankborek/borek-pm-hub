@@ -98,6 +98,16 @@ class StatusCategory(StrEnum):
     DONE = "done"
 
 
+class BlockedCategory(StrEnum):
+    """Why a blocked task waits (BE-05), set together with the blocked reason. Colours the
+    on-hold tiles of the Portfolio overview. `other` when none is given."""
+
+    WAITING_ON_CLIENT = "waiting_on_client"
+    NO_RESOURCE = "no_resource"
+    ACCESS_OR_DEPENDENCY = "access_or_dependency"
+    OTHER = "other"
+
+
 class AttachmentKind(StrEnum):
     FILE = "file"
     LINK = "link"

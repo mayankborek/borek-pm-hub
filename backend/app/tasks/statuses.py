@@ -11,7 +11,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.common.enums import StatusCategory
+from app.common.enums import BlockedCategory, StatusCategory
 from app.core.errors import AppError
 from app.tasks import activity
 from app.tasks.models import Task, WorkflowStatus
@@ -146,11 +146,11 @@ async def _retarget_tasks(
     fallback_reason = "Moved to a blocked status."
     is_blocked = dest.category == StatusCategory.BLOCKED.value
     affected = await session.execute(
-        select(Task.id, Task.blocked_reason).where(
+        select(Task.id, Task.blocked_reason, Task.blocked_category).where(
             Task.project_id == project_id, Task.status_id == from_id
         )
     )
-    for task_id, old_reason in affected.all():
+    for task_id, old_reason, old_category in affected.all():
         changes: dict[str, list[object]] = {}
         if dest.id != from_id:
             changes["status"] = [from_name, dest.name]
@@ -159,6 +159,9 @@ async def _retarget_tasks(
         new_reason = ((old_reason or "").strip() or fallback_reason) if is_blocked else None
         if new_reason != old_reason:
             changes["blocked_reason"] = [old_reason, new_reason]
+        new_category = (old_category or BlockedCategory.OTHER.value) if is_blocked else None
+        if new_category != old_category:
+            changes["blocked_category"] = [old_category, new_category]
         if changes:
             activity.record(session, task_id, actor.id, "updated", changes)
 
@@ -173,9 +176,13 @@ async def _retarget_tasks(
         values["blocked_reason"] = func.coalesce(
             func.nullif(func.btrim(Task.blocked_reason), ""), fallback_reason
         )
+        values["blocked_category"] = func.coalesce(
+            Task.blocked_category, BlockedCategory.OTHER.value
+        )
     else:
         values["blocked_at"] = None
         values["blocked_reason"] = None
+        values["blocked_category"] = None
     await session.execute(
         update(Task).where(Task.project_id == project_id, Task.status_id == from_id).values(values)
     )
