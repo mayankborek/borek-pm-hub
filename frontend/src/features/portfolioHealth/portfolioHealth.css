@@ -21,9 +21,6 @@
 .ph-row-name { flex: 1; min-width: 0; }
 .ph-row-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .ph-chev { color: var(--muted); }
-.ph-roadmap { grid-column: 1 / -1; min-width: 0; }
-.ph-roadmap .ms-chart { padding-right: 0; margin-top: 16px; }
-.ph-roadmap .ms-legend { margin-top: 24px; }
 .ph-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; padding: 4px 16px 16px; }
 .ph-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
 .ph-panel-head { display: flex; align-items: center; gap: 8px; }
@@ -83,3 +80,30 @@
 .ph-chip > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .ph-ava { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--btn-primary); color: #fff; font-size: 9px; font-weight: 600; }
 .ph-team-note { margin: 0; font-size: var(--fs-12); line-height: 1.45; overflow-wrap: anywhere; }
+
+/* Tabs, week and summary line */
+.ph-tabrow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+.ph-tabrow .ph-tabs { display: flex; gap: 24px; }
+.ph-tabrow .ph-tabs button { margin-bottom: -1px; padding: 10px 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--fs-14); cursor: pointer; }
+.ph-tabrow .ph-tabs button.on { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+.ph-tabrow .ph-tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.ph-week { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; font-size: var(--fs-13); color: var(--muted); }
+.ph-week .input { width: auto; min-width: 190px; max-width: 100%; }
+.ph-summary { margin: 0; font-size: var(--fs-14); line-height: 1.6; color: var(--muted); }
+.ph-summary b { color: var(--ink); font-weight: 600; }
+
+/* Roadmap card (rows and chart come from milestones.css) */
+.ph-rm .ms-chart { margin-top: 4px; }
+.ph-rm .ms-dates .wk { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+@container (max-width: 1300px) { .ph-rm .ms-dates .wk:not(.k2) { display: none; } }
+@container (max-width: 800px) { .ph-rm .ms-dates .wk:not(.k4) { display: none; } }
+.ph-rm .ms-grid { opacity: .55; }
+.ph-rm .ms-bar { background: color-mix(in srgb, var(--muted) 28%, var(--surface)); }
+.ms-diamond.reached.onbar { background: var(--surface); border-color: var(--link); }
+.ms-ptoggle { display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ms-ptoggle:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 3px; }
+.ms-ptoggle > span:last-child { min-width: 0; }
+.ms-chev { color: var(--muted); width: 12px; flex: none; line-height: 1.35; }
+.ms-nodates { position: absolute; top: 50%; left: 0; transform: translateY(-50%); font-size: var(--fs-12); color: var(--muted); }
+.ms-group.open { background: var(--surface-2); }
+.ms-legend .key.soft { background: color-mix(in srgb, var(--muted) 28%, var(--surface)); }

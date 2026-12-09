@@ -11,6 +11,8 @@ import {
   MAX_CLIENT_REASON,
   useBoards,
   useRoadmap,
+  useTaskTotals,
+  type RoadmapType,
   useSaveClientStatus,
   useSaveTeamBlocker,
   type BlockerStatus,
@@ -19,9 +21,9 @@ import {
   type ProjectRef,
   type TeamBlockerData,
 } from './portfolioHealthApi';
-import { ProjectProgress, Timeline } from '@/features/milestones/MilestonesPage';
-import { useRoadmap as useProjectRoadmap } from '@/features/milestones/milestonesApi';
 import { AttentionCard } from './AttentionSection';
+import { PortfolioRoadmap } from './PortfolioRoadmap';
+import { localToday, mondayOf, weekOptions } from './weeks';
 import { BLOCKER_STATUS, CLIENT_STATUS, ClientTeamSection, type Board, type HealthRow } from './ClientTeamSection';
 import './portfolioHealth.css';
 
@@ -53,11 +55,15 @@ const matchesFilter = (b: Board, f: Filter) => {
  */
 export function PortfolioHealthPage() {
   const { user } = useAuth();
-  const { t } = usePrefs();
+  const { t, lang } = usePrefs();
   // The roadmap lists exactly the projects this role may see (Manager all, Account Manager their clients', PM the ones they lead).
-  const projects = useRoadmap();
+  const [type, setType] = useState<RoadmapType>('internal');
+  const today = localToday();
+  const [week, setWeek] = useState(mondayOf(today));
+  const projects = useRoadmap({ type });
   const items = useMemo<ProjectRef[]>(() => (projects.data?.projects ?? []).map((l) => ({ id: l.project_id, code: l.code, name: l.name, client: l.client_organisation?.name ?? null })), [projects.data]);
   const boards = useBoards(items.map((p) => p.id));
+  const totals = useTaskTotals(items.map((p) => p.id));
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   // Milestone links from other screens arrive as ?project=<id>.
@@ -79,7 +85,29 @@ export function PortfolioHealthPage() {
     <section className="ph">
       <h1 className="page-title">{t('Project Health')}</h1>
 
+      <div className="ph-tabrow">
+        <div className="ph-tabs" role="tablist" aria-label={t('Project type')}>
+          {(['internal', 'external'] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={type === k} className={type === k ? 'on' : undefined} onClick={() => setType(k)}>
+              {t(k === 'internal' ? 'Internal Projects' : 'External Projects')}
+            </button>
+          ))}
+        </div>
+        <label className="ph-week">
+          <span>{t('Week')}</span>
+          <select className="input" value={week} onChange={(e) => setWeek(e.target.value)}>
+            {weekOptions(today).map((m) => (
+              <option key={m} value={m}>{t('Week of {date}', { date: weekLabel(m, lang) })}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <Summary names={items.map((p) => p.name)} week={week} lang={lang} totals={totals} />
+
       <ClientTeamSection rows={items.map((project, i) => ({ project, board: boards[i] }))} />
+
+      <PortfolioRoadmap type={type} week={week} initialOpen={params.get('project')} />
 
       <div className="ph-kpis" role="group" aria-label={t('Filter projects')}>
         {FILTERS.map((f) => {
@@ -139,38 +167,9 @@ function ProjectRow({ row, expanded, onToggle }: { row: Row; expanded: boolean; 
           <ClientCell projectId={project.id} data={client} />
           <BlockerCell projectId={project.id} data={team} />
           <AttentionCard project={project} />
-          <RoadmapCard projectId={project.id} />
         </div>
       )}
     </li>
-  );
-}
-
-/** Milestones of one project on its own timeline (start to target end). Read-only here: progress comes from each milestone's linked tasks, and a milestone is complete once all of them are done. */
-function RoadmapCard({ projectId }: { projectId: string }) {
-  const { t } = usePrefs();
-  const roadmap = useProjectRoadmap(projectId);
-  return (
-    <div className="ph-panel ph-roadmap">
-      <strong className="ph-name">{t('Milestones')}</strong>
-      {roadmap.isPending ? (
-        <span className="ph-sub">{t('Loading…')}</span>
-      ) : roadmap.isError ? (
-        <span className="ph-sub">{t('We couldn’t load the roadmap')}</span>
-      ) : (
-        <>
-          <ProjectProgress r={roadmap.data} />
-          <Timeline r={roadmap.data} />
-          <ul className="ms-legend">
-            <li><i className="key blue" />{t('Completed share')}</li>
-            <li><i className="key" />{t('Remaining work')}</li>
-            <li><i className="key blue dia" />{t('Milestone reached')}</li>
-            <li><i className="key dia" />{t('Milestone ahead')}</li>
-            <li><i className="key line" />{t('Today')}</li>
-          </ul>
-        </>
-      )}
-    </div>
   );
 }
 
@@ -349,5 +348,28 @@ function TeamBlockerDialog({ projectId, data, onClose }: { projectId: string; da
         <small className="ph-sub">{note.length}/{MAX_BLOCKER_NOTE}</small>
       </div>
     </EditDialog>
+  );
+}
+
+const weekLabel = (iso: string, lang: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** "A, B and C, from the update for the week of 30 Nov 2026. Across the projects 44 tasks are still open, ..." worked out from the visible projects. */
+function Summary({ names, week, lang, totals }: { names: string[]; week: string; lang: string; totals: ReturnType<typeof useTaskTotals> }) {
+  const { t } = usePrefs();
+  if (names.length === 0) return null;
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} ${t('and')} ${names[names.length - 1]}` : names[0];
+  const today = localToday();
+  return (
+    <p className="ph-summary">
+      {list}, {t('from the update for the week of')} <b>{weekLabel(week, lang)}</b>.{' '}
+      {totals ? (
+        <>
+          {t('Across the projects')} <b>{totals.open}</b> {t('tasks are still open,')} <b>{totals.onHold}</b> {t('are on hold and')} <b>{totals.overdue}</b> {t('are past their due date.')}
+        </>
+      ) : (
+        t('Counting tasks…')
+      )}
+      {mondayOf(today) !== week && <span className="ph-summary-note"> {t('Task counts are as of today: tasks keep no weekly history.')}</span>}
+    </p>
   );
 }

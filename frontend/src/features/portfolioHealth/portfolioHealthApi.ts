@@ -176,3 +176,21 @@ export const useRoadmap = (query: RoadmapQuery = {}) =>
     placeholderData: keepPreviousData,
     staleTime: 15_000,
   });
+
+/** The task figures of GET /projects/{id}/task-stats that the summary adds up. */
+interface TaskCounts {
+  open: number;
+  overdue: number;
+  /** Tasks in a blocked status: "on hold". */
+  blocked: number;
+}
+
+/** Open, on-hold and past-due tasks added up over the projects; null until every readable project answered. Tasks keep no history, so these are today's figures. */
+export function useTaskTotals(projectIds: string[]) {
+  const results = useQueries({
+    queries: projectIds.map((id) => ({ queryKey: ['projects', 'task-stats', id] as const, queryFn: () => api<TaskCounts>(`/projects/${id}/task-stats`), staleTime: 30_000, retry: false })),
+  });
+  if (results.some((r) => r.isPending)) return null;
+  const ok = results.flatMap((r) => (r.data ? [r.data] : []));
+  return { open: ok.reduce((n, c) => n + c.open, 0), onHold: ok.reduce((n, c) => n + c.blocked, 0), overdue: ok.reduce((n, c) => n + c.overdue, 0) };
+}
