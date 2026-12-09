@@ -17,6 +17,7 @@ import {
   type ClientStatusData,
   type TeamBlockerData,
 } from './portfolioHealthApi';
+import { ClientTeamSection } from './ClientTeamSection';
 import './portfolioHealth.css';
 
 const CLIENT_STATUS: Record<ClientStatus, { label: string; tone: Tone }> = {
@@ -88,6 +89,8 @@ export function PortfolioHealthPage() {
         <h1 className="page-title">{t('Portfolio Health')}</h1>
         <p className="page-desc">{t('Client sentiment, blockers and team coverage across your projects.')}</p>
       </div>
+
+      <ClientTeamSection projects={items} />
 
       <div className="ph-card">
         <h3>

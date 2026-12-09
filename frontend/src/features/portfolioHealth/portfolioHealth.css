@@ -48,3 +48,10 @@ td > .pill + .ph-sub { margin-top: 6px; }
 .ph-dialog footer .btn { height: 36px; padding: 0 20px; }
 
 @media (max-width: 700px) { .ph-search { width: 100%; } }
+
+/* Client & Team Management (mock data) */
+.ph-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; padding: 0 20px 16px; }
+.ph-kpi { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.ph-kpi strong { font-size: var(--fs-20, 20px); font-weight: 600; }
+.ph-kpi-warn { color: var(--danger, #c0392b); }
+.ph-concerns { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
