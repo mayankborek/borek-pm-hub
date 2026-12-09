@@ -343,3 +343,47 @@ def test_attention_items_table_comes_and_goes_with_0042(test_db_url: str) -> Non
         asyncio.run(_run(test_db_url, wipe))
     assert half == "rejected"
     assert gone == [(True,)]
+
+
+def test_existing_milestones_keep_their_state_with_0043(test_db_url: str) -> None:
+    """0043: milestones already reached stay reached and count as marked by the PM; the flag
+    cannot be set on an open milestone."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE milestones, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    command.downgrade(config, "0042")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO milestones (project_id, code, name, due_date, created_by, "
+                f"completed_at, completed_by) VALUES ('{project}', 'M-01', 'a', '2026-12-01', "
+                f"'{pm}', now(), '{pm}'), ('{project}', 'M-02', 'b', '2026-12-31', '{pm}', "
+                "NULL, NULL)",
+            )
+        )
+        command.upgrade(config, "0043")
+        rows = asyncio.run(
+            _run(
+                test_db_url,
+                "SELECT code, completed_at IS NOT NULL, auto_completed FROM milestones "
+                "ORDER BY code",
+            )
+        )[0]
+        try:
+            asyncio.run(
+                _run(test_db_url, "UPDATE milestones SET auto_completed = true WHERE code = 'M-02'")
+            )
+            open_auto = "accepted"
+        except asyncpg.CheckViolationError:
+            open_auto = "rejected"
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert rows == [("M-01", True, False), ("M-02", False, False)]
+    assert open_auto == "rejected"
