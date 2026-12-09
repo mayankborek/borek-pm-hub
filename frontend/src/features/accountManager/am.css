@@ -64,10 +64,6 @@
 .am .bar>i{display:block;height:100%;background:var(--blue);border-radius:0}
 .am .pg{display:flex;align-items:center;gap:20px}
 .am .pg span{font-size:var(--fs-12);width:34px}
-.am .ms{display:grid;grid-template-columns:70px 1fr;gap:12px;padding:12px 0}
-.am .ms .d{color:var(--muted);font-size:var(--fs-12);padding-top:2px}
-.am .ms b{font-size:var(--fs-14);font-weight:600;display:block}
-.am .ms small{font-size:var(--fs-11);color:var(--muted)}
 .am .pcards{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}
 .am .pcard .top{display:flex;justify-content:space-between;align-items:center}
 .am .pcard h3{font-size:var(--fs-15)}

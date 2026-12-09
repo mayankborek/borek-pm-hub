@@ -1,7 +1,6 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
-import { parseApiError, useProjects } from '@/features/projects/projectsApi';
-import type { Project } from '@/features/projects/types';
+import { parseApiError } from '@/features/projects/projectsApi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Pill, type Tone } from '@/shared/ui/Pill';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
@@ -10,11 +9,13 @@ import {
   MAX_BLOCKER_NOTE,
   MAX_CLIENT_REASON,
   useBoards,
+  useRoadmap,
   useSaveClientStatus,
   useSaveTeamBlocker,
   type BlockerStatus,
   type ClientStatus,
   type ClientStatusData,
+  type ProjectRef,
   type TeamBlockerData,
 } from './portfolioHealthApi';
 import { AttentionSection } from './AttentionSection';
@@ -45,7 +46,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 type Board = ReturnType<typeof useBoards>[number];
 interface Row {
-  project: Project;
+  project: ProjectRef;
   board: Board;
 }
 
@@ -67,8 +68,9 @@ const matchesFilter = (b: Board, f: Filter) => {
 export function PortfolioHealthPage() {
   const { user } = useAuth();
   const { t } = usePrefs();
-  const projects = useProjects();
-  const items = projects.data?.items ?? [];
+  // The roadmap lists exactly the projects this role may see (Manager all, Account Manager their clients', PM the ones they lead).
+  const projects = useRoadmap();
+  const items = useMemo<ProjectRef[]>(() => (projects.data?.projects ?? []).map((l) => ({ id: l.project_id, code: l.code, name: l.name })), [projects.data]);
   const boards = useBoards(items.map((p) => p.id));
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');

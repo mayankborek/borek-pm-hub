@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { parseApiError } from '@/features/projects/projectsApi';
-import type { Project } from '@/features/projects/types';
+import type { ProjectRef } from './portfolioHealthApi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Pill, type Tone } from '@/shared/ui/Pill';
 import { useToast } from '@/shared/ui/Toast';
@@ -24,7 +24,7 @@ const STATE: Record<AttentionState, { label: string; tone: Tone }> = {
 };
 
 /** Management attention items: one card per project. The lead PM adds, edits and resolves (max 5 open); everyone else reads. */
-export function AttentionSection({ projects }: { projects: Project[] }) {
+export function AttentionSection({ projects }: { projects: ProjectRef[] }) {
   const { t } = usePrefs();
   if (projects.length === 0) return null;
   return (
@@ -41,7 +41,7 @@ export function AttentionSection({ projects }: { projects: Project[] }) {
 
 type Editing = { item: AttentionItem } | 'new' | null;
 
-function AttentionCard({ project }: { project: Project }) {
+function AttentionCard({ project }: { project: ProjectRef }) {
   const { t } = usePrefs();
   const toast = useToast();
   const { data, isError } = useAttentionItems(project.id);

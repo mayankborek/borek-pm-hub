@@ -1,8 +1,16 @@
-import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
+import { qs } from '@/features/projects/projectsApi';
 
 export type ClientStatus = 'happy' | 'neutral' | 'at_risk' | 'unknown';
 export type BlockerStatus = 'no_blockers' | 'to_discuss' | 'blocker' | 'resolved';
+
+/** What the Portfolio Health sections need of a project; they come from the roadmap lanes. */
+export interface ProjectRef {
+  id: string;
+  code: string;
+  name: string;
+}
 
 export const MAX_CLIENT_REASON = 200;
 export const MAX_BLOCKER_NOTE = 1000;
@@ -93,3 +101,75 @@ export const useSaveTeamBlocker = (projectId: string) => {
     onSettled: refresh,
   });
 };
+
+export type RoadmapMarker = 'reached' | 'ahead' | 'late';
+export type RoadmapType = 'internal' | 'external';
+
+/** Mirrors backend LanePhase (app/portfolio_health/schemas.py): `progress` is the darker share of the bar. */
+export interface LanePhase {
+  id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  is_late: boolean;
+  progress: number | null;
+  milestones_total: number;
+  milestones_done: number;
+}
+
+export interface LaneMilestone {
+  id: string;
+  code: string;
+  name: string;
+  due_date: string;
+  /** Null once its phase was deleted: the milestone stays, without a phase. */
+  phase_id: string | null;
+  state: string;
+  marker: RoadmapMarker;
+  progress: number | null;
+}
+
+/** Mirrors backend RoadmapLane: one per project the user may see. */
+export interface RoadmapLane {
+  project_id: string;
+  code: string;
+  name: string;
+  status: string;
+  project_type: RoadmapType;
+  /** Actual progress 0-100; null = no milestones. */
+  progress: number | null;
+  /** Share of the timeline already passed, 0-100; null without dates. */
+  planned_progress: number | null;
+  timeline_start: string | null;
+  timeline_end: string | null;
+  /** False: show "No dates yet". */
+  has_dates: boolean;
+  phases: LanePhase[];
+  milestones: LaneMilestone[];
+}
+
+/** GET /portfolio-health/roadmap */
+export interface PortfolioRoadmap {
+  /** For the red "today" line. */
+  today: string;
+  range_start: string;
+  range_end: string;
+  projects: RoadmapLane[];
+}
+
+export interface RoadmapQuery {
+  months?: 3 | 6 | 12;
+  type?: RoadmapType;
+  from?: string;
+  to?: string;
+}
+
+/** The visible projects as lanes: Manager all, Account Manager their clients', PM the ones they lead. Also the Portfolio Health project list. */
+export const useRoadmap = (query: RoadmapQuery = {}) =>
+  useQuery({
+    queryKey: ['portfolio-health', 'roadmap', query] as const,
+    queryFn: () => api<PortfolioRoadmap>(`/portfolio-health/roadmap${qs({ months: query.months, type: query.type, from: query.from, to: query.to })}`),
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });

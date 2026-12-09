@@ -16,7 +16,8 @@ import {
   useEditComment,
   useProjectMembers,
   useProjectMilestoneOptions,
-  useProjectSprints,
+  BLOCKED_CATEGORIES,
+  type BlockedCategory,
   useAttachments,
   useProjectStatuses,
   useTask,
@@ -79,7 +80,6 @@ export function TaskDetailPage() {
   const addComment = useAddComment(taskId);
   const editComment = useEditComment(taskId);
   const members = useProjectMembers(task?.project_id).data ?? [];
-  const sprints = useProjectSprints(task?.project_id).data ?? [];
   const milestones = useProjectMilestoneOptions(task?.project_id).data ?? [];
   const [comment, setComment] = useState('');
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
@@ -149,8 +149,8 @@ export function TaskDetailPage() {
     estimate_value: task.estimate_value,
     estimate_unit: task.estimate_unit,
     blocked_reason: task.blocked_reason,
+    blocked_category: task.blocked_category,
     labels: task.labels,
-    sprint_id: task.sprint_id,
     milestone_id: task.milestone_id,
   };
   // Mirrors the backend: only a PM edits task details; a developer changes the status of their own tasks.
@@ -164,7 +164,7 @@ export function TaskDetailPage() {
     const out: TaskPatch = {};
     for (const key of Object.keys(edits) as (keyof TaskPatch)[]) {
       // The backend rejects a developer's PATCH that carries PM-only fields, so only status fields are sent for them.
-      if (!isPm && key !== 'status_id' && key !== 'blocked_reason' && !(canSchedule && (key === 'start_date' || key === 'due_date'))) continue;
+      if (!isPm && key !== 'status_id' && key !== 'blocked_reason' && key !== 'blocked_category' && !(canSchedule && (key === 'start_date' || key === 'due_date'))) continue;
       const next =
         key === 'title' ? edits.title?.trim() : key === 'description' ? edits.description?.trim() || null : key === 'blocked_reason' ? edits.blocked_reason?.trim() || null : edits[key];
       if (JSON.stringify(next) !== JSON.stringify(saved[key])) Object.assign(out, { [key]: next });
@@ -191,6 +191,7 @@ export function TaskDetailPage() {
     if (!Object.keys(changes).length || needsReason || emptyTitle) return;
     // The reason travels with the status change that needs it, even when the task already had one.
     if (nextStatus.category === 'blocked' && changes.status_id && !('blocked_reason' in changes)) changes.blocked_reason = nextReason;
+    if (nextStatus.category === 'blocked' && changes.status_id) changes.blocked_category = edits.blocked_category ?? task.blocked_category ?? 'other';
     setFailed(null);
     queue.current = queue.current
       .then(() => update.mutateAsync(changes))
@@ -229,12 +230,8 @@ export function TaskDetailPage() {
     assignee_id: draft.assignee_id !== undefined ? draft.assignee_id : (task.assignee?.id ?? null),
     start_date: draft.start_date !== undefined ? draft.start_date : task.start_date,
     due_date: draft.due_date !== undefined ? draft.due_date : task.due_date,
-    sprint_id: draft.sprint_id !== undefined ? draft.sprint_id : task.sprint_id,
     milestone_id: draft.milestone_id !== undefined ? draft.milestone_id : task.milestone_id,
   };
-  // Only planned and active sprints accept tasks; a completed sprint stays selectable only while the task is already in it.
-  const sprintOptions = sprints.filter((s) => s.state !== 'completed' || s.id === task.sprint_id);
-  const sprintName = sprints.find((s) => s.id === task.sprint_id)?.name;
   const milestone = milestones.find((m) => m.id === task.milestone_id);
   const estimate = {
     value: draft.estimate_value !== undefined ? draft.estimate_value : task.estimate_value,
@@ -618,6 +615,20 @@ export function TaskDetailPage() {
                   )}
                 </Row>
               )}
+              {blocking && (
+                <Row label="Blocked category">
+                  {canStatus ? (
+                    <OptionSelect
+                      label="Blocked category"
+                      value={(draft.blocked_category !== undefined ? draft.blocked_category : task.blocked_category) ?? 'other'}
+                      options={BLOCKED_CATEGORIES.map((c) => ({ value: c.value, label: t(c.label) }))}
+                      onChange={(v) => edit({ blocked_category: v as BlockedCategory })}
+                    />
+                  ) : (
+                    <span className="td-static">{t(BLOCKED_CATEGORIES.find((c) => c.value === task.blocked_category)?.label ?? 'Other')}</span>
+                  )}
+                </Row>
+              )}
               <Row label="Priority">
                 {canPriority ? (
                   <PrioritySelect value={view.priority} onChange={(priority) => edit({ priority })} />
@@ -717,21 +728,6 @@ export function TaskDetailPage() {
             </div>
             <div className="tdx-group">
               <h5>{t('ADDITIONAL')}</h5>
-              <Row label="Sprint">
-                {isPm ? (
-                  <OptionSelect
-                    label="Sprint"
-                    value={view.sprint_id ?? ''}
-                    options={[
-                      { value: '', label: t('Backlog') },
-                      ...sprintOptions.map((sp) => ({ value: sp.id, label: `${sp.name}${sp.state === 'completed' ? ` (${t('completed')})` : ''}` })),
-                    ]}
-                    onChange={(v) => edit({ sprint_id: v || null })}
-                  />
-                ) : (
-                  <span className="td-static">{task.sprint_id ? (sprintName ?? '…') : t('Backlog')}</span>
-                )}
-              </Row>
               <Row label="Milestone">
                 {isPm ? (
                   <OptionSelect

@@ -15,11 +15,8 @@ import { useToast } from '@/shared/ui/Toast';
 import { MemberPicker, initialsOf } from './MemberPicker';
 import { useAddMember, useRemoveMember } from './projectsApi';
 import { useProjectContext } from './ProjectLayout';
-import { SprintBar } from './SprintBar';
-import { SprintPlanning, useAddToSprint, useSprints } from './SprintPlanning';
 import { formatDate } from './projectUi';
 import './backlog.css';
-import './sprintPlanning.css';
 
 const PER_PAGE = 10;
 
@@ -94,11 +91,10 @@ function SheetPager({ label, page, total, size, dev, onPage }: { label: string; 
   );
 }
 
-/** Backlog tab: a Sprint sheet (planned work, 10 per page) above the Backlog sheet; new tasks land in Backlog by default. */
+/** Backlog tab: a Board sheet (planned work, 10 per page) above the Backlog sheet; new tasks land in Backlog by default. */
 export function ProjectListPage() {
   const project = useProjectContext();
   const [creating, setCreating] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [page, setPage] = useState(1);
   const { user } = useAuth();
   const isPm = user?.role === 'pm';
@@ -116,8 +112,6 @@ export function ProjectListPage() {
   const board = useMemo(() => (data?.items ?? []).filter((t) => t.status.category !== 'backlog'), [data]);
   const { t: tr } = usePrefs();
   const toast = useToast();
-  const { active, planned, nextName } = useSprints(project.id);
-  const addToSprint = useAddToSprint(project.id, planned?.id);
   const moveTask = useMoveTask();
 
   const pages = Math.max(1, Math.ceil(board.length / PER_PAGE));
@@ -131,13 +125,13 @@ export function ProjectListPage() {
   const target = boardStatuses.find((s) => s.category === 'todo') ?? boardStatuses[0];
   const backlogStatus = [...(statuses ?? [])].filter((s) => s.category === 'backlog').sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
 
-  const moveTo = (task: Task, status: { id: string } | undefined, sprintId: string | null, ok: string, missing: string, failed: string) => {
+  const moveTo = (task: Task, status: { id: string } | undefined, ok: string, missing: string, failed: string) => {
     if (!status) {
       toast.error(tr(missing));
       return;
     }
     moveTask.mutate(
-      { task, statusId: status.id, sprintId },
+      { task, statusId: status.id },
       {
         onSuccess: () => toast.success(tr(ok, { key: task.key })),
         onError: (e) => toast.error(describeApiError(e, tr(failed))),
@@ -145,12 +139,9 @@ export function ProjectListPage() {
     );
   };
   const moveToBacklog = (task: Task) =>
-    moveTo(task, backlogStatus, null, '{key} moved to the Backlog.', 'This project has no Backlog status to move the task to.', 'Could not move the task to the Backlog.');
-  // The Board shows only the active sprint, so a task needs that sprint as well as a Board status.
+    moveTo(task, backlogStatus, '{key} moved to the Backlog.', 'This project has no Backlog status to move the task to.', 'Could not move the task to the Backlog.');
   const moveToBoard = (task: Task) =>
-    active
-      ? moveTo(task, target, active.id, '{key} moved to the Board.', 'This project has no Board status to move the task to.', 'Could not move the task to the Board.')
-      : toast.error(tr('Start a sprint first. The Board shows only the active sprint.'));
+    moveTo(task, target, '{key} moved to the Board.', 'This project has no Board status to move the task to.', 'Could not move the task to the Board.');
   const busy = moveTask.isPending ? moveTask.variables?.task.id : undefined;
 
   if (isPending) return <LoadingState title="Loading tasks" text="Fetching this project’s tasks." />;
@@ -178,29 +169,21 @@ export function ProjectListPage() {
         combined
         statuses={statuses}
       />
-      <section className="sheet" aria-label={tr('Sprint')}>
-        <SprintBar projectId={project.id} projectName={project.name} collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} padDay={dev} />
-        {!collapsed && (
-          <>
-            {board.length === 0 && !dev ? (
-              <p className="sheet-empty">{tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')}</p>
-            ) : (
-              <TaskTable tasks={shown} label={tr('Sprint')} empty={dev ? tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.') : undefined} actions={isPm ? [{ text: tr('Move to Backlog'), onClick: moveToBacklog, busy }] : []} />
-            )}
-            <SheetPager label={tr('Pagination')} page={current} total={board.length} size={PER_PAGE} dev={dev} onPage={setPage} />
-          </>
+      <section className="sheet" aria-label={tr('Board')}>
+        <h2>{tr('Board')}</h2>
+        {board.length === 0 && !dev ? (
+          <p className="sheet-empty">{tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')}</p>
+        ) : (
+          <TaskTable tasks={shown} label={tr('Board')} empty={dev ? tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.') : undefined} actions={isPm ? [{ text: tr('Move to Backlog'), onClick: moveToBacklog, busy }] : []} />
         )}
+        <SheetPager label={tr('Pagination')} page={current} total={board.length} size={PER_PAGE} dev={dev} onPage={setPage} />
       </section>
-      <SprintPlanning projectId={project.id} isPm={isPm} active={active} planned={planned} nextName={nextName} />
       <section className="sheet backlog" aria-label={tr('Backlog')}>
         <h2>{tr('Backlog')}</h2>
         {backlog.length === 0 && !dev ? (
           <p className="sheet-empty">{tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.')}</p>
         ) : (
-          <TaskTable tasks={backlogShown} label={tr('Backlog')} empty={dev ? tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.') : undefined} actions={isPm ? [
-            { text: tr('Move to Board'), onClick: moveToBoard, busy },
-            { text: planned ? tr('Add to {name}', { name: planned.name }) : tr('Plan sprint first'), onClick: addToSprint.mutate, busy: addToSprint.isPending ? addToSprint.variables?.id : undefined, disabled: !planned },
-          ] : []} />
+          <TaskTable tasks={backlogShown} label={tr('Backlog')} empty={dev ? tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.') : undefined} actions={isPm ? [{ text: tr('Move to Board'), onClick: moveToBoard, busy }] : []} />
         )}
         <button type="button" className="create-task" onClick={() => setCreating(true)}>
           <span aria-hidden="true">＋</span> {tr('Create task')}

@@ -158,3 +158,20 @@
 .kcard-foot { margin-top: 9px; padding-top: 0; border-top: 0; }
 .kcol-list:not(:empty) { margin-bottom: 19px; }
 .kcol-link { margin-top: 0; }
+
+/* Blocked tiles take their colour from the task's blocked_category. */
+.tone-blocked .kcard { border-left: 3px solid #c43d3d; }
+.tone-blocked .kcard.bc-waiting_on_client { border-left-color: #e07b00; }
+.tone-blocked .kcard.bc-no_resource { border-left-color: #7b4fc4; }
+.tone-blocked .kcard.bc-access_or_dependency { border-left-color: #2e61d6; }
+.tone-blocked .kcard.bc-other { border-left-color: #868a9e; }
+.tone-blocked .kcard.bc-waiting_on_client .kchip i { background: #e07b00; }
+.tone-blocked .kcard.bc-no_resource .kchip i { background: #7b4fc4; }
+.tone-blocked .kcard.bc-access_or_dependency .kchip i { background: #2e61d6; }
+.tone-blocked .kcard.bc-other .kchip i { background: #868a9e; }
+
+.blocked-dialog { border: 1px solid var(--line); border-radius: 8px; padding: 20px; width: min(420px, calc(100vw - 32px)); background: var(--surface, #fff); color: inherit; }
+.blocked-dialog::backdrop { background: rgba(13, 18, 64, .4); }
+.blocked-dialog h2 { margin: 0 0 14px; font-size: var(--fs-14); }
+.blocked-dialog label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: var(--fs-12); }
+.blocked-acts { display: flex; justify-content: flex-end; gap: 8px; }

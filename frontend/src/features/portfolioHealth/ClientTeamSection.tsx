@@ -1,90 +1,61 @@
 import { useState } from 'react';
-import type { Project } from '@/features/projects/types';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Pill, type Tone } from '@/shared/ui/Pill';
+import { useBoards, type BlockerStatus, type ClientStatus, type ProjectRef } from './portfolioHealthApi';
 
-/** MOCK DATA: no backend yet. Replace `mockPulse` with a real query once the satisfaction/happiness endpoint exists. */
-type Level = 'high' | 'medium' | 'low';
-
-interface Concern {
-  who: 'client' | 'team';
-  text: string;
-}
-interface Pulse {
-  clientScore: number; // 1-5
-  teamScore: number; // 1-5
-  feedback: string;
-  feedbackBy: string;
-  feedbackAt: string;
-  concerns: Concern[];
-}
-
-const MOCK: Pulse[] = [
-  { clientScore: 4.6, teamScore: 4.4, feedback: 'Very happy with the weekly demos and the pace of delivery.', feedbackBy: 'Client sponsor', feedbackAt: '2026-12-03', concerns: [] },
-  { clientScore: 3.4, teamScore: 3.9, feedback: 'Reporting is clear, but we would like earlier notice on scope changes.', feedbackBy: 'Client PM', feedbackAt: '2026-11-28', concerns: [{ who: 'client', text: 'Scope change notices arriving too late' }] },
-  { clientScore: 2.3, teamScore: 2.8, feedback: 'Two milestones slipped and we were not warned in advance.', feedbackBy: 'Client sponsor', feedbackAt: '2026-12-01', concerns: [{ who: 'client', text: 'Repeated milestone slippage' }, { who: 'team', text: 'Sustained overtime for 3 weeks' }] },
-  { clientScore: 4.1, teamScore: 2.9, feedback: 'Good quality. Happy to continue.', feedbackBy: 'Client lead', feedbackAt: '2026-11-20', concerns: [{ who: 'team', text: 'Team reports unclear priorities' }] },
-  { clientScore: 3.8, teamScore: 4.2, feedback: 'Communication has improved since the last review.', feedbackBy: 'Client PM', feedbackAt: '2026-12-05', concerns: [] },
-];
-
-const levelOf = (score: number): Level => (score >= 4 ? 'high' : score >= 3 ? 'medium' : 'low');
-const LEVEL: Record<Level, { label: string; tone: Tone }> = {
-  high: { label: 'High', tone: 'track' },
-  medium: { label: 'Medium', tone: 'progress' },
-  low: { label: 'Low', tone: 'risk' },
+const CLIENT: Record<ClientStatus, { label: string; tone: Tone }> = {
+  happy: { label: 'Happy', tone: 'track' },
+  neutral: { label: 'Neutral', tone: 'progress' },
+  at_risk: { label: 'At risk', tone: 'risk' },
+  unknown: { label: 'Unknown', tone: 'neutral' },
+};
+const BLOCKER: Record<BlockerStatus, { label: string; tone: Tone }> = {
+  no_blockers: { label: 'No blockers', tone: 'track' },
+  to_discuss: { label: 'To discuss', tone: 'progress' },
+  blocker: { label: 'Blocker', tone: 'blocked' },
+  resolved: { label: 'Resolved', tone: 'neutral' },
 };
 
-type Filter = 'all' | 'attention' | 'client_low' | 'team_low';
+type Filter = 'all' | 'attention' | 'client_risk' | 'team_blocker';
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'attention', label: 'Needs attention' },
-  { key: 'client_low', label: 'Client low' },
-  { key: 'team_low', label: 'Team low' },
+  { key: 'client_risk', label: 'Client at risk' },
+  { key: 'team_blocker', label: 'Team blocked' },
 ];
 
-interface Row {
-  project: Project;
-  pulse: Pulse;
-  attention: boolean;
-}
+type Board = ReturnType<typeof useBoards>[number];
 
-const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+const clientRisk = (b: Board) => b.client.data?.client_status === 'at_risk';
+const teamBlocked = (b: Board) => b.team.data?.blocker_status === 'blocker' || !!b.team.data?.no_developer;
+const match = (b: Board, f: Filter) => (f === 'all' ? true : f === 'attention' ? clientRisk(b) || teamBlocked(b) : f === 'client_risk' ? clientRisk(b) : teamBlocked(b));
 
-/** Client & Team Management: satisfaction, feedback and concerns per project. Mock data until the backend exists. */
-export function ClientTeamSection({ projects }: { projects: Project[] }) {
+/** Client & Team Management: the client status and the team blocker board of every project (read-only; the lead PM edits them in the table below). */
+export function ClientTeamSection({ projects }: { projects: ProjectRef[] }) {
   const { t } = usePrefs();
   const [filter, setFilter] = useState<Filter>('all');
+  const boards = useBoards(projects.map((p) => p.id));
+  if (projects.length === 0) return null;
 
-  const rows: Row[] = projects.map((project, i) => {
-    const pulse = MOCK[i % MOCK.length];
-    const attention = levelOf(pulse.clientScore) === 'low' || levelOf(pulse.teamScore) === 'low' || pulse.concerns.length > 0;
-    return { project, pulse, attention };
-  });
-  if (rows.length === 0) return null;
-
-  const match = (r: Row, f: Filter) =>
-    f === 'all' ? true : f === 'attention' ? r.attention : f === 'client_low' ? levelOf(r.pulse.clientScore) === 'low' : levelOf(r.pulse.teamScore) === 'low';
-  const shown = rows.filter((r) => match(r, filter));
-  const openConcerns = rows.reduce((n, r) => n + r.pulse.concerns.length, 0);
+  const rows = projects.map((project, i) => ({ project, board: boards[i] }));
+  const shown = rows.filter((r) => match(r.board, filter));
 
   return (
     <div className="ph-card">
-      <h3>
-        {t('Client & Team Management')} <small>{t('Sample data')}</small>
-      </h3>
+      <h3>{t('Client & Team Management')}</h3>
 
       <div className="ph-kpis">
-        <Kpi label={t('Avg client satisfaction')} value={`${average(rows.map((r) => r.pulse.clientScore)).toFixed(1)} / 5`} />
-        <Kpi label={t('Avg team happiness')} value={`${average(rows.map((r) => r.pulse.teamScore)).toFixed(1)} / 5`} />
-        <Kpi label={t('Projects needing attention')} value={String(rows.filter((r) => r.attention).length)} warn />
-        <Kpi label={t('Open concerns')} value={String(openConcerns)} warn={openConcerns > 0} />
+        <Kpi label={t('Clients at risk')} value={rows.filter((r) => clientRisk(r.board)).length} />
+        <Kpi label={t('Open blockers')} value={rows.filter((r) => r.board.team.data?.blocker_status === 'blocker').length} />
+        <Kpi label={t('Projects without a developer')} value={rows.filter((r) => r.board.team.data?.no_developer).length} />
+        <Kpi label={t('Projects needing attention')} value={rows.filter((r) => match(r.board, 'attention')).length} />
       </div>
 
       <div className="ph-bar">
-        <div className="ph-tabs" role="tablist" aria-label={t('Filter by sentiment')}>
+        <div className="ph-tabs" role="tablist" aria-label={t('Filter by status')}>
           {FILTERS.map((f) => (
             <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} className={filter === f.key ? 'on' : undefined} onClick={() => setFilter(f.key)}>
-              {t(f.label)} <span>{rows.filter((r) => match(r, f.key)).length}</span>
+              {t(f.label)} <span>{rows.filter((r) => match(r.board, f.key)).length}</span>
             </button>
           ))}
         </div>
@@ -95,42 +66,47 @@ export function ClientTeamSection({ projects }: { projects: Project[] }) {
           <thead>
             <tr>
               <th>{t('Project')}</th>
-              <th>{t('Client satisfaction')}</th>
-              <th>{t('Team happiness')}</th>
-              <th>{t('Latest feedback')}</th>
-              <th>{t('Concerns')}</th>
+              <th>{t('Client management')}</th>
+              <th>{t('Team management')}</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
-              <tr key={r.project.id}>
-                <td>
-                  <strong className="ph-name">{r.project.name}</strong>
-                  <span className="ph-sub">{r.project.code}</span>
-                </td>
-                <td><Score score={r.pulse.clientScore} /></td>
-                <td><Score score={r.pulse.teamScore} /></td>
-                <td>
-                  <p className="ph-note">{r.pulse.feedback}</p>
-                  <span className="ph-sub">{r.pulse.feedbackBy} · {new Date(r.pulse.feedbackAt).toLocaleDateString()}</span>
-                </td>
-                <td>
-                  {r.pulse.concerns.length === 0 ? (
-                    <span className="ph-sub">{t('None')}</span>
+            {shown.map(({ project, board }) => {
+              const client = board.client.data;
+              const team = board.team.data;
+              return (
+                <tr key={project.id}>
+                  <td>
+                    <strong className="ph-name">{project.name}</strong>
+                    <span className="ph-sub">{project.code}</span>
+                  </td>
+                  {client && team ? (
+                    <>
+                      <td>
+                        <div className="ph-status">
+                          <Pill tone={CLIENT[client.client_status].tone}>{t(CLIENT[client.client_status].label)}</Pill>
+                          <span className={client.client_reason ? 'ph-note' : 'ph-note ph-sub'}>{client.client_reason || t('No reason given')}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="ph-status">
+                          <strong className="ph-name">{t(team.members.length === 1 ? '{n} member' : '{n} members', { n: team.members.length })}</strong>
+                          {team.no_developer && <Pill tone="risk">{t('No developer')}</Pill>}
+                          <Pill tone={BLOCKER[team.blocker_status].tone}>{t(BLOCKER[team.blocker_status].label)}</Pill>
+                          {team.blocker_note && <span className="ph-note">{team.blocker_note}</span>}
+                        </div>
+                      </td>
+                    </>
                   ) : (
-                    <ul className="ph-concerns">
-                      {r.pulse.concerns.map((c) => (
-                        <li key={c.text}>
-                          <Pill tone={c.who === 'client' ? 'risk' : 'progress'}>{c.who === 'client' ? t('Client') : t('Team')}</Pill> {c.text}
-                        </li>
-                      ))}
-                    </ul>
+                    <td colSpan={2} className="ph-sub">
+                      {board.client.isError || board.team.isError ? t('No access to this status board.') : t('Loading…')}
+                    </td>
                   )}
-                </td>
-              </tr>
-            ))}
+                </tr>
+              );
+            })}
             {shown.length === 0 && (
-              <tr><td colSpan={5} className="ph-sub">{t('Nothing matches this filter.')}</td></tr>
+              <tr><td colSpan={3} className="ph-sub">{t('Nothing matches this filter.')}</td></tr>
             )}
           </tbody>
         </table>
@@ -139,22 +115,11 @@ export function ClientTeamSection({ projects }: { projects: Project[] }) {
   );
 }
 
-function Kpi({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+function Kpi({ label, value }: { label: string; value: number }) {
   return (
     <div className="ph-kpi">
       <span className="ph-sub">{label}</span>
-      <strong className={warn ? 'ph-kpi-warn' : undefined}>{value}</strong>
-    </div>
-  );
-}
-
-function Score({ score }: { score: number }) {
-  const { t } = usePrefs();
-  const level = LEVEL[levelOf(score)];
-  return (
-    <div className="ph-status">
-      <Pill tone={level.tone}>{t(level.label)}</Pill>
-      <span className="ph-sub">{score.toFixed(1)} / 5</span>
+      <strong className={value > 0 ? 'ph-kpi-warn' : undefined}>{value}</strong>
     </div>
   );
 }

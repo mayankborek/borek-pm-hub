@@ -21,6 +21,15 @@ export interface UserBrief {
 }
 
 /** Mirrors backend TaskOut (app/tasks/schemas.py). */
+/** Why a blocked task waits (backend BlockedCategory). */
+export type BlockedCategory = 'waiting_on_client' | 'no_resource' | 'access_or_dependency' | 'other';
+export const BLOCKED_CATEGORIES: { value: BlockedCategory; label: string }[] = [
+  { value: 'waiting_on_client', label: 'Waiting on client' },
+  { value: 'no_resource', label: 'No resource' },
+  { value: 'access_or_dependency', label: 'Access or dependency' },
+  { value: 'other', label: 'Other' },
+];
+
 export interface Task {
   id: string;
   key: string;
@@ -36,6 +45,7 @@ export interface Task {
   estimate_unit: EstimateUnit | null;
   assignee: UserBrief | null;
   blocked_at?: string | null;
+  blocked_category?: BlockedCategory | null;
   version: number;
 }
 
@@ -94,8 +104,6 @@ export const useProjectTasks = (projectId: string, f: TaskFilter, scope: TaskSco
       api<TaskPage>(
         `/projects/${projectId}/tasks${qs({
           ...filterParams(f),
-          sprint_id: scope.sprintId,
-          backlog: scope.backlog ? 'true' : undefined,
           view: 'list',
           sort: 'due_date',
           page_size: 200,
@@ -105,31 +113,18 @@ export const useProjectTasks = (projectId: string, f: TaskFilter, scope: TaskSco
     placeholderData: keepPreviousData,
   });
 
-/** Narrows the project task list by sprint on the server: one sprint's tasks, or the backlog (no sprint / unfinished in a closed one). */
+/** `enabled: false` holds the query back. */
 export interface TaskScope {
-  sprintId?: string;
-  backlog?: boolean;
   enabled?: boolean;
 }
-
-/** The project's active sprint id: `undefined` while loading, `null` when none is running. Shares the sprint bar's cache. */
-export const useActiveSprintId = (projectId: string) =>
-  useQuery({
-    queryKey: ['projects', 'sprints', projectId],
-    queryFn: () => api<{ items: { id: string; state: 'planned' | 'active' | 'completed' }[] }>(`/projects/${projectId}/sprints`),
-    enabled: !!projectId,
-    retry: false,
-    select: (page) => page.items.find((s) => s.state === 'active')?.id ?? null,
-  });
 
 export interface TaskDetail extends Task {
   description: string | null;
   start_date: string | null;
   milestone_id: string | null;
-  /** Null = the backlog. */
-  sprint_id: string | null;
   reporter: UserBrief;
   blocked_reason: string | null;
+  blocked_category: BlockedCategory | null;
   updated_at: string;
 }
 
@@ -163,8 +158,8 @@ export type TaskPatch = Partial<{
   estimate_unit: EstimateUnit | null;
   assignee_id: string | null;
   blocked_reason: string | null;
+  blocked_category: BlockedCategory | null;
   milestone_id: string | null;
-  sprint_id: string | null;
 }>;
 
 export const useTask =(id: string) =>
@@ -217,21 +212,6 @@ export const useProjectLabels = (projectId: string | undefined, search: string, 
     enabled: enabled && !!projectId,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
-  });
-
-export interface SprintOption {
-  id: string;
-  name: string;
-  state: 'planned' | 'active' | 'completed';
-}
-
-/** GET /projects/{id}/sprints: active first, then planned, then completed; for the task's Sprint picker. */
-export const useProjectSprints = (projectId?: string) =>
-  useQuery({
-    queryKey: ['projects', 'sprints', projectId, 'options'],
-    queryFn: () => api<{ items: SprintOption[] }>(`/projects/${projectId}/sprints${qs({ page_size: 100 })}`),
-    enabled: !!projectId,
-    select: (page) => page.items,
   });
 
 export interface MilestoneOption {
@@ -296,15 +276,14 @@ export const usePatchTask = () => {
 export const useMoveTask = () => {
   const qc = useQueryClient();
   return useMutation({
-    // sprintId: a sprint puts the task on that sprint's Board, null sends it back to the Backlog, undefined leaves it alone.
-    mutationFn: ({ task, statusId, reason, sprintId }: { task: Task; statusId: string; reason?: string; sprintId?: string | null }) =>
+    mutationFn: ({ task, statusId, reason, category }: { task: Task; statusId: string; reason?: string; category?: BlockedCategory }) =>
       api<TaskDetail>(`/tasks/${task.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           status_id: statusId,
           version: task.version,
           ...(reason ? { blocked_reason: reason } : {}),
-          ...(sprintId !== undefined ? { sprint_id: sprintId } : {}),
+          ...(category ? { blocked_category: category } : {}),
         }),
       }),
     onSettled: () => qc.invalidateQueries({ queryKey: taskKeys.all }),
@@ -317,8 +296,6 @@ export interface TaskInput {
   priority?: TaskPriority;
   due_date?: string | null;
   assignee_id: string | null;
-  /** Project leads only; the Board shows just the active sprint's tasks, so the board composer sends it. */
-  sprint_id?: string;
 }
 
 /** POST /projects/{id}/tasks, used by the board's inline quick create and the Add Task page. */
@@ -328,7 +305,6 @@ export const useCreateTask = (projectId: string) => {
     mutationFn: (input: TaskInput) =>
       api<Task>(`/projects/${projectId}/tasks`, { method: 'POST', body: JSON.stringify(input) }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['projects', 'sprints', projectId] });
       return qc.invalidateQueries({ queryKey: taskKeys.all });
     },
   });
