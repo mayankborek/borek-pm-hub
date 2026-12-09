@@ -7,6 +7,9 @@
 Read: Managers, the client's Account Manager and the project's lead PM (STATUS_BOARD_VIEW).
 Write: only the PM who leads the project (STATUS_BOARD_EDIT); Managers and Account Managers get
 403, others who cannot see the project 404. Archived and cancelled projects are read-only.
+
+Cross-project calls under /portfolio-health (BE-01): PORTFOLIO_OVERVIEW_VIEW (Managers, PMs,
+Account Managers); Developers, Clients and Admins get 403. Rows follow `overview_project_ids()`.
 """
 
 import uuid
@@ -16,7 +19,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.auth.dependencies import CurrentUser
-from app.auth.permissions import Action
+from app.auth.permissions import Action, require
 from app.common.enums import ProjectType
 from app.core.database import SessionDep
 from app.portfolio_health import roadmap, service
@@ -104,7 +107,9 @@ async def portfolio_roadmap(
     window with status and done share, milestones due in it with state and marker
     (reached / ahead / late). Values match each project's roadmap. Projects without any phase
     or milestone come with `has_dates: false` and empty lanes. Each lane also has the
-    project's actual `progress` (from its milestones) and `planned_progress` (time passed)."""
+    project's actual `progress` (from its milestones) and `planned_progress` (time passed).
+    Developers, Clients and Admins: 403; a PM who leads no project gets an empty list."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
     return await roadmap.portfolio_roadmap(
         session, user, start=start, end=end, months=months, project_type=type
     )

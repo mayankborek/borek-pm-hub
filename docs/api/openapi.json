@@ -6560,7 +6560,7 @@
             "additionalProperties": {
               "type": "boolean"
             },
-            "description": "Role matrix rows for the signed-in user (menus such as projects_menu).",
+            "description": "Role matrix rows for the signed-in user (menus such as projects_menu), plus portfolio_overview (the Portfolio overview tab).",
             "title": "Permissions",
             "type": "object"
           },
@@ -18013,7 +18013,7 @@
     },
     "/api/v1/change-requests": {
       "get": {
-        "description": "Read only: the change requests of all your projects in one table (Manager: all; Account\nManager: their clients' projects; PM: the projects they lead; others none), newest first,\neach with its project, size, status, delivery and impact. `counts` and `waiting` (pending +\nin review) are over all of them, before the filters. Changes happen inside each project.",
+        "description": "Read only: the change requests of all your projects in one table (Manager: all; Account\nManager: their clients' projects; PM: the projects they lead), newest first,\neach with its project, size, status, delivery and impact. `counts` and `waiting` (pending +\nin review) are over all of them, before the filters. Changes happen inside each project.\nDevelopers, Clients and Admins: 403 (Portfolio overview access, BE-01).",
         "operationId": "list_all_change_requests_api_v1_change_requests_get",
         "parameters": [
           {
@@ -19745,7 +19745,7 @@
     },
     "/api/v1/me/permissions": {
       "get": {
-        "description": "The signed-in user's role matrix row (for example `projects_menu`, `my_tasks`), so the\nfrontend shows the same menus the server allows.",
+        "description": "The signed-in user's role matrix row (for example `projects_menu`, `my_tasks`), so the\nfrontend shows the same menus the server allows, plus `portfolio_overview`: the Portfolio\noverview tab (Manager, PM, Account Manager; fixed, not a matrix switch).",
         "operationId": "my_permissions_api_v1_me_permissions_get",
         "responses": {
           "200": {
@@ -20977,7 +20977,7 @@
     },
     "/api/v1/portfolio-health/roadmap": {
       "get": {
-        "description": "One lane per visible project (Manager: all; Account Manager: their clients' projects;\nPM: the projects they lead; not archived or cancelled), by code: phases overlapping the\nwindow with status and done share, milestones due in it with state and marker\n(reached / ahead / late). Values match each project's roadmap. Projects without any phase\nor milestone come with `has_dates: false` and empty lanes. Each lane also has the\nproject's actual `progress` (from its milestones) and `planned_progress` (time passed).",
+        "description": "One lane per visible project (Manager: all; Account Manager: their clients' projects;\nPM: the projects they lead; not archived or cancelled), by code: phases overlapping the\nwindow with status and done share, milestones due in it with state and marker\n(reached / ahead / late). Values match each project's roadmap. Projects without any phase\nor milestone come with `has_dates: false` and empty lanes. Each lane also has the\nproject's actual `progress` (from its milestones) and `planned_progress` (time passed).\nDevelopers, Clients and Admins: 403; a PM who leads no project gets an empty list.",
         "operationId": "portfolio_roadmap_api_v1_portfolio_health_roadmap_get",
         "parameters": [
           {

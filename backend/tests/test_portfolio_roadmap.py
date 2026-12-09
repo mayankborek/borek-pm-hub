@@ -80,7 +80,9 @@ async def test_each_role_sees_its_own_projects(client: httpx.AsyncClient, world:
     assert codes(await call(client, world.lead, "GET", URL)) == ["AAA", "BBB"]
     # a PM who is only a plain member of AAA sees just the project they lead
     assert codes(await call(client, world.other_pm, "GET", URL)) == ["CCC"]
-    assert codes(await call(client, world.dev, "GET", URL)) == []
+    # Developers: 403 (BE-01, tests/test_portfolio_overview_access.py)
+    refused = await client.get(URL, headers={HEADER: str(world.dev.id)})
+    assert refused.status_code == 403
 
 
 async def test_values_match_the_projects_own_roadmap(
