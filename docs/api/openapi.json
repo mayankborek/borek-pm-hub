@@ -4976,6 +4976,54 @@
         "title": "HealthMilestone",
         "type": "object"
       },
+      "HealthPhase": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Done share 0-100, as on the roadmap.",
+            "title": "Progress"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PhaseStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date",
+          "status",
+          "progress"
+        ],
+        "title": "HealthPhase",
+        "type": "object"
+      },
       "HealthReason": {
         "properties": {
           "code": {
@@ -9972,6 +10020,17 @@
             "title": "Code",
             "type": "string"
           },
+          "current_phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthPhase"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first phase (in order) that is not completed; null without phases."
+          },
           "health": {
             "$ref": "#/components/schemas/ProjectHealth"
           },
@@ -10066,6 +10125,32 @@
           },
           "team": {
             "$ref": "#/components/schemas/HealthTeam"
+          },
+          "timeline_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As on the roadmap lane.",
+            "title": "Timeline End"
+          },
+          "timeline_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As on the roadmap lane.",
+            "title": "Timeline Start"
           }
         },
         "required": [
@@ -10080,6 +10165,9 @@
           "rag_date",
           "progress",
           "planned_progress",
+          "timeline_start",
+          "timeline_end",
+          "current_phase",
           "tasks",
           "next_milestone",
           "late_milestones",
@@ -21808,6 +21896,59 @@
           }
         },
         "summary": "Portfolio Blocked Tasks",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/portfolio-health/pdf": {
+      "get": {
+        "description": "The Project Health page as a PDF (BE-08), for the same projects as `GET\n/portfolio-health` (Manager: all; Account Manager: their clients'; PM: the ones they lead):\nsummary, projects and health (worst first, with reasons), roadmap table, client and team\nmanagement, on-hold tasks, open attention items, change requests. No money. Figures are\ntoday's. File `portfolio-overview-YYYY-MM-DD.pdf`. Developers, Clients and Admins: 403.",
+        "operationId": "portfolio_health_pdf_api_v1_portfolio_health_pdf_get",
+        "parameters": [
+          {
+            "description": "internal or external (the two tabs); all if left out.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "internal or external (the two tabs); all if left out.",
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The Portfolio overview as a PDF (A4 landscape)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Health Pdf",
         "tags": [
           "portfolio-health"
         ]

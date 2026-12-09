@@ -225,6 +225,15 @@ class HealthMilestone(BaseModel):
     state: MilestoneState
 
 
+class HealthPhase(BaseModel):
+    id: uuid.UUID
+    name: str
+    start_date: date
+    end_date: date
+    status: PhaseStatus
+    progress: int | None = Field(description="Done share 0-100, as on the roadmap.")
+
+
 class HealthClient(BaseModel):
     status: ClientStatus
     reason: str | None
@@ -255,6 +264,11 @@ class ProjectHealthRow(BaseModel):
     rag_date: date | None
     progress: int | None = Field(description="Actual progress, as on the portfolio roadmap.")
     planned_progress: int | None = Field(description="Planned progress, as on the roadmap.")
+    timeline_start: date | None = Field(description="As on the roadmap lane.")
+    timeline_end: date | None = Field(description="As on the roadmap lane.")
+    current_phase: HealthPhase | None = Field(
+        description="The first phase (in order) that is not completed; null without phases."
+    )
     tasks: HealthTasks
     next_milestone: HealthMilestone | None = Field(description="First milestone not reached.")
     late_milestones: int

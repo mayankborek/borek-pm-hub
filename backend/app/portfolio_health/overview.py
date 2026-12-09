@@ -35,7 +35,8 @@ from app.common.enums import (
     StatusCategory,
 )
 from app.milestones import service as milestones
-from app.milestones.schemas import MilestoneOut, MilestoneState
+from app.milestones.models import ProjectPhase
+from app.milestones.schemas import MilestoneOut, MilestoneState, PhaseStatus
 from app.organisations.schemas import PersonBrief
 from app.portfolio_health import roadmap
 from app.portfolio_health.models import BlockerStatus, ClientStatus, ProjectStatusBoard
@@ -46,6 +47,7 @@ from app.portfolio_health.schemas import (
     HealthClient,
     HealthLevel,
     HealthMilestone,
+    HealthPhase,
     HealthReason,
     HealthReasonCode,
     HealthSummary,
@@ -182,6 +184,23 @@ def _next_milestone(items: list[MilestoneOut]) -> HealthMilestone | None:
     return None
 
 
+def _current_phase(
+    project_phases: list[ProjectPhase], plan: list[MilestoneOut]
+) -> HealthPhase | None:
+    for phase in project_phases:  # in order
+        out = milestones.phase_out(phase, [m for m in plan if m.phase_id == phase.id])
+        if out.status is not PhaseStatus.COMPLETED:
+            return HealthPhase(
+                id=phase.id,
+                name=phase.name,
+                start_date=phase.start_date,
+                end_date=phase.end_date,
+                status=out.status,
+                progress=out.progress,
+            )
+    return None
+
+
 async def portfolio_health(
     session: AsyncSession, user: User, *, project_type: ProjectType | None = None
 ) -> PortfolioHealthOut:
@@ -250,6 +269,7 @@ async def portfolio_health(
         progress = roadmap.actual_progress(plan)
         planned = roadmap.planned_progress(start, end, on)
         late = [m for m in plan if m.state is MilestoneState.LATE]
+        current = _current_phase(phases[project.id], plan)
         summary = summaries.get(project.id)
         tasks = HealthTasks(
             open=(summary.total - summary.completed) if summary else 0,
@@ -304,6 +324,9 @@ async def portfolio_health(
                 rag_date=rag.report_date if rag else None,
                 progress=progress,
                 planned_progress=planned,
+                timeline_start=start,
+                timeline_end=end,
+                current_phase=current,
                 tasks=tasks,
                 next_milestone=_next_milestone(plan),
                 late_milestones=len(late),
