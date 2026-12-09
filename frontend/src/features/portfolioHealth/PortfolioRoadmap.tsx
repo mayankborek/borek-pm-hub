@@ -6,7 +6,7 @@ import { dayNumber, monthDay, roadmapWindow } from './weeks';
 import '@/features/milestones/milestones.css';
 
 /**
- * Roadmap: every project on one shared timeline. Project names run down the left, weekly dates across the top.
+ * Milestones: every project on one shared timeline. Project names run down the left, weekly dates across the top.
  * A row holds one bar per phase (solid blue = done share, light grey = not done yet) and a diamond per milestone;
  * the red line is today. Hover a bar or diamond for its name, dates and % done; opening a project name lists its
  * milestones underneath, which is also how touch screens read them. The track is fluid, so there is no horizontal
@@ -20,14 +20,14 @@ export function PortfolioRoadmap({ type, week, initialOpen }: { type: RoadmapTyp
 
   return (
     <section className="ph-card ph-rm" aria-labelledby="ph-rm-title">
-      <h2 id="ph-rm-title">{t('Roadmap')}</h2>
+      <h2 id="ph-rm-title">{t('Milestones')}</h2>
       <p className="ph-card-sub">
         {t('Each bar is a planned piece of work from its start to its due date. The darker part shows the share that is done. Diamonds are milestones, and the red line is today. Projects without dates yet show an empty lane.')}
       </p>
       {roadmap.isError ? (
-        <ErrorState title="We couldn’t load the roadmap" onRetry={() => void roadmap.refetch()} />
+        <ErrorState title="We couldn’t load the milestones" onRetry={() => void roadmap.refetch()} />
       ) : !roadmap.data ? (
-        <LoadingState title="Loading roadmap" />
+        <LoadingState title="Loading milestones" />
       ) : roadmap.data.projects.length === 0 ? (
         <EmptyState title={type === 'external' ? 'No external projects yet' : 'No internal projects yet'} />
       ) : (

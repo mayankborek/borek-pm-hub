@@ -1224,8 +1224,10 @@ export const DE: Record<string, string> = {
 
   // Milestones
   'Loading roadmap': 'Roadmap wird geladen',
+  'Loading milestones': 'Meilensteine werden geladen',
   'Fetching phases and milestones.': 'Phasen und Meilensteine werden geladen.',
   'We couldn’t load the roadmap': 'Die Roadmap konnte nicht geladen werden',
+  'We couldn’t load the milestones': 'Die Meilensteine konnten nicht geladen werden',
   'Project phases and delivery milestones': 'Projektphasen und Liefermeilensteine',
   'Manage phases': 'Phasen verwalten',
   'Create milestone': 'Meilenstein erstellen',

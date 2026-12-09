@@ -31,7 +31,7 @@ const initials = (name: string) =>
 
 /**
  * Client & Team Management: how happy each client is, and who is on each project with any blocker the team raised.
- * Read-only overview of every project the role can see; the lead PM edits the boards in the project list below.
+ * Read-only overview of every project the role can see; the lead PM edits the boards in the project list above.
  */
 export function ClientTeamSection({ rows }: { rows: HealthRow[] }) {
   const { t } = usePrefs();

@@ -105,10 +105,6 @@ export function PortfolioHealthPage() {
 
       <Summary names={items.map((p) => p.name)} week={week} lang={lang} totals={totals} />
 
-      <ClientTeamSection rows={items.map((project, i) => ({ project, board: boards[i] }))} />
-
-      <PortfolioRoadmap type={type} week={week} initialOpen={params.get('project')} />
-
       <div className="ph-kpis" role="group" aria-label={t('Filter projects')}>
         {FILTERS.map((f) => {
           const n = count(f.key);
@@ -134,6 +130,10 @@ export function PortfolioHealthPage() {
           ))}
         </ul>
       )}
+
+      <ClientTeamSection rows={shown} />
+
+      <PortfolioRoadmap type={type} week={week} initialOpen={params.get('project')} />
     </section>
   );
 }
