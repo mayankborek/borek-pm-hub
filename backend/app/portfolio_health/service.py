@@ -16,12 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.audit.service import record_audit
-from app.common.enums import ProjectRole
+from app.common.enums import ProjectRole, ProjectType
 from app.core.errors import AppError
 from app.organisations.schemas import PersonBrief
 from app.portfolio_health.models import BlockerStatus, ClientStatus, ProjectStatusBoard
 from app.portfolio_health.schemas import BoardMember, ClientStatusOut, TeamBlockerOut
-from app.projects.models import ProjectMember
+from app.projects.models import Project, ProjectMember
 from app.users.models import User
 
 # A part not saved for this long is shown as stale (ticket BE-06: 14+ days).
@@ -52,6 +52,12 @@ def is_stale(updated_at: datetime | None, now: datetime | None = None) -> bool:
     return (now or datetime.now(UTC)) - updated_at >= STALE_AFTER
 
 
+def has_client(project: Project) -> bool:
+    """Only external projects have a client (DB rule: external <=> client organisation). On an
+    internal project the client part of the board does not apply: never stale, no client risk."""
+    return project.project_type == ProjectType.EXTERNAL.value
+
+
 async def _board(session: AsyncSession, project_id: uuid.UUID) -> ProjectStatusBoard | None:
     return await session.get(ProjectStatusBoard, project_id, populate_existing=True)
 
@@ -68,24 +74,25 @@ def _value(board: ProjectStatusBoard | None, field: str) -> Any:
 
 
 async def _stamp(
-    session: AsyncSession, board: ProjectStatusBoard | None, part: Part
+    session: AsyncSession, board: ProjectStatusBoard | None, part: Part, *, applies: bool = True
 ) -> dict[str, Any]:
     at = None if board is None else getattr(board, f"{part}_updated_at")
     by = None if board is None else getattr(board, f"{part}_updated_by")
-    return {"updated_at": at, "updated_by": await _person(session, by), "stale": is_stale(at)}
+    stale = applies and is_stale(at)
+    return {"updated_at": at, "updated_by": await _person(session, by), "stale": stale}
 
 
 async def client_status_out(
-    session: AsyncSession, project_id: uuid.UUID, *, can_edit: bool
+    session: AsyncSession, project: Project, *, can_edit: bool
 ) -> ClientStatusOut:
-    board = await _board(session, project_id)
+    board = await _board(session, project.id)
     return ClientStatusOut(
-        project_id=project_id,
+        project_id=project.id,
         client_status=_value(board, "client_status"),
         client_reason=_value(board, "client_reason"),
         version=0 if board is None else board.version,
         can_edit=can_edit,
-        **await _stamp(session, board, "client"),
+        **await _stamp(session, board, "client", applies=has_client(project)),
     )
 
 

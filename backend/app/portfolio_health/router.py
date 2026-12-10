@@ -51,10 +51,11 @@ async def _can_edit(session: SessionDep, user: User, project: Project) -> bool:
 async def get_client_status(
     project_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> ClientStatusOut:
-    """The client part of the board. Never saved: `unknown`, version 0, stale."""
+    """The client part of the board. Never saved: `unknown`, version 0, stale. Internal
+    projects have no client: their client part is never stale."""
     project = await authorize(session, user, project_id, Action.STATUS_BOARD_VIEW)
     can_edit = await _can_edit(session, user, project)
-    return await service.client_status_out(session, project_id, can_edit=can_edit)
+    return await service.client_status_out(session, project, can_edit=can_edit)
 
 
 @router.put("/client-status", response_model=ClientStatusOut)
@@ -63,10 +64,10 @@ async def put_client_status(
 ) -> ClientStatusOut:
     """Lead PM only. Saves status and reason (max 200 characters) and stamps this part with
     you and now, even when nothing changed (clears "stale"). Audited with old and new values."""
-    await authorize(session, user, project_id, Action.STATUS_BOARD_EDIT, writable=True)
+    project = await authorize(session, user, project_id, Action.STATUS_BOARD_EDIT, writable=True)
     changes = {"client_status": body.client_status, "client_reason": body.client_reason}
     await service.save_part(session, user, project_id, "client", body.version, changes)
-    return await service.client_status_out(session, project_id, can_edit=True)
+    return await service.client_status_out(session, project, can_edit=True)
 
 
 @router.get("/team-blocker", response_model=TeamBlockerOut)

@@ -16,6 +16,8 @@ Health rule (agreed with Mayank 09.12):
   past its due date, an open attention item, 10-19 points behind planned, a board part never saved
   or not saved for 14+ days;
 - on track: none of these. Completed projects get no reasons (nothing left to steer).
+Internal projects have no client (Mayank 10.12): their client part is never stale and never puts
+the project at risk, and the summary does not count it.
 """
 
 import uuid
@@ -58,7 +60,7 @@ from app.portfolio_health.schemas import (
     ProjectHealth,
     ProjectHealthRow,
 )
-from app.portfolio_health.service import is_stale
+from app.portfolio_health.service import has_client, is_stale
 from app.projects import service as project_service
 from app.projects.models import ProjectMember
 from app.reporting.service import latest_published
@@ -280,6 +282,7 @@ async def portfolio_health(
         team = members[project.id]
         leads = [m for m in team if m.project_role == ProjectRole.PROJECT_LEAD]
         no_developer = not any(m.project_role == ProjectRole.DEVELOPER for m in team)
+        external = has_client(project)
         client_at = board.client_updated_at if board else None
         blocker_at = board.blocker_updated_at if board else None
         client = HealthClient(
@@ -289,7 +292,7 @@ async def portfolio_health(
             updated_by=(
                 people.get(board.client_updated_by) if board and board.client_updated_by else None
             ),
-            stale=is_stale(client_at),
+            stale=external and is_stale(client_at),
         )
         team_out = HealthTeam(
             members=team,
@@ -343,7 +346,7 @@ async def portfolio_health(
                 health=assess(
                     status=project.status,
                     rag=rag.rag if rag else None,
-                    client_status=client.status.value,
+                    client_status=(client.status.value if external else ClientStatus.UNKNOWN.value),
                     client_stale=client.stale,
                     blocker_status=team_out.blocker_status.value,
                     blocker_stale=team_out.stale,
@@ -374,7 +377,10 @@ async def portfolio_health(
             on_hold=sum(r.tasks.on_hold for r in rows),
             past_due=sum(r.tasks.past_due for r in rows),
         ),
-        client_at_risk=sum(r.client.status is ClientStatus.AT_RISK for r in rows),
+        client_at_risk=sum(
+            r.client.status is ClientStatus.AT_RISK and r.project_type == ProjectType.EXTERNAL
+            for r in rows
+        ),
         blockers=sum(r.team.blocker_status is BlockerStatus.BLOCKER for r in rows),
         to_discuss=sum(r.team.blocker_status is BlockerStatus.TO_DISCUSS for r in rows),
         no_developer=sum(
