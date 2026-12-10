@@ -52,7 +52,7 @@ export function Toast({ children }: { children: ReactNode }) {
   );
 }
 
-/** Account Manager shell (design.html): sidebar (Dashboard, Task List, Projects), titled top bar with bell and profile. */
+/** Account Manager shell (design.html): sidebar (Dashboard, Project Health, Change Requests), titled top bar with bell and profile. */
 export function AccountManagerLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -69,8 +69,7 @@ export function AccountManagerLayout() {
             </Link>
             <nav className="nav" aria-label={t('Main')}>
               <NavLink to={paths.amHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
-              <NavLink to={paths.amTasks} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Task List')}</NavLink>
-              <NavLink to={paths.amProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
+              {/* Task List and Projects are hidden from the sidebar (Rina, 10.12.2026); their routes still work. */}
               <NavLink to={paths.amPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project Health')}</NavLink>
               <NavLink to={paths.amAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>
             </nav>
