@@ -43,7 +43,7 @@ function Switcher({ current, projects }: { current: ClientProject; projects: Cli
   );
 }
 
-/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Backlog / Board / Change Requests / Reports / Stakeholders tabs. */
+/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Board / Reports / Stakeholders tabs. */
 export function AmProjectLayout() {
   const { projectId } = useParams();
   const { t } = usePrefs();
@@ -63,7 +63,7 @@ export function AmProjectLayout() {
   }
   const tabs: [string, string, boolean?][] = [
     [paths.amProject(project.id), 'Overview', true],
-    [paths.amBacklog(project.id), 'Backlog'],
+    // Backlog tab hidden (Rina, 10.12.2026); the backlog route still works.
     [paths.amBoard(project.id), 'Board'],
     [paths.amReports(project.id), 'Reports'],
     [paths.amStakeholders(project.id), 'Stakeholders'],
