@@ -311,10 +311,35 @@ async def test_each_row_explains_its_verdict(client: httpx.AsyncClient, world: W
 
     assert rows["OKK"]["health"] == {"level": "on_track", "reasons": []}
     assert rows["DON"]["health"] == {"level": "on_track", "reasons": []}
-    assert {r["code"] for r in rows["FOR"]["health"]["reasons"]} == {
-        "client_status_stale",
-        "blocker_status_stale",
-    }
+    # FOR is internal: no client, so only its never-saved blocker part is stale
+    assert [r["code"] for r in rows["FOR"]["health"]["reasons"]] == ["blocker_status_stale"]
+    assert rows["FOR"]["client"]["stale"] is False
+
+
+async def test_internal_projects_have_no_client_part(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    """Rina 10.12: internal projects counted as stale forever (no client to update). The client
+    part of an internal project is never stale and a saved "at risk" does not count."""
+    okk = by_code(await call(client, world.lead, "GET", URL))["OKK"]
+    await call(
+        client,
+        world.lead,
+        "PUT",
+        f"{API}/projects/{world.okk.id}/client-status",
+        {"version": okk["board_version"], "client_status": "at_risk"},
+    )
+    body = await call(client, world.manager, "GET", URL)
+    rows = by_code(body)
+    assert rows["OKK"]["client"]["status"] == "at_risk"  # stored as sent, but ignored
+    assert rows["OKK"]["health"] == {"level": "on_track", "reasons": []}
+    assert body["summary"]["client_at_risk"] == 1  # RED (external) only
+
+    board = f"{API}/projects/{world.foreign.id}"
+    internal = await call(client, world.manager, "GET", f"{board}/client-status")
+    assert (internal["version"], internal["updated_by"], internal["stale"]) == (0, None, False)
+    team = await call(client, world.manager, "GET", f"{board}/team-blocker")
+    assert team["stale"] is True
 
 
 async def test_task_counts_match_the_projects_task_stats(
@@ -345,7 +370,7 @@ async def test_summary_adds_up_the_rows(client: httpx.AsyncClient, world: World)
     assert summary["client_at_risk"] == 1
     assert (summary["blockers"], summary["to_discuss"]) == (0, 0)
     assert summary["no_developer"] == 1  # RED (active); FOR is planned, DON completed
-    assert summary["stale_boards"] == 3  # RED (blocker part), FOR, DON
+    assert summary["stale_boards"] == 3  # blocker part never saved: RED, FOR, DON
     assert summary["late_milestones"] == 1
     assert (summary["attention_items_open"], summary["change_requests_waiting"]) == (1, 1)
 

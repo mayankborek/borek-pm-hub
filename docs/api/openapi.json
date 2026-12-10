@@ -23518,7 +23518,7 @@
     },
     "/api/v1/projects/{project_id}/client-status": {
       "get": {
-        "description": "The client part of the board. Never saved: `unknown`, version 0, stale.",
+        "description": "The client part of the board. Never saved: `unknown`, version 0, stale. Internal\nprojects have no client: their client part is never stale.",
         "operationId": "get_client_status_api_v1_projects__project_id__client_status_get",
         "parameters": [
           {
