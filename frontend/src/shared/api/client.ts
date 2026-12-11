@@ -90,24 +90,59 @@ let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
 /** A silent refresh that never answers (throttled background tab, dropped network, blocked iframe) must not hold every API call. */
 const REFRESH_TIMEOUT_MS = 15_000;
+const TIMED_OUT = Symbol('timed out');
 
+/** Whether a JWT's `exp` has passed. Only used to decide when to stop waiting, never to trust the token (the server checks it). */
+function isExpired(token: string | null): boolean {
+  if (!token) return true;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: unknown };
+    return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+  } catch {
+    return false; // not a JWT we can read: let the server decide
+  }
+}
+
+/** The person has to sign in again: drop the session and hand over to the sign-in page (no request with a dead token). */
+function endSession() {
+  setApiToken(null);
+  onUnauthorized?.();
+}
+
+/**
+ * FE-51: `refreshing` is set BEFORE the refresher runs, so every call made meanwhile waits for this one
+ * refresh instead of starting another. (It used to be set after the refresher returned; the refresher's own
+ * GET /auth/config went through `api()`, which started a new refresh, and so on: hundreds of requests until
+ * Chrome ran out of connections and the app stayed on "Loading…".) The refresher must never call `api()`.
+ */
 function refreshToken(): Promise<void> {
-  if (!refresher) return Promise.resolve();
-  refreshing ??= Promise.race([
-    refresher(),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), REFRESH_TIMEOUT_MS)),
-  ])
-    .then((token) => {
-      if (token) apiToken = token;
-      if (token) {
-        try {
-          sessionStorage.setItem(TOKEN_KEY, token);
-        } catch {
-          /* ignore */
+  const ask = refresher;
+  if (!ask) return Promise.resolve();
+  if (refreshing) return refreshing;
+  refreshing = Promise.resolve()
+    .then(() =>
+      Promise.race([ask(), new Promise<typeof TIMED_OUT>((resolve) => setTimeout(() => resolve(TIMED_OUT), REFRESH_TIMEOUT_MS))]),
+    )
+    .then(
+      (token) => {
+        if (token === TIMED_OUT) {
+          if (isExpired(apiToken)) endSession();
+        } else if (token) {
+          apiToken = token;
+          try {
+            sessionStorage.setItem(TOKEN_KEY, token);
+          } catch {
+            /* ignore */
+          }
+        } else {
+          endSession(); // Microsoft needs the person to sign in again
         }
-      }
-    })
-    .catch(() => undefined)
+      },
+      () => {
+        // Renewal failed (no network, blocked iframe): keep a token that is still valid, end an expired one.
+        if (isExpired(apiToken)) endSession();
+      },
+    )
     .finally(() => {
       refreshing = null;
     });
@@ -141,11 +176,25 @@ export function applyAuth(headers: Headers) {
   else if (devUserId) headers.set('X-Dev-User-Id', devUserId);
 }
 
+// Set by AuthProvider. `endSession` above reads it when it runs, long after this module has loaded.
 let onUnauthorized: (() => void) | null = null;
 /** AuthProvider registers this so any 401 ends the session in one place. */
 export const setUnauthorizedHandler = (fn: (() => void) | null) => {
   onUnauthorized = fn;
 };
+
+/**
+ * Public routes (GET /auth/config): no credentials and no token refresh. The refresh itself needs the
+ * config, so going through `api()` here is what caused the FE-51 loop.
+ */
+export async function publicApi<T>(path: string): Promise<T> {
+  const res = await fetch(`${env.apiBaseUrl}${path}`, { headers: { Accept: 'application/json' } });
+  if (!res.ok) {
+    const body = await res.json().catch(() => undefined);
+    throw new ApiError(res.status, res.statusText, body, parseRetryAfter(res.headers.get('Retry-After')));
+  }
+  return (await res.json()) as T;
+}
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
