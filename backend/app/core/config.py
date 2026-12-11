@@ -53,7 +53,8 @@ class Settings(BaseSettings):
     password_reset_minutes: int = 60
     access_token_minutes: int = 480
     # Sign-in is blocked for `lockout_minutes` after `max_failed_logins` wrong passwords in a row.
-    max_failed_logins: int = 5
+    # 15 (Mayank 11.12.2026, was 5): people mistype; the per-IP sign-in limit still slows guessing.
+    max_failed_logins: int = 15
     lockout_minutes: int = 15
     # Sign-in attempts per client IP per minute (per worker process); 0 turns the limit off.
     login_rate_limit_per_minute: int = 10
