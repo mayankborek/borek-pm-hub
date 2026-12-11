@@ -1,9 +1,8 @@
 name: Repo rules
 
 # Checks the NEW commits of every push to dev/main and every pull request. No database needed.
-#  1. Every commit message starts with the Jira key:  PT-<n>: summary   (merge commits are exempt).
-#  1. (Switched off while Jira is down) Commit messages used to need the Jira key  PT-<n>: summary.
-#  2. Only the backend owner changes backend/ or docker-compose.yml. Others ask first.
+# Only the backend owner changes backend/ or docker-compose.yml. Others ask first.
+# (Commit messages are free text; the Jira key check was removed.)
 
 on:
   push:
@@ -45,7 +44,6 @@ jobs:
           echo "RANGE=$range" >> "$GITHUB_ENV"
           echo "Checking: $range"
           git log --no-merges --format='%h %an: %s' "$range"
-
 
       - name: Backend files are changed by the backend owner only
         run: |

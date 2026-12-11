@@ -50,7 +50,10 @@ flowchart LR
 | `app/project_reports/` | Generated reports: generate, preview, share in the app, PDF (`/projects/{id}/reports`, client `/client/projects/{id}/shared-reports`) |
 | `app/reporting/` | Status reports (draft, published, PDF) and stakeholders (incl. RACI) |
 | `app/client/` | The client portal (`/client/...`): published data of the client's own projects only |
-| `app/manager/`, `app/portfolio/`, `app/capacity/` | Manager dashboard, project overview, delivery cards (next action), workload, capacity, reservations |
+| `app/manager/`, `app/portfolio/`, `app/capacity/` | Manager dashboard, project overview, delivery cards (next action), workload, capacity (planned from active tasks; reservations are stored but not counted) |
+| `app/portfolio_health/`, `app/attention/` | Project Health: per-project verdict, status board (client status, team and blockers), roadmap, blocked tasks, PDF; attention items for management |
+| `app/access_policy/` | Role permission matrix and per-person project switches (administrator) |
+| `app/health/` | `/health` (liveness) and `/ready` (database probe) |
 | `app/notifications/` | In-app notifications, settings, 90-day cleanup |
 | `app/picklists/` | Dropdown values the administrator edits; workflow values shown as protected |
 | `app/admin/`, `app/organisations/`, `app/audit/`, `app/finance/`, `app/dashboard/` | Users and invites, client organisations and contacts, audit log, budget, PM dashboard |
