@@ -1787,5 +1787,7 @@ export const DE: Record<string, string> = {
   'No project matches this filter.': 'Kein Projekt passt zu diesem Filter.',
   'tasks are still open,': 'Aufgaben sind noch offen,',
   'are on hold and': 'sind pausiert und',
+  'Projects in progress': 'Projekte in Bearbeitung',
+  'We couldn’t load the task figures': 'Die Aufgabenzahlen konnten nicht geladen werden',
   'are past their due date.': 'sind überfällig.',
 };

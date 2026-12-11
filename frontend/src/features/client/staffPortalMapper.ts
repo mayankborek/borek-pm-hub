@@ -1,4 +1,6 @@
 import { translate } from '@/shared/prefs/translate';
+import type { TaskStats } from '@/features/projects/taskStatsApi';
+import type { ProjectStatus } from '@/features/projects/types';
 import { CR_UPDATE } from './portalMapper';
 import type {
   ChangeRequestStatus,
@@ -23,7 +25,7 @@ interface ApiProject {
   id: string;
   code: string;
   name: string;
-  status: string;
+  status: ProjectStatus;
   type: 'internal' | 'external';
   category: string | null;
   start_date: string | null;
@@ -100,7 +102,7 @@ const softly = async <T>(get: Get, path: string, fallback: T): Promise<T> => {
 
 async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
   const base = `/projects/${p.id}`;
-  const [detail, reports, milestones, crs, stakeholders, requirements, tasks] = await Promise.all([
+  const [detail, reports, milestones, crs, stakeholders, requirements, tasks, taskStats] = await Promise.all([
     softly(get, base, { members: [] as ApiMember[] }),
     softly(get, `${base}/status-reports?state=published&page_size=${MAX_PAGE_SIZE}`, { items: [] as ApiReport[] }),
     softly(get, `${base}/milestones`, [] as ApiMilestone[]),
@@ -108,6 +110,8 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
     softly(get, `${base}/stakeholders`, [] as ApiStakeholder[]),
     softly(get, `${base}/requirements`, { counts: {} as Record<string, number> }),
     withTasks ? softly(get, `${base}/tasks?page_size=${MAX_PAGE_SIZE}`, { items: [] as ApiTask[] }) : Promise.resolve({ items: [] as ApiTask[] }),
+    // Exact counts for the Account Manager's cards (the task list above stops at 200 tasks).
+    withTasks ? softly<TaskStats | null>(get, `${base}/task-stats`, null) : Promise.resolve(null),
   ]);
 
   const published = reports.items
@@ -172,6 +176,8 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
       }),
     ),
     teamSize: detail.members.length,
+    status: p.status,
+    taskStats,
     changeRequests: crs.items.map((c) => ({ ref: c.code, title: c.title, status: c.status })),
     reports: published.map(
       (r): ClientReport => ({

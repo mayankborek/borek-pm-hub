@@ -65,7 +65,7 @@ export function AllChangeRequestsPage() {
   const shown = matches.filter((r) => filter === 'all' || r.status === filter);
 
   const requestPath = (r: Row) =>
-    user.role === 'manager' ? paths.managerChangeRequest(r.project_id, r.id) : paths.amChangeRequests(r.project_id);
+    user.role === 'manager' ? paths.managerChangeRequest(r.project_id, r.id) : paths.amChangeRequest(r.project_id, r.id);
 
   return (
     <div className="ph">

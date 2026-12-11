@@ -16,7 +16,7 @@ export function ProjectChangeRequestPage() {
 }
 
 /** One request for a project; `listPath` is the "All requests" link, so the Manager's shell can reuse it. */
-export function ChangeRequestView({ projectId, listPath }: { projectId: string; listPath: string }) {
+export function ChangeRequestView({ projectId, listPath, canDecide = true }: { projectId: string; listPath: string; canDecide?: boolean }) {
   const { requestId } = useParams();
   const { t } = usePrefs();
   const list = useStaffChangeRequests(projectId);
@@ -32,7 +32,7 @@ export function ChangeRequestView({ projectId, listPath }: { projectId: string; 
       <Link className="crq-back" to={listPath}>← {t('All requests')}</Link>
       <h2>{cr.title}</h2>
       <div className="crq-flag">{cr.code} · <Pill tone={s.tone}>{s.label}</Pill></div>
-      <RequestDetail cr={cr} projectId={projectId} />
+      <RequestDetail cr={cr} projectId={projectId} canDecide={canDecide} />
     </section>
   );
 }

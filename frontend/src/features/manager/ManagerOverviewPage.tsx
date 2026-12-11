@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { nextMilestone } from '@/features/client/clientPortalApi';
 import { useProjectContext } from '@/features/client/ClientProjectLayout';
 import { dayMonth } from '@/features/client/format';
-import { PRIORITIES, PRIORITY_COLOR, PRIORITY_LABEL, statusColor, statusNames } from '@/features/accountManager/amWork';
+import { PRIORITY_COLOR, PRIORITY_LABEL, statusColor } from '@/features/accountManager/amWork';
 import { useProject, useUpdateProject } from '@/features/projects/projectsApi';
+import { overviewFigures, useTaskStats } from '@/features/projects/taskStatsApi';
+import { ErrorState, LoadingState } from '@/shared/ui/States';
 import type { ProjectStatus } from '@/features/projects/types';
 import './managerOverview.css';
 
-const WEEK = 7 * 86_400_000;
 const PLOT = 205;
 
 /** Lifecycle steps shown in the status tracker; a cancelled project reaches none of them. */
@@ -53,24 +54,15 @@ export function ManagerOverviewPage() {
     };
   }, [menu]);
 
-  const stats = useMemo(() => {
-    const work = project.workItems ?? [];
-    const done = work.filter((w) => w.done).length;
-    const open = work.filter((w) => !w.done);
-    const weekEnd = new Date(Date.parse(today) + WEEK).toISOString().slice(0, 10);
-    return {
-      total: work.length,
-      done,
-      open: open.length,
-      percent: work.length ? Math.round((done / work.length) * 100) : 0,
-      due: open.filter((w) => w.dueDate && w.dueDate >= today && w.dueDate < weekEnd).length,
-      slices: statusNames(work).map((name) => ({ name, count: work.filter((w) => w.status === name).length })),
-      byPriority: PRIORITIES.map((p) => ({ key: p, count: work.filter((w) => w.priority === p).length })),
-    };
-  }, [project, today]);
+  // FE-57: the Manager's portal data carries no tasks, so the counts come from the server (GET task-stats).
+  const statsQuery = useTaskStats(project.id);
+  if (statsQuery.isError) return <ErrorState title="We couldn’t load the task figures" onRetry={() => void statsQuery.refetch()} />;
+  if (!statsQuery.data) return <LoadingState />;
+  const stats = overviewFigures(statsQuery.data);
+  const teamSize = statsQuery.data.team_members;
 
-  const visible = stats.slices.filter((s) => showDone || s.name !== 'Done');
-  const activeTotal = stats.slices.filter((s) => s.name !== 'Done').reduce((n, s) => n + s.count, 0);
+  const visible = stats.slices.filter((s) => showDone || !s.done);
+  const activeTotal = stats.slices.filter((s) => !s.done).reduce((n, s) => n + s.count, 0);
   const barMax = Math.max(1, ...visible.map((s) => s.count));
   const axisMax = Math.max(15, Math.ceil(Math.max(0, ...stats.byPriority.map((p) => p.count)) / 5) * 5);
   const ticks = [axisMax, (axisMax * 2) / 3, axisMax / 3, 0].map(Math.round);
@@ -87,7 +79,7 @@ export function ManagerOverviewPage() {
         <article className="mo-card mo-stat"><p>{t('Open tasks')}</p><strong>{stats.open}</strong><p>{t('{n} due this week', { n: stats.due })}</p></article>
         <article className="mo-card mo-stat"><p>{t('Progress')}</p><strong>{stats.percent}%</strong><p>{t('{done} of {total} tasks complete', { done: stats.done, total: stats.total })}</p></article>
         <article className="mo-card mo-stat"><p className="mo-done">{t('Completed')}</p><strong>{stats.done}</strong><p>{t('Completed tasks')}</p></article>
-        <article className="mo-card mo-stat"><p>{t('Team members')}</p><strong>{project.teamSize ?? '—'}</strong></article>
+        <article className="mo-card mo-stat"><p>{t('Team members')}</p><strong>{teamSize}</strong></article>
       </section>
 
       <section className="mo-row">
