@@ -1,108 +1,107 @@
-# Borek PM Hub
+# Borek PM Hub (Borek Flow)
 
-Internal project and task management platform for Borek teams (Jira-like).
-Phase 1 covered projects, tasks, assignment and status tracking for Project Managers and Developers.
-Since then: sprints and backlog, task links, milestones and roadmap, change requests, requirements
-with client acceptance, risks / issues / decisions, status reports, notifications, the Client
-Portal, the Manager workspace (portfolio, workload, capacity) and admin picklists. The module map is
-in [backend/README.md](backend/README.md); the full API is [docs/api/openapi.json](docs/api/openapi.json).
+Internal project platform for Borek Solutions Group. It replaces the Excel master template: projects,
+tasks and delivery are planned and followed in one place, and clients see their own projects through
+a portal. In the app it is called **Borek Flow**.
+
+## What it does
+
+| Role | Main screens |
+|---|---|
+| **Project Manager** | Dashboard, projects (overview, backlog, board, sprints, milestones and roadmap), tasks with comments, files, links and blocker reasons, change requests, requirements with client acceptance, risks / issues / decisions, status reports and generated reports (PDF), stakeholders, people and access, Project Health for the projects they lead |
+| **Developer** | My Work (focus list, due this week), the boards and tasks of their projects, notifications |
+| **Manager** | Dashboard across all projects, read-only project view (overview, board, reports, stakeholders), Project Health with PDF, all change requests, Team (workload and capacity planned from active tasks) |
+| **Account Manager** | Dashboard of their clients' projects, read access to every internal project, reports, stakeholders, change requests, Project Health |
+| **Client** | Client Portal: their projects, milestones, shared reports, change requests, requirements to accept, contacts |
+| **Administrator** | Users and invites, client organisations and contacts, role permissions and per-project switches, dropdown values, audit log |
+
+Also: in-app notifications (with settings per person), Microsoft sign-in for staff, email + password
+for clients, task import from CSV (Jira) and export (CSV, Excel, PDF).
+
+The server enforces every permission (one rule book, `can()` in `backend/app/auth/permissions.py`);
+hiding something in the UI is never the protection. Nothing is physically deleted (`archived_at`).
+
+## Stack
+
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy (async), Alembic, PostgreSQL 16, pytest.
+- **Frontend:** React 19, TypeScript, Vite, TanStack Query, React Router.
+- **Hosting:** Azure. Dev site on a VM (Docker Compose + Caddy), live on Azure Container Apps with
+  PostgreSQL Flexible Server.
 
 ## Repository structure
 
 ```
 borek-pm-hub/
-├── backend/      FastAPI service, database models, migrations, tests
-├── frontend/     Web application
+├── backend/            FastAPI service: app/ (one folder per module), alembic/ migrations, tests/
+├── frontend/           Web app: src/features/ (one folder per area), src/shared/
 ├── docs/
-│   ├── architecture/   Architecture documents
-│   ├── decisions/      Short decision records (one file per decision)
-│   └── api/            Exported OpenAPI spec
-├── .github/      PR template, CI (ci.yml) and repo rules (repo-rules.yml)
-├── docker-compose.yml       Local environment (API + database)
-├── docker-compose.prod.yml  Production-style stack (see below)
-└── deploy.env.example       Variable names for .env.prod (copy, fill in, never commit)
+│   ├── api/openapi.json    The API contract (a test fails when it is out of date)
+│   ├── architecture/       Architecture documents
+│   ├── decisions/          Short decision records
+│   └── diagrams/           Architecture, database schema and data flow (open in a browser)
+├── deploy/azure/       Live instance on Azure Container Apps: settings script, web image, notes
+├── deploy/live/        Earlier live VM setup (Caddy, setup script); not used by the current live site
+├── .github/            CI, repo rules, deploy workflows, PR template
+├── docker-compose.yml          Local environment (API + database)
+├── docker-compose.prod.yml     Production-style stack, used by the dev site
+└── live.env.example            Setting names for the live instance (never commit real values)
 ```
 
-## Documentation
+More detail: [backend/README.md](backend/README.md) (module map, setup, checks, sign-in modes) and
+[frontend/README.md](frontend/README.md).
 
-- Backend architecture: [docs/architecture/BOREK_PM_HUB_Backend_Architecture.md](docs/architecture/BOREK_PM_HUB_Backend_Architecture.md)
-- Backend setup and checks: [backend/README.md](backend/README.md)
+## Run it locally
 
-## Working on this repository
+```bash
+copy backend\.env.example backend\.env      # once; fill in the values you need
+docker compose up --build                   # API on :8000 + PostgreSQL; runs migrations and creates the QA accounts on start
+cd frontend && npm install && npm run dev   # http://localhost:3000, /api proxied to :8000
+```
 
-- **`dev`** is the shared integration branch for everyone. All work is merged into `dev`.
-- **`main`** contains released code only. It is updated by a pull request from `dev` at the end of a sprint.
-- Create **one branch per Jira ticket** from `dev`, named `<type>/<JIRA-KEY>-<short-description>`:
-  - `feature/PT-13-project-skeleton`
-  - `fix/PT-30-task-filter-bug`
-  - `chore/PT-31-ci-pipeline`
-- Include the Jira key in commit messages and the PR title, for example `PT-13: add backend skeleton`.
-- Open a pull request into `dev`. CI must pass and another developer must approve.
-- Two checks run on every push to `dev`/`main` and every pull request (`.github/workflows/repo-rules.yml`): **every commit message starts with `PT-<n>:`**, and **only the backend owner changes `backend/` (including its Dockerfile) and `docker-compose.yml`**. Anyone else asks first; a violation shows as a red check. Merge commits are exempt from the message check.
-- `CI` (`.github/workflows/ci.yml`) runs ruff, ruff format, mypy and pytest for the backend (against a throwaway PostgreSQL container, no shared database) and the typecheck for the frontend.
-- Merge ticket PRs with **squash and merge**. The branch is deleted automatically afterwards.
-- Merge release PRs (`dev` into `main`) with a **merge commit**, not squash.
-- Never commit secrets or `.env` files. Use `.env.example` for variable names only.
+Demo data: `python -m scripts.seed` in `backend/`.
+
+If port 5432 is taken on your machine, start the database on another port, for example
+`DB_HOST_PORT=55432 docker compose up -d db`, and point `DATABASE_URL` in `backend/.env` to it.
+Running the backend without Docker, the sign-in modes and the demo accounts are in
+[backend/README.md](backend/README.md).
+
+## Checks (the same as CI)
+
+```bash
+cd backend
+ruff check . && ruff format --check . && mypy app
+pytest -n 4                           # about 1,170 tests, one test database per worker
+python -m scripts.export_openapi      # after an API change; commit docs/api/openapi.json
+
+cd ../frontend
+npm run typecheck
+```
+
+`python -m scripts.check_frontend_api` (in `backend/`) lists frontend calls that have no backend
+route, and backend routes the frontend never calls.
+
+## Branches and pull requests
+
+- Only two long-lived branches: **`dev`** (integration, deployed to the dev site) and **`main`**
+  (released code, deployed live).
+- Work on a short-lived branch from `dev` (`feature/...`, `fix/...`), open a pull request into
+  `dev`, and delete the branch once it is merged.
+- Releases are pull requests from `dev` into `main`. A hotfix goes into `main`, then `main` is
+  merged back into `dev`.
+- CI (`.github/workflows/ci.yml`) runs ruff, mypy and pytest (against a throwaway PostgreSQL) and
+  the frontend typecheck. It must pass before merging.
+- Repo rules (`.github/workflows/repo-rules.yml`): only the backend owner changes `backend/` and
+  `docker-compose.yml`; others ask first. The Jira key check on commit messages is switched off.
+- Never commit secrets or `.env` files; example files hold the variable names only.
 
 ## Environments
 
-| Environment | Purpose | Deployed from |
+| Environment | Where | Deployed |
 |---|---|---|
-| Local | Development on your machine | Docker Compose |
-| Dev site | Team testing, demos, acceptance (dev VM, `docker-compose.prod.yml`) | Every push to `dev` (`deploy-dev.yml`) |
-| Live | Real use (own VM, own database, `docker-compose.live.yml`) | Every push/merge to `main` (`deploy-live.yml`), database backup first |
+| Local | Your machine, Docker Compose | By hand |
+| Dev site | VM `dev-borek-flow-vm`, https://dev-borek-flow.westeurope.cloudapp.azure.com | Every push to `dev` (`deploy-dev.yml`) |
+| Live | Azure Container Apps `borek-pm-hub` (resource group `borek-pm-hub`) | After CI passes on `main` (`deploy-main.yml`): build images, run the migration job, roll out, check the site |
 
-### Running the production-style stack (one Docker host)
-
-```bash
-cp deploy.env.example .env.prod        # fill in every value; .env.prod is git-ignored
-docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
-curl http://localhost:8000/ready
-# frontend: http://localhost:3000 (WEB_PORT)
-```
-
-The API runs with `ENVIRONMENT=production` and `AUTH_MODE=local` (email + password; the dev user
-picker is refused in production). On start it applies migrations, loads the demo data once (only
-into an empty database) and creates the QA accounts. The demo users `pm@`, `dev1@`, `dev2@`,
-`dev3@borek.test` sign in with `SEED_USER_PASSWORD`. The live site does not use this stack: see
-"Going live" below. The frontend is the `web` service
-(`frontend/Dockerfile`): Vite builds the bundle, nginx serves it and proxies `/api` to the `api`
-container, so the browser uses one origin. Set `CORS_ORIGINS` to the address users open (for example
-`http://<server-host>:3000`, or the `https://` hostname if a TLS proxy sits in front; terminate TLS
-there and forward to `WEB_PORT`). To point the bundle at a separately hosted API instead, build with
-`--build-arg VITE_API_BASE_URL=https://api.example.com/api/v1`; `CORS_ORIGINS` must still list the
-frontend address.
-
-### Going live (`main` -> live VM)
-
-The live site runs `docker-compose.live.yml` on its own Azure VM (`prod-borek-flow-vm`), separate
-from the dev VM: own containers, own database, own volumes (project name `borek-pm-hub-live`).
-Differences from the dev stack:
-
-- `AUTH_MODE=entra`: Borek staff sign in with Microsoft (a new person becomes Developer with no
-  projects until the administrator changes the role); clients and outside people sign in with
-  email + password through the admin invite flow. Clients can never sign in with Microsoft.
-- A fresh database: **no demo data, no QA accounts**. Only two accounts are created: the
-  administrator (`BOOTSTRAP_ADMIN_EMAIL`, your Borek Microsoft email, no password, linked on the
-  first Microsoft sign-in) and optionally a break-glass administrator with a password
-  (`BOOTSTRAP_BREAKGLASS_*`, an address outside the Microsoft tenant).
-- The API and web ports listen on `127.0.0.1` only; Caddy on the VM serves HTTPS on 80/443
-  (`deploy/live/Caddyfile`, certificate from Let's Encrypt).
-
-One-time setup of the VM:
-
-1. Create the VM (Ubuntu 24.04, ports 80 + 443 open, no SSH from the internet) and give its public
-   IP a DNS name; add `https://<live address>` as a single-page application redirect URI of the
-   "Borek Flow Web" app registration.
-2. Run `deploy/live/setup-vm.sh` once (Azure portal -> VM -> Run command -> RunShellScript):
-   installs Docker and creates `/etc/borek-flow-live` and `/var/backups/borek-flow-live`.
-3. Put the settings on the VM, readable by root only: `live.env.example` filled in as
-   `/etc/borek-flow-live/env.live`, and `deploy/live/Caddyfile` with the live address as
-   `/etc/borek-flow-live/Caddyfile`. Never commit either file.
-4. Give GitHub Actions a deploy identity for the live resource group (OIDC federated credential
-   for `refs/heads/main`) and add `.github/workflows/deploy-live.yml`.
-
-Every push or merge to `main` then: saves a `pg_dump` backup (newest 30 kept), pulls `main`,
-rebuilds and restarts the containers (migrations run on start), and checks `/ready` and the public
-site. Releases are PRs from `dev` into `main` (merge commit, then a tag such as `v1.0.0`). A hotfix
-goes from a `fix/...` branch into `main` and afterwards `main` is merged back into `dev`.
+Live settings are environment variables of the container app, with secrets in Key Vault. How to
+change them, and every Azure resource of the live instance: [deploy/azure/README.md](deploy/azure/README.md).
+Staff sign in with Microsoft on the live site; clients with email + password through an invite.
