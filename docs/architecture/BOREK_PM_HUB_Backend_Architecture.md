@@ -251,7 +251,7 @@ users 1 ──── * project_members * ──── 1 projects
 | global_role | `pm` / `developer` (same role names as the feature specs; extensible: `admin`, `client`, `viewer` later) |
 | external_id | nullable now; will hold the Entra object ID later |
 | password_hash | nullable; Argon2 hash for `AUTH_MODE=local` accounts (people outside the Microsoft tenant, QA accounts). Empty for Entra accounts. Added 22.10.2026 (migration 0004) |
-| failed_login_count, locked_until | login lockout: 5 wrong passwords in a row lock the account for 15 minutes (`MAX_FAILED_LOGINS`, `LOCKOUT_MINUTES`) |
+| failed_login_count, locked_until | login lockout: 15 wrong passwords in a row lock the account for 15 minutes (`MAX_FAILED_LOGINS`, `LOCKOUT_MINUTES`) |
 | is_active | |
 
 **projects**

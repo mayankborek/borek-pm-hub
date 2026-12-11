@@ -177,7 +177,7 @@ docker compose up --build
 | Mode | What it is | Where |
 |---|---|---|
 | `dev` | Pick a seeded user; no password (header `X-Dev-User-Id`). | Local only. The app refuses to start with it when `ENVIRONMENT=production`. |
-| `local` | Email + password. `POST /auth/login` returns a bearer token (Argon2 hashes, 5 wrong passwords lock the account for 15 minutes). Needs `SECRET_KEY` (32+ characters). | Staging, pilot, and for people outside the Microsoft tenant. |
+| `local` | Email + password. `POST /auth/login` returns a bearer token (Argon2 hashes, 15 wrong passwords in a row lock the account for 15 minutes). Needs `SECRET_KEY` (32+ characters). | Staging, pilot, and for people outside the Microsoft tenant. |
 | `entra` | Microsoft sign-in for Borek staff plus email + password for everyone else (clients, outside people, break-glass admin). Needs `ENTRA_TENANT_ID`, `ENTRA_API_CLIENT_ID`, `ENTRA_SPA_CLIENT_ID` and `SECRET_KEY`; see architecture doc 6.2. | Dev site, then live. |
 
 **QA accounts (one Manager, one PM, one developer).** Set `BOOTSTRAP_MANAGER_PASSWORD`,
