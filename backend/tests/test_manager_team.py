@@ -1,6 +1,6 @@
 """Manager > Team: workload (open, overdue, remaining effort in person-days) and capacity
-(reservations against working schedules), using the checks from the Manager Role Guide
-(Capacity 7), plus schedules and reservations."""
+(active tasks against working schedules, Mayank 11.12.2026), using the checks from the Manager
+Role Guide (Capacity 7), plus schedules and reservations (still stored, no longer counted)."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, timedelta
@@ -87,6 +87,35 @@ async def world(session: AsyncSession) -> World:
     return w
 
 
+async def plan(
+    session: AsyncSession,
+    w: World,
+    project: Project,
+    user: User,
+    start: date,
+    end: date,
+    hours_per_week: float,
+    status: str = "In progress",
+) -> None:
+    """An active task from start to due date whose estimate gives `hours_per_week` on a Mon-Fri
+    schedule (the reservation examples of the guide, now booked through tasks)."""
+    days = sum(
+        1 for i in range((end - start).days + 1) if (start + timedelta(days=i)).isoweekday() <= 5
+    )
+    await make_task(
+        session,
+        project,
+        w.pm.id,
+        status=status,
+        assignee_id=user.id,
+        start_date=start,
+        due_date=end,
+        estimate_value=round(hours_per_week / 5 * days * 60),
+        estimate_unit="minutes",
+    )
+    await session.commit()
+
+
 async def reserve(
     client: httpx.AsyncClient,
     w: World,
@@ -131,9 +160,11 @@ def test_thresholds_on_the_unrounded_total() -> None:
     assert add_months(date(2026, 11, 30), 3) == date(2027, 2, 28)
 
 
-async def test_guide_worked_example_85_25_and_110(client: httpx.AsyncClient, world: World) -> None:
-    await reserve(client, world, world.ai, world.mia, WEEK, WEEK + timedelta(days=13), 34)
-    await reserve(client, world, world.web, world.mia, WEEK, WEEK + timedelta(days=4), 10)
+async def test_guide_worked_example_85_25_and_110(
+    client: httpx.AsyncClient, world: World, session: AsyncSession
+) -> None:
+    await plan(session, world, world.ai, world.mia, WEEK, WEEK + timedelta(days=13), 34)
+    await plan(session, world, world.web, world.mia, WEEK, WEEK + timedelta(days=4), 10)
 
     mia = (await capacity_of(client, world))["Mia Chen"]
 
@@ -155,9 +186,11 @@ async def test_guide_worked_example_85_25_and_110(client: httpx.AsyncClient, wor
     assert mia["has_engagements"] is True
 
 
-async def test_two_day_booking_bar_50_and_week_20(client: httpx.AsyncClient, world: World) -> None:
+async def test_two_day_booking_bar_50_and_week_20(
+    client: httpx.AsyncClient, world: World, session: AsyncSession
+) -> None:
     # Guide, Capacity 3: two days at 4 h/day (20 h/week over Mon-Fri) with an 8-hour day.
-    await reserve(client, world, world.ai, world.mia, WEEK, WEEK + timedelta(days=1), 20)
+    await plan(session, world, world.ai, world.mia, WEEK, WEEK + timedelta(days=1), 20)
 
     mia = (await capacity_of(client, world, weeks=1))["Mia Chen"]
 
@@ -170,7 +203,7 @@ async def test_two_day_booking_bar_50_and_week_20(client: httpx.AsyncClient, wor
 
 
 async def test_part_time_schedule_and_overlap_only_on_shared_days(
-    client: httpx.AsyncClient, world: World
+    client: httpx.AsyncClient, world: World, session: AsyncSession
 ) -> None:
     await ok(
         client,
@@ -179,11 +212,17 @@ async def test_part_time_schedule_and_overlap_only_on_shared_days(
         f"/manager/people/{world.part_timer.id}/schedule",
         {"weekly_hours": 20, "working_days": [1, 2, 3, 4, 5]},
     )
-    await reserve(client, world, world.ai, world.part_timer, WEEK, WEEK + timedelta(days=4), 10)
+    await plan(session, world, world.ai, world.part_timer, WEEK, WEEK + timedelta(days=4), 10)
     # Two bookings that overlap on Wednesday only: 8 h/week each over Mon-Fri.
-    await reserve(client, world, world.ai, world.noah, WEEK, WEEK + timedelta(days=2), 40)
-    await reserve(
-        client, world, world.web, world.noah, WEEK + timedelta(days=2), WEEK + timedelta(days=4), 40
+    await plan(session, world, world.ai, world.noah, WEEK, WEEK + timedelta(days=2), 40)
+    await plan(
+        session,
+        world,
+        world.web,
+        world.noah,
+        WEEK + timedelta(days=2),
+        WEEK + timedelta(days=4),
+        40,
     )
 
     people = await capacity_of(client, world, weeks=1)
@@ -204,10 +243,12 @@ async def test_part_time_schedule_and_overlap_only_on_shared_days(
     ]
 
 
-async def test_free_labels_and_summary(client: httpx.AsyncClient, world: World) -> None:
+async def test_free_labels_and_summary(
+    client: httpx.AsyncClient, world: World, session: AsyncSession
+) -> None:
     far = TODAY + timedelta(days=200)
-    await reserve(client, world, world.ai, world.mia, TODAY, far, 40)  # fully booked for months
-    await reserve(client, world, world.web, world.noah, WEEK, WEEK + timedelta(days=4), 20)
+    await plan(session, world, world.ai, world.mia, TODAY, far, 40)  # fully booked for months
+    await plan(session, world, world.web, world.noah, WEEK, WEEK + timedelta(days=4), 20)
 
     body = await ok(client, world.manager, "GET", f"/manager/capacity?start={iso(WEEK)}&weeks=1")
     people = {p["person"]["name"]: p for p in body["people"]}
@@ -230,7 +271,7 @@ async def test_free_labels_and_summary(client: httpx.AsyncClient, world: World) 
 
 
 async def test_zero_hours_is_unavailable_or_a_conflict(
-    client: httpx.AsyncClient, world: World
+    client: httpx.AsyncClient, world: World, session: AsyncSession
 ) -> None:
     for person in (world.mia, world.noah):
         await ok(
@@ -240,7 +281,7 @@ async def test_zero_hours_is_unavailable_or_a_conflict(
             f"/manager/people/{person.id}/schedule",
             {"weekly_hours": 0, "working_days": [1, 2, 3, 4, 5]},
         )
-    await reserve(client, world, world.ai, world.mia, WEEK, WEEK + timedelta(days=4), 10)
+    await plan(session, world, world.ai, world.mia, WEEK, WEEK + timedelta(days=4), 10)
 
     people = await capacity_of(client, world, weeks=1)
 
@@ -250,17 +291,69 @@ async def test_zero_hours_is_unavailable_or_a_conflict(
     assert people["Noah Patel"]["free_today"] is False
 
 
-async def test_tasks_never_change_capacity(
+async def test_only_active_tasks_with_dates_and_estimate_count(
     client: httpx.AsyncClient, world: World, session: AsyncSession
 ) -> None:
-    await reserve(client, world, world.ai, world.mia, WEEK, WEEK + timedelta(days=4), 34)
-    before = (await capacity_of(client, world, weeks=1))["Mia Chen"]["weeks"]
-    await make_task(session, world.ai, world.pm.id, assignee_id=world.mia.id)
+    end = WEEK + timedelta(days=4)
+    await plan(session, world, world.ai, world.mia, WEEK, end, 10, status="To do")
+    await plan(session, world, world.ai, world.mia, WEEK, end, 10, status="Blocked")
+    # not counted: backlog, done, a reservation, a closed project
+    await plan(session, world, world.ai, world.mia, WEEK, end, 40, status="Backlog")
+    await plan(session, world, world.ai, world.mia, WEEK, end, 40, status="Done")
+    await reserve(client, world, world.ai, world.mia, WEEK, end, 40)
+    world.web.status = "completed"
+    await plan(session, world, world.web, world.mia, WEEK, end, 40)
+    # active but not plannable: counted as unplanned
+    for values in (
+        {"start_date": WEEK},
+        {"start_date": WEEK, "due_date": end},
+        {"due_date": end, "estimate_value": 4, "estimate_unit": "hours"},
+    ):
+        await make_task(session, world.ai, world.pm.id, assignee_id=world.mia.id, **values)
+    await make_task(session, world.ai, world.pm.id, status="Backlog", assignee_id=world.mia.id)
     await session.commit()
 
-    after = (await capacity_of(client, world, weeks=1))["Mia Chen"]["weeks"]
+    mia = (await capacity_of(client, world, weeks=1))["Mia Chen"]
 
-    assert before == after
+    week = mia["weeks"][0]
+    assert (week["available_hours"], week["reserved_hours"], week["total_percent"]) == (40, 20, 50)
+    assert [p["project"]["code"] for p in week["projects"]] == ["AIO"]
+    assert mia["unplanned_tasks"] == 3
+
+
+async def test_estimate_spreads_over_working_days_and_weekends_cannot_be_planned(
+    client: httpx.AsyncClient, world: World, session: AsyncSession
+) -> None:
+    saturday = WEEK + timedelta(days=5)
+    # 2 days of work (16 h) from Friday to Monday: 8 h on each working day, none at the weekend
+    await make_task(
+        session,
+        world.ai,
+        world.pm.id,
+        assignee_id=world.noah.id,
+        start_date=WEEK + timedelta(days=4),
+        due_date=WEEK + timedelta(days=7),
+        estimate_value=16,
+        estimate_unit="hours",
+    )
+    await make_task(
+        session,
+        world.ai,
+        world.pm.id,
+        assignee_id=world.mia.id,
+        start_date=saturday,
+        due_date=saturday + timedelta(days=1),
+        estimate_value=3,
+        estimate_unit="hours",
+    )
+    await session.commit()
+
+    people = await capacity_of(client, world, weeks=2)
+
+    noah = people["Noah Patel"]
+    assert [w["reserved_hours"] for w in noah["weeks"]] == [8, 8]
+    assert people["Mia Chen"]["unplanned_tasks"] == 1
+    assert people["Mia Chen"]["has_engagements"] is False
 
 
 # --- reservations and schedules -----------------------------------------------------------------

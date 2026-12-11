@@ -163,8 +163,9 @@ async def archive_status_report(
 async def list_stakeholders(
     project_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> list[StakeholderOut]:
-    """Contact details, so only people who manage the register can read it."""
-    await authorize(session, user, project_id, Action.STAKEHOLDER_MANAGE)
+    """Contact details: the people who manage the register, and Account Managers on internal
+    projects (read only, Mayank 11.12.2026)."""
+    await authorize(session, user, project_id, Action.STAKEHOLDER_VIEW)
     return [
         StakeholderOut.model_validate(s, from_attributes=True)
         for s in await service.list_stakeholders(session, project_id)

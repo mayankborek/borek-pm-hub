@@ -113,7 +113,8 @@ async def test_each_role_sees_the_requests_of_its_projects(
         "C1": "CCC",
     }
     assert (everything["counts"]["total"], everything["waiting"]) == (3, 3)
-    assert titles((await call(client, world.am, "GET", URL)).json()) == ["A1"]
+    # their client's project plus every internal one (BBB and CCC have no client, 11.12.2026)
+    assert sorted(titles((await call(client, world.am, "GET", URL)).json())) == ["A1", "B1", "C1"]
     assert sorted(titles((await call(client, world.lead, "GET", URL)).json())) == ["A1", "B1"]
     # a PM who is only a plain member of AAA sees just the project they lead
     assert titles((await call(client, world.other_pm, "GET", URL)).json()) == ["C1"]

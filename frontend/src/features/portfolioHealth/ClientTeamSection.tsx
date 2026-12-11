@@ -13,6 +13,7 @@ import {
   type HealthRow,
 } from './portfolioHealthApi';
 import { EditDialog } from './PortfolioHealthPage';
+import { ProjectName } from './ProjectName';
 
 export const CLIENT_STATUS: Record<ClientStatus, { label: string; tone: Tone }> = {
   happy: { label: 'Happy', tone: 'track' },
@@ -66,7 +67,7 @@ export function ClientTeamSection({ rows, showClient = true }: { rows: HealthRow
             {rows.map((row) => (
               <li key={row.project_id} className="ph-client" title={row.name}>
                 <strong className="ph-name">{row.client_organisation?.name ?? row.name}</strong>
-                <span className="ph-sub">{row.name}</span>
+                <span className="ph-sub"><ProjectName id={row.project_id} name={row.name} /></span>
                 <Pill tone={CLIENT_STATUS[row.client.status].tone}>{CLIENT_STATUS[row.client.status].label}</Pill>
                 <span className="ph-reason">{row.client.reason || t('No reason given')}</span>
                 <Stamp at={row.client.updated_at} by={row.client.updated_by} stale={row.client.stale} />
@@ -86,7 +87,7 @@ export function ClientTeamSection({ rows, showClient = true }: { rows: HealthRow
             return (
               <li key={row.project_id} className="ph-team">
                 <header>
-                  <strong className="ph-name">{row.name}</strong>
+                  <strong className="ph-name"><ProjectName id={row.project_id} name={row.name} /></strong>
                   <Pill tone={BLOCKER_STATUS[team.blocker_status].tone}>{BLOCKER_STATUS[team.blocker_status].label}</Pill>
                 </header>
                 {team.no_developer && row.status === 'active' && <span className="ph-flag">{t('No developer')}</span>}

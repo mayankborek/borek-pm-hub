@@ -50,6 +50,10 @@ class Action(StrEnum):
     ACCESS_OVERVIEW = "access:overview"  # who is in which project (Manager)
     STATUS_REPORT_MANAGE = "status_report:manage"  # write and publish; see drafts
     STAKEHOLDER_MANAGE = "stakeholder:manage"  # read and change the register (contact details)
+    # Reading only (Mayank 11.12.2026): everyone who manages them, and Account Managers on every
+    # internal project. Which reports someone reads is decided in app.project_reports.
+    REPORT_VIEW = "report:view"  # generated project reports (/projects/{id}/reports)
+    STAKEHOLDER_VIEW = "stakeholder:view"  # the stakeholder register
     FINANCE_MANAGE = "finance:manage"  # read and change budget and entries
     # Create, change, complete and archive phases and milestones (the roadmap). Reading the
     # roadmap is PROJECT_VIEW.
@@ -102,6 +106,9 @@ class Resource:
     is_member: bool = False
     is_project_lead: bool = False
     is_account_manager: bool = False  # the project's client is assigned to this Account Manager
+    # An Account Manager on an internal project: they read every internal project (Mayank
+    # 11.12.2026), without being a member.
+    is_internal_reader: bool = False
     assignee_id: uuid.UUID | None = None
     creator_id: uuid.UUID | None = None
     # The user's own switches in this project, per action (Administrator screen 10).
@@ -178,11 +185,26 @@ _ACCOUNT_MANAGER_ON_PROJECT = frozenset(
         Action.PROJECT_STATUS,
         Action.TASK_VIEW,
         Action.STATUS_REPORT_MANAGE,
+        Action.REPORT_VIEW,
         Action.STAKEHOLDER_MANAGE,
+        Action.STAKEHOLDER_VIEW,
         Action.FINANCE_MANAGE,
         Action.CHANGE_REQUEST_VIEW,
         Action.CHANGE_REQUEST_SUBMIT,
         Action.PEOPLE_VIEW,
+        Action.STATUS_BOARD_VIEW,
+    }
+)
+# Account Managers read every internal project (Mayank 11.12.2026): overview, tasks, reports
+# shared with them, stakeholders, change requests and the status board. Nothing to change there
+# (a project they are also a member of adds a developer member's rights).
+_ACCOUNT_MANAGER_ON_INTERNAL = frozenset(
+    {
+        Action.PROJECT_VIEW,
+        Action.TASK_VIEW,
+        Action.REPORT_VIEW,
+        Action.STAKEHOLDER_VIEW,
+        Action.CHANGE_REQUEST_VIEW,
         Action.STATUS_BOARD_VIEW,
     }
 )
@@ -348,6 +370,8 @@ def _built_in(user: User, action: Action, resource: Resource | None) -> bool:
     if is_account_manager(user):
         if resource.is_account_manager and action in _ACCOUNT_MANAGER_ON_PROJECT:
             return True
+        if resource.is_internal_reader and action in _ACCOUNT_MANAGER_ON_INTERNAL:
+            return True
         if action in _ACCOUNT_MANAGER_ANYWHERE:
             return True
         if not resource.is_member:
@@ -396,6 +420,7 @@ def require(user: User, action: Action, resource: Resource | None = None) -> Non
         and not sees_all_projects(user)
         and not resource.is_member
         and not resource.is_account_manager
+        and not resource.is_internal_reader
     ):
         raise AppError(404, "NOT_FOUND", "Project not found.")
     raise AppError(403, "FORBIDDEN", "You do not have permission to do this.")

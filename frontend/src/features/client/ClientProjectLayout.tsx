@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom';
+import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePortalPaths } from './portalPaths';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
@@ -87,6 +88,8 @@ export function ClientProjectLayout() {
       ]
     : [
         [pp.project(project.id), 'Overview', true],
+        // Managers read the board, they never change it (Mayank, 11.12.2026)
+        ...(isManager ? ([[paths.managerBoard(project.id), 'Board']] as Tab[]) : []),
         // Account Managers and Managers read milestones on Project Health
         ...(isManager ? [] : ([[pp.milestones(project.id), 'Milestones']] as Tab[])),
         [pp.reports(project.id), 'Reports'],

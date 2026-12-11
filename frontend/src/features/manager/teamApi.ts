@@ -22,12 +22,24 @@ export interface Segment {
   status: CapacityStatus;
   projects: { project: ProjectRef; percent: number | null }[];
 }
+export interface CapacityWeek {
+  week_start: string;
+  available_hours: number;
+  reserved_hours: number;
+  total_percent: number | null;
+  status: CapacityStatus;
+}
+/** Built from each person's active tasks (to do, in progress, blocked) with start date, due date and estimate (Mayank, 11.12.2026). */
 export interface PersonCapacity {
   person: PersonRef;
   free_today: boolean;
   next_unallocated_day: string | null;
   has_engagements: boolean;
   segments: Segment[];
+  /** One entry per week of the period; the first is this week. */
+  weeks: CapacityWeek[];
+  /** Active tasks left out because they have no start date, due date or estimate. */
+  unplanned_tasks: number;
 }
 export interface Capacity {
   today: string;

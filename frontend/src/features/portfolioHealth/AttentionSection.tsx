@@ -15,6 +15,7 @@ import {
   type AttentionType,
 } from './attentionApi';
 import { EditDialog } from './PortfolioHealthPage';
+import { ProjectName } from './ProjectName';
 
 const TYPE: Record<AttentionType, string> = { decision: 'Decision', nudge: 'Nudge', client_answer: 'Client answer' };
 const STATE: Record<AttentionState, { label: string; tone: Tone }> = {
@@ -61,7 +62,7 @@ export function AttentionCard({ project }: { project: ProjectRef }) {
     <section className="ph-att ph-panel" aria-label={project.name}>
       <header>
         <strong className="ph-name">
-          {project.name}
+          <ProjectName id={project.id} name={project.name} />
           {data ? ` · ${data.open_count}/${data.limit}` : ''}
         </strong>
         {data?.can_edit && (

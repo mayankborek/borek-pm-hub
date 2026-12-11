@@ -17,6 +17,7 @@ const avatarStyle = (name: string) => {
   return { background: `hsl(${h} 45% 32%)`, color: '#fff' };
 };
 const TONE: Partial<Record<CapacityStatus, Tone>> = { available: 'ok', near_capacity: 'warn', overallocated: 'over', conflict: 'over' };
+const WEEK_TEXT: Record<Tone, string> = { ok: 'mg-ok', warn: 'mg-warn-t', over: 'mg-over-t' };
 
 /** The timeline starts in the month the capacity period begins in. */
 interface Origin { y: number; m: number }
@@ -77,12 +78,12 @@ function Capacity() {
   return (
     <>
       <div className="mg-stats mg-stats-2">
-        <Stat label={t('Free today')} value={String(data.summary.free_today)} note={t('People with no allocation today')} tone="mg-ok" />
+        <Stat label={t('Free today')} value={String(data.summary.free_today)} note={t('People with no planned tasks today')} tone="mg-ok" />
         <Stat label={t('Free within 3 months')} value={String(data.summary.free_within_3_months)} note={t('Includes people free today')} />
       </div>
       <section className="mg-panel">
         <div className="mg-panel-head">
-          <div><h3>{t('Planned engagements')}</h3><p>{t('Project allocations by person')}</p></div>
+          <div><h3>{t('Planned engagements')}</h3><p>{t('Active tasks with a start date, due date and estimate, spread over each person’s working days')}</p></div>
           <span className="mg-small">{t('As of')} {longDate(lang, data.today)}</span>
         </div>
         <ul className="mg-legend">
@@ -104,6 +105,7 @@ function Capacity() {
 function CapacityRow({ entry: e, origin }: { entry: PersonCapacity; origin: Origin }) {
   const { t, lang } = usePrefs();
   const segments = e.segments.filter(booked);
+  const week = e.weeks[0];
   const first = segments[0];
   const last = segments[segments.length - 1];
   return (
@@ -113,7 +115,16 @@ function CapacityRow({ entry: e, origin }: { entry: PersonCapacity; origin: Orig
         <div>
           <h3>{e.person.name}</h3>
           {e.person.job_title && <p>{t(e.person.job_title)}</p>}
-          {e.next_unallocated_day && <p className="mg-ok">{t('No allocation planned from')} {shortDate(lang, e.next_unallocated_day)}</p>}
+          {week && (
+            <p className={week.reserved_hours > 0 ? WEEK_TEXT[TONE[week.status] ?? 'ok'] : undefined}>
+              {t('This week: {booked} h of {available} h', { booked: num(lang, Math.round(week.reserved_hours * 10) / 10), available: num(lang, week.available_hours) })}
+              {week.total_percent !== null && week.reserved_hours > 0 ? ` · ${Math.round(week.total_percent)}%` : ''}
+            </p>
+          )}
+          {e.next_unallocated_day && <p className="mg-ok">{t('No tasks planned from')} {shortDate(lang, e.next_unallocated_day)}</p>}
+          {e.unplanned_tasks > 0 && (
+            <p className="mg-small">{t(e.unplanned_tasks === 1 ? '{n} active task without dates or estimate' : '{n} active tasks without dates or estimate', { n: e.unplanned_tasks })}</p>
+          )}
         </div>
       </div>
       <div className="mg-track">

@@ -42,9 +42,10 @@ AUDIENCE_LABEL = {"account_manager": "Account Manager", "client": "Client", "man
 async def _project(
     session: AsyncSession, user: User, project_id: uuid.UUID, *, writable: bool = False
 ) -> Project:
-    return await authorize(
-        session, user, project_id, Action.STATUS_REPORT_MANAGE, writable=writable
-    )
+    """Writing needs STATUS_REPORT_MANAGE; reading REPORT_VIEW (also Account Managers on
+    internal projects, Mayank 11.12.2026)."""
+    action = Action.STATUS_REPORT_MANAGE if writable else Action.REPORT_VIEW
+    return await authorize(session, user, project_id, action, writable=writable)
 
 
 async def _pdf_response(
