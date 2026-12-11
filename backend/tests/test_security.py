@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import jwt
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -133,6 +134,37 @@ async def test_login_is_rate_limited_per_client(session: AsyncSession) -> None:
     assert int(blocked.headers["retry-after"]) >= 1
 
 
+async def test_one_visitor_behind_the_ingress_cannot_block_another(session: AsyncSession) -> None:
+    """S1: on live every request reaches the API from nginx (127.0.0.1) with the ingress address
+    appended. The limit must count each visitor, not the ingress."""
+    await account(session)
+    application = local_app(session)
+    limited = SETTINGS.model_copy(
+        update={"login_rate_limit_per_minute": 3, "trust_proxy_headers": True}
+    )
+    application.dependency_overrides[get_settings] = lambda: limited
+
+    async def attempt(client: httpx.AsyncClient, visitor: str) -> httpx.Response:
+        return await client.post(
+            f"{API}/auth/login",
+            json={"email": "nobody@test.example", "password": "wrong"},
+            headers={"X-Forwarded-For": f"{visitor}, 100.100.0.5"},
+        )
+
+    async with client_for(application) as client:
+        attacker = [await attempt(client, "81.2.69.160") for _ in range(4)]
+        other = await attempt(client, "52.10.20.30")
+        real_user = await client.post(
+            f"{API}/auth/login",
+            json={"email": "pat@test.example", "password": PASSWORD},
+            headers={"X-Forwarded-For": "91.198.174.192, 100.100.0.5"},
+        )
+
+    assert [r.status_code for r in attacker] == [401, 401, 401, 429]
+    assert other.status_code == 401  # wrong password, but not blocked by the attacker
+    assert real_user.status_code == 200, real_user.text
+
+
 def test_sliding_window_frees_slots_after_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
     now = [1000.0]
     monkeypatch.setattr(rate_limit.time, "monotonic", lambda: now[0])
@@ -161,6 +193,30 @@ def test_client_ip_behind_our_proxies_can_not_be_forged() -> None:
     # a public peer is a direct visitor: its header is not trusted
     assert client_ip(_request("8.8.4.4", "1.2.3.4"), True) == "8.8.4.4"
     assert client_ip(_request("172.18.0.5"), True) == "172.18.0.5"
+
+
+def test_client_ip_behind_the_container_apps_ingress() -> None:
+    """Live (security review S1): visitor -> Container Apps ingress (100.64.0.0/10, RFC 6598)
+    -> nginx sidecar -> API on 127.0.0.1. nginx appends the ingress address to the header."""
+    behind_ingress = _request("127.0.0.1", "81.2.69.160, 100.100.0.5")
+    assert client_ip(behind_ingress, True) == "81.2.69.160"
+    assert client_ip(_request("127.0.0.1", "81.2.69.160, 100.64.0.1"), True) == "81.2.69.160"
+    assert client_ip(_request("127.0.0.1", "81.2.69.160, 100.127.255.254"), True) == "81.2.69.160"
+    # a forged left part is still ignored
+    assert client_ip(_request("127.0.0.1", "1.2.3.4, 81.2.69.160, 100.100.0.5"), True) == (
+        "81.2.69.160"
+    )
+    # just outside the shared range: a real address, so it is the visitor
+    assert client_ip(_request("127.0.0.1", "81.2.69.160, 100.128.0.1"), True) == "100.128.0.1"
+    assert client_ip(_request("127.0.0.1", "81.2.69.160, 100.63.255.255"), True) == (
+        "100.63.255.255"
+    )
+    # IPv4 written as IPv6 (some proxies do this)
+    assert client_ip(_request("::ffff:127.0.0.1", "81.2.69.160, ::ffff:100.100.0.5"), True) == (
+        "81.2.69.160"
+    )
+    # without the setting every visitor is the nginx sidecar: why live needs TRUST_PROXY_HEADERS
+    assert client_ip(behind_ingress, False) == "127.0.0.1"
 
 
 # --- sessions and tokens ------------------------------------------------------------------------
