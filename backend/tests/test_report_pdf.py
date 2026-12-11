@@ -30,12 +30,13 @@ def _build(**overrides: Any) -> bytes:
 
 
 def _text(pdf: bytes) -> bytes:
-    """All page content streams, inflated, as the raw bytes fpdf2 wrote (windows-1252)."""
-    streams = re.findall(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S)
+    """All page content streams, inflated, as the raw bytes fpdf2 wrote (windows-1252). The
+    end-of-line before `endstream` stays in the match (see tests/test_portfolio_health_pdf.py)."""
+    streams = re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S)
     out = b""
     for raw in streams:
         try:
-            out += zlib.decompress(raw)
+            out += zlib.decompressobj().decompress(raw)
         except zlib.error:
             out += raw
     return out
