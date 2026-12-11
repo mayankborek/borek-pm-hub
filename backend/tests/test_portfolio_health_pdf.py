@@ -27,11 +27,15 @@ SECTIONS = (
 
 
 def text(pdf: bytes) -> bytes:
-    """All page content streams, inflated (windows-1252, as fpdf2 wrote them)."""
+    """All page content streams, inflated (windows-1252, as fpdf2 wrote them).
+
+    The end-of-line before `endstream` stays in the match and `decompressobj` stops at the end of
+    the zlib data: cutting `\r?\n` off with the pattern also cut a last data byte 0x0D (about 1 in
+    256 streams), the page could not be inflated and its text was lost (flaky CI, 11.12.2026)."""
     out = b""
-    for raw in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S):
+    for raw in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S):
         try:
-            out += zlib.decompress(raw)
+            out += zlib.decompressobj().decompress(raw)
         except zlib.error:
             out += raw
     return out
