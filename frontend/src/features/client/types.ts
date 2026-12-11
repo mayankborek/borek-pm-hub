@@ -104,6 +104,8 @@ export interface ClientProject {
   category: string;
   /** The client organisation, for portfolios that span several. */
   organisation?: string;
+  /** An internal project (no client). Account Managers read these, they never change them. */
+  internal?: boolean;
   /** ISO dates. */
   startDate: string | null;
   dueDate: string | null;

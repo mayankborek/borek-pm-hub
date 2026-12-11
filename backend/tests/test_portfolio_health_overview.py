@@ -270,8 +270,11 @@ async def test_rows_worst_first_in_each_roles_scope(
     assert [row["code"] for row in body["projects"]] == ["RED", "AMB", "FOR", "OKK", "DON"]
     lead = await call(client, world.lead, "GET", URL)
     assert [row["code"] for row in lead["projects"]] == ["RED", "AMB", "OKK", "DON"]
+    # Account Manager: their client's project (RED) and every internal one (Mayank 11.12.2026)
     am = await call(client, world.am, "GET", URL)
-    assert [row["code"] for row in am["projects"]] == ["RED"]
+    assert [row["code"] for row in am["projects"]] == [row["code"] for row in body["projects"]]
+    am_external = await call(client, world.am, "GET", f"{URL}?type=external")
+    assert [row["code"] for row in am_external["projects"]] == ["RED"]
     external = await call(client, world.manager, "GET", f"{URL}?type=external")
     assert [row["code"] for row in external["projects"]] == ["RED"]
     for user in (world.dev,):
@@ -406,7 +409,7 @@ async def test_blocked_tasks_across_projects(client: httpx.AsyncClient, world: W
     one_project = await call(client, world.manager, "GET", f"{BLOCKED}?project_id={world.red.id}")
     assert [t["title"] for t in one_project["items"]] == ["Wait for logo"]
     am = await call(client, world.am, "GET", BLOCKED)
-    assert [t["title"] for t in am["items"]] == ["Wait for logo"]
+    assert [t["title"] for t in am["items"]] == ["Wait for logo", "No server"]  # AMB is internal
     paged = await call(client, world.manager, "GET", f"{BLOCKED}?page=2&page_size=1")
     assert ([t["title"] for t in paged["items"]], paged["total"]) == (["No server"], 2)
     refused = await client.get(BLOCKED, headers={HEADER: str(world.dev.id)})

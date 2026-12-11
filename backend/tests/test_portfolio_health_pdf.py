@@ -81,8 +81,11 @@ async def test_each_reader_sees_only_their_projects(
 ) -> None:
     am = text(await download(client, world.am))
     assert b"Wait for logo" in am  # RED: their client's project
-    for other in (b"No server", b"Decide on hosting", b"Extra report", b"(AMB)", b"(OKK)"):
-        assert other not in am, other
+    # the other projects here are internal, which Account Managers read (Mayank 11.12.2026)
+    for internal in (b"No server", b"(AMB)", b"(OKK)"):
+        assert internal in am, internal
+    am_external = text(await download(client, world.am, f"{URL}?type=external"))
+    assert b"(RED)" in am_external and b"(AMB)" not in am_external
     external = text(await download(client, world.manager, f"{URL}?type=external"))
     assert b"External" in external and b"(RED)" in external and b"(AMB)" not in external
 

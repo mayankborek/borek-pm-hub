@@ -6,9 +6,13 @@ import { EmptyCard } from '@/features/client/ui';
 import { RemoveStakeholderDialog, StakeholderDialog } from '@/features/client/StakeholderDialog';
 import type { ClientContact } from '@/features/client/types';
 
-/** Stakeholders tab: the project's contacts. Stakeholders of the register can be added, edited and removed. */
+/**
+ * Stakeholders tab: the project's contacts. On their clients' projects Account Managers add, edit and remove
+ * stakeholders of the register; internal projects are read only for them (Mayank, 11.12.2026).
+ */
 export function StakeholdersPage() {
   const { project } = useProjectContext();
+  const canEdit = !project.internal;
   const { t } = usePrefs();
   // `null` = closed, `{}` = adding, a contact = editing it.
   const [dialog, setDialog] = useState<{ person?: ClientContact } | null>(null);
@@ -18,7 +22,7 @@ export function StakeholdersPage() {
     <>
       <h2 className="cp-section-title">{t('Stakeholders')}</h2>
       <p className="cp-section-sub">{t('Contact your Project Manager for delivery questions and shared updates.')}</p>
-      <button type="button" className="ad-btn" onClick={() => setDialog({})}>{t('Add stakeholder')}</button>
+      {canEdit && <button type="button" className="ad-btn" onClick={() => setDialog({})}>{t('Add stakeholder')}</button>}
       {!project.contacts.length && <EmptyCard />}
       {project.contacts.map((c) => (
         <article className="am-sh" key={c.stakeholderId ?? c.email + c.name}>
@@ -26,12 +30,12 @@ export function StakeholdersPage() {
             <span className="am-sh-initials" aria-hidden="true">{initialsOf(c.name)}</span>
             <h3 className="am-sh-name">{c.name}</h3>
             <span className="am-sh-role">{t(c.role)}</span>
-            {c.stakeholderId && (
+            {canEdit && c.stakeholderId && (
               <button type="button" className="ad-link am-sh-edit" onClick={() => setDialog({ person: c })}>
                 {t('Edit')}
               </button>
             )}
-            {c.stakeholderId && (
+            {canEdit && c.stakeholderId && (
               <button type="button" className="ad-link am-sh-edit" onClick={() => setRemoving(c)}>
                 {t('Remove')}
               </button>

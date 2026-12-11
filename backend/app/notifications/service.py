@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import (
     client_condition,
+    is_account_manager,
     is_admin,
     is_client,
     is_developer,
@@ -55,7 +56,10 @@ STAFF_SETTINGS = (
     "projects",  # I was added to a project
 )
 # Managers also hear when a lead PM asks management for something (attention items, BE-04).
-MANAGER_SETTINGS = (*STAFF_SETTINGS, "attention_items")
+# Managers and the client's Account Managers hear when a lead PM raises a blocker on the status
+# board (Mayank 11.12.2026).
+MANAGER_SETTINGS = (*STAFF_SETTINGS, "attention_items", "project_blockers")
+ACCOUNT_MANAGER_SETTINGS = (*STAFF_SETTINGS, "project_blockers")
 # Developers hear about their tasks, mentions, projects they join and the client's answer on
 # requirements they own (Mayank 25.11.2026). Change requests, reports, milestones and blocked
 # alerts never reach them.
@@ -72,6 +76,8 @@ def settings_for(user: User) -> tuple[str, ...]:
         return DEVELOPER_SETTINGS
     if is_manager(user):
         return MANAGER_SETTINGS
+    if is_account_manager(user):
+        return ACCOUNT_MANAGER_SETTINGS
     return STAFF_SETTINGS
 
 

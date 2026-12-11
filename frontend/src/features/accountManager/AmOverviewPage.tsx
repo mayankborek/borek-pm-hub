@@ -71,7 +71,7 @@ export function AmOverviewPage() {
               </>
             )}
           </div>
-          {stats.blocked > 0 && <Link to={paths.amBoard(project.id)}>{t('Review blocker')}</Link>}
+          {stats.blocked > 0 && <Link to={paths.amPortfolioHealth}>{t('Review blocker')}</Link>}
         </section>
       </div>
 

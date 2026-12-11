@@ -121,11 +121,13 @@ export function AmBacklogPage() {
   );
 }
 
-/** Board tab, laid out like the PM Board: planned work (Backlog stays in its own tab) in one column per status, read-only for Account Managers. */
-export function AmBoardPage() {
+/**
+ * A read-only board laid out like the PM Board: planned work (not the backlog) in one column per status.
+ * Used by the Manager's Board tab (Mayank, 11.12.2026); Account Managers no longer have a Board.
+ */
+export function ReadOnlyBoard({ items: all }: { items: WorkItem[] }) {
   const { t, lang } = usePrefs();
-  const { project } = useProjectContext();
-  const planned = useMemo(() => (project.workItems ?? []).filter((w) => w.category !== 'backlog'), [project]);
+  const planned = useMemo(() => all.filter((w) => w.category !== 'backlog'), [all]);
   const { shown: items, bar, filtered: needle } = useWorkFilter(planned);
   const columns = statusNames(items);
   const category = (s: string) => items.find((w) => w.status === s)?.category;

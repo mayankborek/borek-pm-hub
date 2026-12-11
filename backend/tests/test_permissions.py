@@ -141,7 +141,9 @@ def test_account_manager_rights_follow_the_role_guide() -> None:
         Action.PROJECT_STATUS,
         Action.TASK_VIEW,
         Action.STATUS_REPORT_MANAGE,
+        Action.REPORT_VIEW,
         Action.STAKEHOLDER_MANAGE,
+        Action.STAKEHOLDER_VIEW,
         Action.FINANCE_MANAGE,
         Action.CHANGE_REQUEST_VIEW,
         Action.CHANGE_REQUEST_SUBMIT,
@@ -164,6 +166,40 @@ def test_account_manager_rights_follow_the_role_guide() -> None:
     # neither client nor member: nothing on the project
     outside = Resource(project_id=PROJECT_ID)
     assert {a for a in Action if can(manager, a, outside)} == anywhere
+    # every internal project: read only (Mayank 11.12.2026)
+    internal = Resource(project_id=PROJECT_ID, is_internal_reader=True)
+    reads = {
+        Action.PROJECT_VIEW,
+        Action.TASK_VIEW,
+        Action.REPORT_VIEW,
+        Action.STAKEHOLDER_VIEW,
+        Action.CHANGE_REQUEST_VIEW,
+        Action.STATUS_BOARD_VIEW,
+    }
+    assert {a for a in Action if can(manager, a, internal)} == anywhere | reads
+    # an internal project they are also a member of: the reads plus the developer member's
+    internal_member = Resource(project_id=PROJECT_ID, is_member=True, is_internal_reader=True)
+    assert {a for a in Action if can(manager, a, internal_member)} == (anywhere | reads | as_member)
+
+
+@pytest.mark.parametrize("role", [r for r in GlobalRole if r is not GlobalRole.ACCOUNT_MANAGER])
+def test_the_internal_reader_flag_gives_other_roles_nothing(role: GlobalRole) -> None:
+    flag_only = Resource(project_id=PROJECT_ID, is_internal_reader=True)
+    plain = Resource(project_id=PROJECT_ID)
+    user = make(role)
+    assert {a for a in Action if can(user, a, flag_only)} == {
+        a for a in Action if can(user, a, plain)
+    }
+
+
+def test_report_and_stakeholder_reading_follows_managing() -> None:
+    for action in (Action.REPORT_VIEW, Action.STAKEHOLDER_VIEW):
+        assert can(make(GlobalRole.MANAGER), action)
+        assert can(make(GlobalRole.PM), action, LEAD)
+        assert not can(make(GlobalRole.PM), action, MEMBER)
+        assert not can(make(GlobalRole.DEVELOPER), action, MEMBER)
+        assert not can(make(GlobalRole.CLIENT), action, MEMBER)
+        assert not can(make(GlobalRole.ADMIN), action)
 
 
 def test_only_leads_managers_and_the_clients_account_manager_change_project_status() -> None:

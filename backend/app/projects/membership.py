@@ -15,7 +15,7 @@ from app.auth.permissions import (
     sees_all_projects,
 )
 from app.auth.policy import action_overrides
-from app.common.enums import ProjectRole
+from app.common.enums import ProjectRole, ProjectType
 from app.organisations.models import OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
@@ -28,6 +28,7 @@ class ProjectAccess:
     is_member: bool = False
     is_project_lead: bool = False
     is_account_manager: bool = False
+    is_internal_reader: bool = False  # an Account Manager on an internal project
     overrides: tuple[tuple[str, bool], ...] = ()  # the user's switches here (Admin screen 10)
 
     def resource(
@@ -42,6 +43,7 @@ class ProjectAccess:
             is_member=self.is_member,
             is_project_lead=self.is_project_lead,
             is_account_manager=self.is_account_manager,
+            is_internal_reader=self.is_internal_reader,
             overrides=self.overrides,
             assignee_id=assignee_id,
             creator_id=creator_id,
@@ -52,6 +54,13 @@ def assigned_clients(user: User) -> Select[tuple[uuid.UUID]]:
     """The client organisations assigned to this Account Manager."""
     return select(OrganisationAccountManager.organisation_id).where(
         OrganisationAccountManager.user_id == user.id
+    )
+
+
+def internal_project_ids() -> Select[tuple[uuid.UUID]]:
+    """Every active internal project: Account Managers read them all (Mayank 11.12.2026)."""
+    return select(Project.id).where(
+        Project.project_type == ProjectType.INTERNAL.value, Project.archived_at.is_(None)
     )
 
 
@@ -68,12 +77,13 @@ def oversight_project_ids(user: User) -> Select[tuple[uuid.UUID]]:
 
 def overview_project_ids(user: User) -> Select[tuple[uuid.UUID]] | None:
     """Projects on the Portfolio overview (status board readers): None = every project for a
-    Manager; an Account Manager their clients' projects; a PM the projects they lead; nobody
-    else any. Archived ones are left out."""
+    Manager; an Account Manager their clients' projects and every internal project; a PM the
+    projects they lead; nobody else any. Archived ones are left out."""
     if sees_all_projects(user):
         return None
     if is_account_manager(user):
-        return oversight_project_ids(user)
+        both = union(oversight_project_ids(user), internal_project_ids()).subquery()
+        return select(both.c[0])
     if may_lead_projects(user):
         return (
             select(ProjectMember.project_id)
@@ -89,7 +99,8 @@ def overview_project_ids(user: User) -> Select[tuple[uuid.UUID]] | None:
 
 def visible_project_ids(user: User) -> Select[tuple[uuid.UUID]]:
     """Active projects the user reaches without seeing everything: an Account Manager those of
-    their clients, everyone else the ones they are a member of."""
+    their clients, every internal one and the ones they are a member of; everyone else the ones
+    they are a member of."""
     member_of = (
         select(ProjectMember.project_id)
         .join(Project, Project.id == ProjectMember.project_id)
@@ -100,8 +111,8 @@ def visible_project_ids(user: User) -> Select[tuple[uuid.UUID]]:
             Project.client_organisation_id.in_(assigned_clients(user)),
             Project.archived_at.is_(None),
         )
-        both = union(clients, member_of).subquery()
-        return select(both.c[0])
+        every = union(clients, internal_project_ids(), member_of).subquery()
+        return select(every.c[0])
     return member_of
 
 
@@ -126,7 +137,7 @@ async def project_access(session: AsyncSession, user: User, project: Project) ->
 async def _membership_access(session: AsyncSession, user: User, project: Project) -> ProjectAccess:
     """Membership counts in active projects. An archived project stays visible (read-only: every
     write refuses it) only to a PM who led it or archived it. An Account Manager reaches the
-    active projects of their clients."""
+    active projects of their clients and reads every active internal project."""
     if is_account_manager(user):
         if project.archived_at is not None:
             return ProjectAccess()
@@ -145,7 +156,11 @@ async def _membership_access(session: AsyncSession, user: User, project: Project
             )
         )
         # Never project lead, even if a lead row slipped in.
-        return ProjectAccess(is_member=member is not None, is_account_manager=assigned)
+        return ProjectAccess(
+            is_member=member is not None,
+            is_account_manager=assigned,
+            is_internal_reader=project.project_type == ProjectType.INTERNAL.value,
+        )
     role = await session.scalar(
         select(ProjectMember.project_role).where(
             ProjectMember.user_id == user.id, ProjectMember.project_id == project.id

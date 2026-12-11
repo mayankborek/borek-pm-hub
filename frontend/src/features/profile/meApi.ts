@@ -81,4 +81,6 @@ export const SETTING_COPY: Record<string, [string, string]> = {
   reports: ['Project reports', 'New status reports shared by your project manager.'],
   milestones: ['Milestones', 'Changes to milestone dates and completion.'],
   projects: ['Projects', 'You were added to a project.'],
+  attention_items: ['Attention items', 'A project manager asks management for a decision or an answer.'],
+  project_blockers: ['Project blockers', 'A project manager raises a blocker or something to discuss on the status board.'],
 };

@@ -18,6 +18,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.audit.service import record_audit
 from app.common.enums import ProjectRole, ProjectType
 from app.core.errors import AppError
+from app.notifications import events as notifications
 from app.organisations.schemas import PersonBrief
 from app.portfolio_health.models import BlockerStatus, ClientStatus, ProjectStatusBoard
 from app.portfolio_health.schemas import BoardMember, ClientStatusOut, TeamBlockerOut
@@ -152,6 +153,12 @@ async def save_part(
         setattr(board, field, getattr(value, "value", value))
     setattr(board, f"{part}_updated_by", actor.id)
     setattr(board, f"{part}_updated_at", datetime.now(UTC))
+    after = {field: _value(board, field) for field in fields}
+    raised = (BlockerStatus.BLOCKER.value, BlockerStatus.TO_DISCUSS.value)
+    if part == "blocker" and after != before and after["blocker_status"] in raised:
+        await notifications.blocker_raised(
+            session, actor, project_id, after["blocker_status"], after["blocker_note"]
+        )
     record_audit(
         session,
         actor,

@@ -159,3 +159,6 @@
 .ph-table .ph-wrap { min-width: 200px; overflow-wrap: anywhere; }
 .ph-key { color: var(--muted); font-size: var(--fs-12); white-space: nowrap; }
 .shell.pm .ph .ph-hrow { border-radius: 10px; }
+/* Project names link to the project (Mayank, 11.12.2026). */
+.ph-plink { color: inherit; text-decoration: none; }
+.ph-plink:hover, .ph-plink:focus-visible { color: var(--accent, inherit); text-decoration: underline; }

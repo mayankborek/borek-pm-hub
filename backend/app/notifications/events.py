@@ -18,6 +18,8 @@ Types (the frontend builds the text from type + params):
   milestones only)
 - requirement.published / .answered  (params: code, title, version, decision)
 - attention_item.added  (params: code, name, type, text) to every Manager (BE-04)
+- status_board.blocker_raised  (params: code, name, blocker_status, note) to every Manager and
+  the client's Account Managers, when the lead PM sets or changes a blocker / "to discuss"
 """
 
 import uuid
@@ -495,4 +497,28 @@ async def attention_item_added(session: AsyncSession, actor: User, item: "Attent
             "text": item.text[:200],
         },
         recipients=_as(await managers(session), "attention_items"),
+    )
+
+
+async def blocker_raised(
+    session: AsyncSession, actor: User, project_id: uuid.UUID, status: str, note: str | None
+) -> None:
+    """The lead PM set or changed a blocker (or "to discuss") on the status board (Mayank
+    11.12.2026): every Manager and the client's Account Managers hear about it."""
+    project = await _project(session, project_id)
+    ids = await managers(session) + await account_managers(session, project)
+    await notify(
+        session,
+        actor,
+        "status_board.blocker_raised",
+        entity_type="project",
+        entity_id=project.id,
+        project_id=project.id,
+        params={
+            "code": project.code,
+            "name": project.name,
+            "blocker_status": status,
+            "note": (note or "")[:200],
+        },
+        recipients=_as(ids, "project_blockers"),
     )

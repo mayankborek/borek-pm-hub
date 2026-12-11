@@ -68,6 +68,10 @@ function headline(n: ApiNotification, role: Role): string {
         : t('{who} updated {task}', { who: n.actor?.name ?? t('Someone'), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
     case 'project.member_added':
       return t('You were added to {name}', { name: String(n.params.name ?? t('a project')) });
+    case 'status_board.blocker_raised':
+      return t(n.params.blocker_status === 'to_discuss' ? '{name} has something to discuss with management' : 'A blocker was raised on {name}', {
+        name: String(n.params.name ?? t('a project')),
+      });
     default:
       return 'You have a new update';
   }
@@ -113,6 +117,11 @@ const SCREENS = {
 function target(n: ApiNotification, role: Role): string {
   const screens = SCREENS[role];
   const project = n.project?.id;
+  // Status board blockers are read on Project Health (Mayank, 11.12.2026).
+  if (n.type === 'status_board.blocker_raised') {
+    if (role === 'manager') return paths.managerPortfolioHealth;
+    if (role === 'account_manager') return paths.amPortfolioHealth;
+  }
   if (!project) return screens.projects();
   switch (n.entity_type) {
     case 'task':

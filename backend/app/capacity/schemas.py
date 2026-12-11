@@ -161,6 +161,11 @@ class PersonCapacity(BaseModel):
     has_engagements: bool = Field(description="Any booking intersecting the requested period.")
     segments: list[Segment] = Field(description="Bookings in the requested period, by date.")
     weeks: list[WeekOut]
+    unplanned_tasks: int = Field(
+        0,
+        description="Active tasks (to do, in progress, blocked) that are not counted because they "
+        "lack a start date, due date or estimate.",
+    )
 
 
 class CapacitySummary(BaseModel):

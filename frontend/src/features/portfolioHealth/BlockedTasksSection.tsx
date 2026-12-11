@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useBlockedTasks, type BlockedCategory, type RoadmapType } from './portfolioHealthApi';
+import { ProjectName } from './ProjectName';
 
 const CATEGORIES: { value: BlockedCategory; label: string }[] = [
   { value: 'waiting_on_client', label: 'Waiting on client' },
@@ -69,7 +70,7 @@ export function BlockedTasksSection({ type, today }: { type: RoadmapType; today:
                         <td>
                           <span className="ph-key">{task.key}</span> {task.title}
                         </td>
-                        <td>{task.project.name}</td>
+                        <td><ProjectName id={task.project.id} name={task.project.name} /></td>
                         <td>{t(LABEL[task.blocked_category ?? 'other'])}</td>
                         <td className="ph-wrap">{task.blocked_reason || '–'}</td>
                         <td>{days === null ? '–' : t(days === 1 ? '{n} day' : '{n} days', { n: days })}</td>

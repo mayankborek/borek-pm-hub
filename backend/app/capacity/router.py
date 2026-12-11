@@ -1,7 +1,8 @@
 """Team capacity and workload (Manager > Team), working schedules and project reservations.
 
 Workload and capacity: Managers. Schedules: read by Managers, changed by Admins and Managers.
-Reservations: project leads and Managers of the project.
+Reservations: project leads and Managers of the project (stored, but capacity is built from
+tasks since 11.12.2026).
 """
 
 import uuid
@@ -49,7 +50,8 @@ async def capacity(
     start: date | None = None,
     weeks: Annotated[int, Query(ge=1, le=78)] = 52,
 ) -> CapacityOut:
-    """Reservations against working schedules: per person timeline segments, weekly totals,
+    """Active tasks (start date, due date, estimate) against working schedules; reservations no
+    longer count (Mayank 11.12.2026). Per person timeline segments, weekly totals,
     project and combined percentages, status, free-day labels and the summary cards.
     `start` defaults to Monday of this week."""
     require(user, Action.TEAM_VIEW)

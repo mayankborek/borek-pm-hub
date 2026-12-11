@@ -396,7 +396,7 @@ async def test_only_active_account_managers_can_be_assigned_and_only_to_clients(
     assert response.status_code == 422
 
 
-async def test_account_manager_reads_projects_of_their_clients_only(
+async def test_account_manager_reads_their_clients_and_internal_projects_only(
     client: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
     await make_task(session, world.served, world.pm.id, title="Served")
@@ -406,17 +406,18 @@ async def test_account_manager_reads_projects_of_their_clients_only(
         await session.refresh(project)
     headers = as_user(world.am)
 
+    # every internal project too, read only (Mayank 11.12.2026); never another client's
     codes = [p["code"] for p in (await client.get(PROJECTS, headers=headers)).json()["items"]]
-    assert codes == ["SRV"]
+    assert codes == ["INT", "SRV"]
     tasks = (await client.get("/api/v1/tasks", headers=headers)).json()
-    assert [t["title"] for t in tasks["items"]] == ["Served"]
+    assert sorted(t["title"] for t in tasks["items"]) == ["Internal", "Served"]
     assert "Unserved" not in (await client.get("/api/v1/tasks/export", headers=headers)).text
 
     served = f"{PROJECTS}/{world.served.id}"
     assert (await client.get(served, headers=headers)).status_code == 200
     assert (await client.get(f"{served}/tasks", headers=headers)).status_code == 200
     assert (await client.get(f"{PROJECTS}/{world.unserved.id}", headers=headers)).status_code == 404
-    assert (await client.get(f"{PROJECTS}/{world.internal.id}", headers=headers)).status_code == 404
+    assert (await client.get(f"{PROJECTS}/{world.internal.id}", headers=headers)).status_code == 200
     assert (
         await client.get(f"{PROJECTS}/{world.unserved.id}/tasks", headers=headers)
     ).status_code == 404
@@ -464,7 +465,7 @@ async def test_archived_projects_are_gone_for_the_account_manager(
     listed = await client.get(
         PROJECTS, headers=as_user(world.am), params={"include_archived": True}
     )
-    assert listed.json()["items"] == []
+    assert [p["code"] for p in listed.json()["items"]] == ["INT"]  # internal: read only
 
 
 # --- portfolio ----------------------------------------------------------------------------------
