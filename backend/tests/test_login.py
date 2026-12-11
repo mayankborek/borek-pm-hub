@@ -112,6 +112,35 @@ async def test_lockout_after_repeated_failures_and_reset_on_success(
     assert (await login(client, user.email, PASSWORD)).status_code == 200
 
 
+async def test_fifteen_wrong_passwords_lock_by_default(session: AsyncSession) -> None:
+    """Mayank 11.12.2026: people mistype, so the default lock comes after 15 wrong passwords in
+    a row (was 5). The lock lasts 15 minutes and is not extended by trying again."""
+    fields = Settings.model_fields
+    # the code default (a local backend/.env may override it, so read the field, not Settings())
+    assert (fields["max_failed_logins"].default, fields["lockout_minutes"].default) == (15, 15)
+    user = await account(session)
+    limits = SETTINGS.model_copy(
+        update={"max_failed_logins": 15, "lockout_minutes": 15, "login_rate_limit_per_minute": 0}
+    )
+    application = build_app(session)
+    application.dependency_overrides[get_settings] = lambda: limits
+
+    async with client_for(application) as client:
+        for _ in range(14):
+            assert (await login(client, user.email, "nope")).status_code == 401
+        await session.refresh(user)
+        assert user.locked_until is None and user.failed_login_count == 14
+        assert (await login(client, user.email, "nope")).status_code == 401  # the 15th
+        await session.refresh(user)
+        locked_until = user.locked_until
+        assert locked_until is not None
+        assert timedelta(minutes=14) < locked_until - datetime.now(UTC) <= timedelta(minutes=15)
+        # locked: even the right password is refused, and trying again does not extend it
+        assert (await login(client, user.email, PASSWORD)).status_code == 401
+        await session.refresh(user)
+        assert user.locked_until == locked_until
+
+
 async def test_bad_tokens_and_dev_header_are_refused(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

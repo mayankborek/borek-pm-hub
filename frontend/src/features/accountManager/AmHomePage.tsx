@@ -7,6 +7,8 @@ import { HEALTH_LABEL } from '@/features/client/labels';
 import { Icon } from '@/features/client/icons';
 import { PortalPending } from '@/features/client/ui';
 import type { ClientProject } from '@/features/client/types';
+import type { TaskStats } from '@/features/projects/taskStatsApi';
+import { STATUS_LABEL } from '@/features/projects/projectUi';
 import '@/features/client/clientScreens.css';
 
 const isExternal = (p: ClientProject) => Boolean(p.organisation);
@@ -19,11 +21,20 @@ export function AmHomePage() {
   if (!data) return <PortalPending query={query} />;
 
   const { projects, today, organisation } = data;
-  const tasks = projects.flatMap((p) => (p.tasks ?? []).map((task) => ({ p, task })));
-  const blocked = tasks.filter(({ task }) => task.status === 'Blocked');
-  const overdue = tasks.filter(({ task }) => task.status !== 'Blocked' && task.dueDate && task.dueDate < today);
-  const attention = [...blocked, ...overdue].slice(0, 2);
+  // FE-60: blocked = the status *category* (a renamed or extra blocked status counts too), with or without a
+  // due date; overdue = open and past due, blocked ones included. Same rules as task-stats and Project Health.
+  const tasks = projects.flatMap((p) => (p.workItems ?? []).map((task) => ({ p, task })));
+  const blocked = tasks.filter(({ task }) => task.category === 'blocked');
+  const overdue = tasks.filter(({ task }) => !task.done && task.dueDate && task.dueDate < today);
+  const attention = [...blocked, ...overdue.filter(({ task }) => task.category !== 'blocked')].slice(0, 2);
+  // The counts come from the server (no 200-task limit); the lists above only fill the cards' text.
+  const total = (pick: (s: TaskStats) => number, fallback: number) =>
+    projects.every((p) => p.taskStats) ? projects.reduce((n, p) => n + pick(p.taskStats!), 0) : fallback;
+  const blockedCount = total((s) => s.blocked, blocked.length);
+  const overdueCount = total((s) => s.overdue, overdue.length);
   const external = projects.filter(isExternal).length;
+  // FE-58: "active" is the project's own status, not whether a status report was published.
+  const active = projects.filter((p) => p.status === 'active').length;
   const upcoming = projects
     .flatMap((p) => p.milestones.filter((m) => m.state !== 'done' && m.dueDate >= today).map((m) => ({ p, m })))
     .sort((a, b) => a.m.dueDate.localeCompare(b.m.dueDate))
@@ -45,19 +56,19 @@ export function AmHomePage() {
         <div className="cx-card cx-stat">
           <div className="cx-l">{t('Active projects')}</div>
           <Icon name="layers" className="cx-ico cx-stat-ico cx-blue" strokeWidth={1.5} />
-          <div className="cx-n">{projects.filter((p) => p.progress !== null).length}</div>
-          <div className="cx-s">{t('Projects with published progress')}</div>
+          <div className="cx-n">{active}</div>
+          <div className="cx-s">{t('Projects in progress')}</div>
         </div>
         <div className="cx-card cx-stat">
           <div className="cx-l">{t('Blocked tasks')}</div>
           <Icon name="ban" className="cx-ico cx-stat-ico cx-orange" strokeWidth={1.5} />
-          <div className="cx-n">{blocked.length}</div>
+          <div className="cx-n">{blockedCount}</div>
           <div className="cx-s">{blocked[0] ? blocked[0].task.title : t('Nothing blocked')}</div>
         </div>
         <div className="cx-card cx-stat">
           <div className="cx-l">{t('Overdue tasks')}</div>
           <Icon name="clock" className="cx-ico cx-stat-ico cx-red" />
-          <div className="cx-n">{overdue.length}</div>
+          <div className="cx-n">{overdueCount}</div>
           <div className="cx-s">{t('Open tasks past due · {date}', { date: dayMonth(lang, today) })}</div>
         </div>
       </section>
@@ -69,6 +80,7 @@ export function AmHomePage() {
       <section className="cx-proj-grid">
         {projects.map((p) => {
           const next = nextMilestone(p, today);
+          const completion = p.taskStats?.progress_percent ?? null;
           return (
             <article className="cx-card cx-pcard" key={p.id}>
               <div className="cx-hd">
@@ -80,12 +92,12 @@ export function AmHomePage() {
               </div>
               <div className="cx-tags">
                 <span className="cx-tag">{t(isExternal(p) ? 'External' : 'Internal')}</span>
-                <span className="cx-tag">{t(p.progress === null ? 'Planning' : 'Active')}</span>
+                <span className="cx-tag">{t(p.status ? STATUS_LABEL[p.status] : 'Planned')}</span>
                 <span className={`cx-tag cx-${p.health ?? 'none'}`}>{t(HEALTH_LABEL[p.health ?? 'none'])}</span>
               </div>
-              <div className="cx-prow"><span>{t('Task completion')}</span><b>{p.progress ?? '–'}{p.progress !== null && '%'}</b></div>
-              <div className="cx-bar" role="progressbar" aria-valuenow={p.progress ?? undefined} aria-valuemin={0} aria-valuemax={100}>
-                <i style={{ width: `${p.progress ?? 0}%` }} />
+              <div className="cx-prow"><span>{t('Task completion')}</span><b>{completion ?? '–'}{completion !== null && '%'}</b></div>
+              <div className="cx-bar" role="progressbar" aria-valuenow={completion ?? undefined} aria-valuemin={0} aria-valuemax={100}>
+                <i style={{ width: `${completion ?? 0}%` }} />
               </div>
               <p className="cx-note">{p.note ? t(p.note) : next ? t('Next milestone: {name}', { name: next.name }) : t('No eligible tasks planned yet')}</p>
               <p className="cx-due">{p.dueDate ? t('Due {date}', { date: longDate(lang, p.dueDate) }) : t('Dates to be planned')}</p>
@@ -100,7 +112,7 @@ export function AmHomePage() {
           {attention.map(({ p, task }) => (
             <div className="cx-upd" key={`${p.id}-${task.id}`}>
               <div className="cx-t">{task.title}</div>
-              <div className="cx-s">{t(task.status === 'Blocked' ? 'Blocked' : 'Overdue')} · {p.name} · {t('Due {date}', { date: dayMonth(lang, task.dueDate) })}</div>
+              <div className="cx-s">{t(task.category === 'blocked' ? 'Blocked' : 'Overdue')} · {p.name} · {task.dueDate ? t('Due {date}', { date: dayMonth(lang, task.dueDate) }) : t('No due date')}</div>
             </div>
           ))}
           {!attention.length && <div className="cx-s">{t('Nothing needs attention')}</div>}

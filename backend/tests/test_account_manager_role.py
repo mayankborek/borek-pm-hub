@@ -75,14 +75,14 @@ async def test_account_manager_changes_only_the_status_of_their_clients_projects
         url, headers=headers, json={"version": version, "status": "active", "name": "x"}
     )
     assert both.status_code == 403
-    # another client's project or an internal one: not even visible
-    for project in (world.unserved, world.internal):
+    # another client's project: not even visible; an internal one: read only
+    for project, code in ((world.unserved, 404), (world.internal, 403)):
         response = await client.patch(
             f"{PROJECTS}/{project.id}",
             headers=headers,
             json={"version": project.version, "status": "on_hold"},
         )
-        assert response.status_code == 404
+        assert response.status_code == code
 
 
 async def test_developer_member_cannot_change_project_status(
@@ -105,7 +105,10 @@ async def test_account_manager_joins_a_project_works_on_own_tasks_and_sees_them_
     client: httpx.AsyncClient, world: World
 ) -> None:
     url = f"{PROJECTS}/{world.internal.id}"
-    assert (await client.get(url, headers=as_user(world.am))).status_code == 404
+    # every internal project is readable, but creating tasks needs membership
+    assert (await client.get(url, headers=as_user(world.am))).status_code == 200
+    before = await client.post(f"{url}/tasks", headers=as_user(world.am), json={"title": "x"})
+    assert before.status_code == 403
 
     picker = await client.get("/api/v1/users", headers=as_user(world.pm))
     assert str(world.am.id) in [u["id"] for u in picker.json()["items"]]
@@ -174,3 +177,64 @@ async def test_account_manager_is_never_project_lead(
     )
     assert promote.status_code == 422
     assert promote.json()["error"]["details"][0]["issue"] == "account_manager_cannot_lead"
+
+
+async def test_account_manager_reads_every_internal_project_without_changing_it(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    """Mayank 11.12.2026: Account Managers see every internal project (overview, reports,
+    stakeholders, change requests), read only; their clients' projects stay as they were."""
+    headers = as_user(world.am)
+    codes = {p["code"] for p in (await client.get(PROJECTS, headers=headers)).json()["items"]}
+    assert codes == {"SRV", "INT"}
+    url = f"{PROJECTS}/{world.internal.id}"
+    for path in (
+        url,
+        f"{url}/task-stats",
+        f"{url}/reports",
+        f"{url}/stakeholders",
+        f"{url}/status-reports",
+        f"{url}/change-requests",
+    ):
+        response = await client.get(path, headers=headers)
+        assert response.status_code == 200, (path, response.text)
+    for method, path, body in (
+        ("POST", f"{url}/stakeholders", {"name": "Dana"}),
+        ("POST", f"{url}/reports", {"kind": "other", "title": "t", "summary": "s"}),
+        ("POST", f"{url}/members", {"user_id": str(world.dev.id)}),
+        ("GET", f"{url}/finance", None),
+    ):
+        response = await client.request(method, path, headers=headers, json=body)
+        assert response.status_code == 403, (method, path, response.text)
+    # their client's project: still writable
+    served = f"{PROJECTS}/{world.served.id}/stakeholders"
+    added = await client.post(served, headers=headers, json={"name": "Dana"})
+    assert added.status_code == 201, added.text
+    # the portfolio (money) stays on their clients' projects
+    portfolio = (await client.get("/api/v1/portfolio", headers=headers)).json()
+    assert [p["code"] for p in portfolio["items"]] == ["SRV"]
+
+
+async def test_reports_shared_with_the_account_manager_are_readable_on_internal_projects(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    url = f"{PROJECTS}/{world.internal.id}/reports"
+    made = await client.post(
+        url,
+        headers=as_user(world.pm),
+        json={"kind": "other", "title": "Internal review", "summary": "All fine."},
+    )
+    assert made.status_code == 201, made.text
+    report = made.json()
+    headers = as_user(world.am)
+    assert (await client.get(url, headers=headers)).json()["total"] == 0
+    shared = await client.post(
+        f"{url}/{report['id']}/share",
+        headers=as_user(world.pm),
+        json={"audiences": ["account_manager"], "version": report["version"]},
+    )
+    assert shared.status_code == 200, shared.text
+    listed = (await client.get(url, headers=headers)).json()
+    assert [r["id"] for r in listed["items"]] == [report["id"]]
+    one = await client.get(f"{url}/{report['id']}", headers=headers)
+    assert one.status_code == 200

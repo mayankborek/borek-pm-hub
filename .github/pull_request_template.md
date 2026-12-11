@@ -1,15 +1,11 @@
-## Jira ticket
-<!-- Key of the ticket, e.g. PT-19 -->
-
 ## What changed
 <!-- Short summary of the change and why -->
 
 ## How to test
 <!-- Steps or commands a reviewer can run -->
 
-## Branch and commits
+## Branch
 - [ ] Branch is named `<type>/short-description` (feature, fix, chore) and was cut from `dev`
-- [ ] Every commit message starts with the key, e.g. `PT-19: add login form`
 - [ ] I did not push this work straight to `dev` or `main`
 
 ## Backend area (Mayank's)

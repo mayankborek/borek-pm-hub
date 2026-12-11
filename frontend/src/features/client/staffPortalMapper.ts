@@ -1,4 +1,6 @@
 import { translate } from '@/shared/prefs/translate';
+import type { TaskStats } from '@/features/projects/taskStatsApi';
+import type { ProjectStatus } from '@/features/projects/types';
 import { CR_UPDATE } from './portalMapper';
 import type {
   ChangeRequestStatus,
@@ -23,7 +25,7 @@ interface ApiProject {
   id: string;
   code: string;
   name: string;
-  status: string;
+  status: ProjectStatus;
   type: 'internal' | 'external';
   category: string | null;
   start_date: string | null;
@@ -70,7 +72,7 @@ interface ApiStakeholder {
   email: string | null;
   phone: string | null;
 }
-interface ApiTask {
+export interface ApiTask {
   id: string;
   key: string;
   title: string;
@@ -81,6 +83,19 @@ interface ApiTask {
 }
 
 type Get = <T>(path: string) => Promise<T>;
+
+/** A staff task as the portal's task screens show it. */
+export const toWorkItem = (t: ApiTask): WorkItem => ({
+  id: t.id,
+  ref: t.key,
+  title: t.title,
+  status: t.status.name,
+  done: t.status.category === 'done',
+  category: t.status.category,
+  priority: t.priority,
+  dueDate: t.due_date,
+  assignee: t.assignee?.name ?? null,
+});
 
 const HEALTH: Record<ApiReport['rag'], ClientHealth> = { green: 'on_track', amber: 'at_risk', red: 'off_track' };
 const PM_ROLE = 'Project Manager';
@@ -100,7 +115,7 @@ const softly = async <T>(get: Get, path: string, fallback: T): Promise<T> => {
 
 async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
   const base = `/projects/${p.id}`;
-  const [detail, reports, milestones, crs, stakeholders, requirements, tasks] = await Promise.all([
+  const [detail, reports, milestones, crs, stakeholders, requirements, tasks, taskStats] = await Promise.all([
     softly(get, base, { members: [] as ApiMember[] }),
     softly(get, `${base}/status-reports?state=published&page_size=${MAX_PAGE_SIZE}`, { items: [] as ApiReport[] }),
     softly(get, `${base}/milestones`, [] as ApiMilestone[]),
@@ -108,6 +123,8 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
     softly(get, `${base}/stakeholders`, [] as ApiStakeholder[]),
     softly(get, `${base}/requirements`, { counts: {} as Record<string, number> }),
     withTasks ? softly(get, `${base}/tasks?page_size=${MAX_PAGE_SIZE}`, { items: [] as ApiTask[] }) : Promise.resolve({ items: [] as ApiTask[] }),
+    // Exact counts for the Account Manager's cards (the task list above stops at 200 tasks).
+    withTasks ? softly<TaskStats | null>(get, `${base}/task-stats`, null) : Promise.resolve(null),
   ]);
 
   const published = reports.items
@@ -123,6 +140,7 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
     name: p.name,
     category: p.category ?? '',
     organisation: p.client_organisation?.name,
+    internal: p.type === 'internal',
     startDate: p.start_date,
     dueDate: p.target_end_date,
     clientActions: requirements.counts.awaiting_acceptance ?? 0,
@@ -158,20 +176,10 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
     tasks: tasks.items
       .filter((t) => t.due_date && t.status.category !== 'done')
       .map((t): ProjectTask => ({ id: t.id, ref: t.key, title: t.title, status: t.status.name, dueDate: t.due_date! })),
-    workItems: tasks.items.map(
-      (t): WorkItem => ({
-        id: t.id,
-        ref: t.key,
-        title: t.title,
-        status: t.status.name,
-        done: t.status.category === 'done',
-        category: t.status.category,
-        priority: t.priority,
-        dueDate: t.due_date,
-        assignee: t.assignee?.name ?? null,
-      }),
-    ),
+    workItems: tasks.items.map(toWorkItem),
     teamSize: detail.members.length,
+    status: p.status,
+    taskStats,
     changeRequests: crs.items.map((c) => ({ ref: c.code, title: c.title, status: c.status })),
     reports: published.map(
       (r): ClientReport => ({
@@ -199,17 +207,18 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
   return { project, updates };
 }
 
-/** The portfolio the role may read: external projects with a client, each assembled in parallel. */
+/** The portfolio the role may read, each project assembled in parallel. */
 export async function fetchStaffPortal(get: Get, role: 'account_manager' | 'manager'): Promise<ClientPortalData> {
-  // A Manager sees every project (internal and cancelled too); an Account Manager only their clients' live ones.
+  // A Manager sees every project (internal and cancelled too). An Account Manager their clients' live projects
+  // and every live internal project (read only, Mayank 11.12.2026).
   const all = role === 'manager';
-  const list = await get<{ items: ApiProject[] }>(`/projects?${all ? '' : 'type=external&'}page_size=${MAX_PAGE_SIZE}`);
-  const external = all
+  const list = await get<{ items: ApiProject[] }>(`/projects?page_size=${MAX_PAGE_SIZE}`);
+  const shown = all
     ? list.items
-    : list.items.filter((p) => p.type === 'external' && p.client_organisation && p.status !== 'cancelled');
-  const built = await Promise.all(external.map((p) => projectOf(get, p, role === 'account_manager')));
+    : list.items.filter((p) => p.status !== 'cancelled' && (p.type === 'internal' || p.client_organisation));
+  const built = await Promise.all(shown.map((p) => projectOf(get, p, role === 'account_manager')));
 
-  const organisations = [...new Set(external.flatMap((p) => (p.client_organisation ? [p.client_organisation.name] : [])))];
+  const organisations = [...new Set(shown.flatMap((p) => (p.client_organisation ? [p.client_organisation.name] : [])))];
   return {
     today: new Date().toISOString().slice(0, 10),
     // An Account Manager looks after one client; a Manager sees many, so each project names its own.

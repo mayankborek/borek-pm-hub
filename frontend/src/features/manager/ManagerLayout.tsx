@@ -23,11 +23,12 @@ function titleFor(pathname: string) {
   if (/^\/manager\/projects\/[^/]+\/reports\/[^/]+\/?$/.test(pathname)) return 'Report details';
   if (/^\/manager\/projects\/[^/]+\/reports\/?$/.test(pathname)) return 'Reports';
   if (/^\/manager\/projects\/[^/]+\/stakeholders\/?$/.test(pathname)) return 'Stakeholders';
+  if (/^\/manager\/projects\/[^/]+\/board\/?$/.test(pathname)) return 'Board';
   if (/^\/manager\/projects\/[^/]+\/change-requests\/?$/.test(pathname)) return 'Change Requests';
   return 'Projects';
 }
 
-/** Manager shell (borek_screens.html): sidebar (Dashboard, Projects, Team), titled top bar with bell and the signed-in user. */
+/** Manager shell (borek_screens.html): sidebar (Dashboard, Team, Project Health, Change Requests; the project list opens from the Dashboard's "View all projects"), titled top bar with bell and the signed-in user. */
 export function ManagerLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -43,7 +44,6 @@ export function ManagerLayout() {
           </Link>
           <nav className="nav" aria-label={t('Main')}>
             <NavLink to={paths.managerHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
-            <NavLink to={paths.managerProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
             <NavLink to={paths.managerTeam} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Team')}</NavLink>
             <NavLink to={paths.managerPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project Health')}</NavLink>
             <NavLink to={paths.managerAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>

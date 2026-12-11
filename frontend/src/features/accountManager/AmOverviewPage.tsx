@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { nextMilestone } from '@/features/client/clientPortalApi';
 import { useProjectContext } from '@/features/client/ClientProjectLayout';
-import { PRIORITIES, PRIORITY_COLOR, PRIORITY_ICON, PRIORITY_LABEL, statusColor, statusNames } from './amWork';
+import { PRIORITY_COLOR, PRIORITY_ICON, PRIORITY_LABEL, statusColor } from './amWork';
+import { overviewFigures, useTaskStats } from '@/features/projects/taskStatsApi';
+import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { dateText } from './amUi';
 import '@/features/projects/projects.css';
 
 const BAR_AREA = 184;
-const WEEK = 7 * 86_400_000;
 
 /** Project overview, laid out like the PM Overview: metrics, next milestone and blockers, tasks by status and priority. */
 export function AmOverviewPage() {
@@ -18,36 +19,22 @@ export function AmOverviewPage() {
   const [showDone, setShowDone] = useState(false);
   const next = nextMilestone(project, today);
 
-  const stats = useMemo(() => {
-    const work = project.workItems ?? [];
-    const done = work.filter((w) => w.done).length;
-    const open = work.filter((w) => !w.done);
-    const weekEnd = new Date(Date.parse(today) + WEEK).toISOString().slice(0, 10);
-    const slices = statusNames(work).map((name) => ({ name, count: work.filter((w) => w.status === name).length }));
-    const byPriority = PRIORITIES.map((p) => ({ key: p, count: work.filter((w) => w.priority === p).length }));
-    return {
-      total: work.length,
-      done,
-      open: open.length,
-      percent: work.length ? Math.round((done / work.length) * 100) : 0,
-      due: open.filter((w) => w.dueDate && w.dueDate >= today && w.dueDate < weekEnd).length,
-      blocked: open.filter((w) => w.status === 'Blocked').length,
-      slices,
-      byPriority,
-      maxPriority: Math.max(5, ...byPriority.map((p) => p.count)),
-    };
-  }, [project, today]);
+  // FE-60: counts come from the server (GET task-stats): blocked = the blocked status category, no 200-task limit.
+  const statsQuery = useTaskStats(project.id);
+  if (statsQuery.isError) return <ErrorState title="We couldn’t load the task figures" onRetry={() => void statsQuery.refetch()} />;
+  if (!statsQuery.data) return <LoadingState />;
+  const stats = { ...overviewFigures(statsQuery.data), maxPriority: Math.max(5, ...statsQuery.data.by_priority.map((p) => p.count)) };
 
   const metrics = [
     { label: t('Open tasks'), value: stats.open, note: t('{n} due this week', { n: stats.due }) },
     { label: t('Progress'), value: `${stats.percent}%`, note: t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
     { label: t('Completed'), value: stats.done, note: t('Completed tasks') },
-    { label: t('Team members'), value: project.teamSize ?? '—', note: t('Assigned to this project') },
+    { label: t('Team members'), value: statsQuery.data.team_members, note: t('Assigned to this project') },
   ];
   const axisMax = Math.ceil(stats.maxPriority / 5) * 5;
   const ticks = [axisMax, (axisMax * 2) / 3, axisMax / 3, 0].map(Math.round);
-  const visible = stats.slices.filter((s) => showDone || s.name !== 'Done');
-  const activeTotal = stats.slices.filter((s) => s.name !== 'Done').reduce((n, s) => n + s.count, 0);
+  const visible = stats.slices.filter((s) => showDone || !s.done);
+  const activeTotal = stats.slices.filter((s) => !s.done).reduce((n, s) => n + s.count, 0);
   const barMax = Math.max(1, ...visible.map((s) => s.count));
 
   return (
@@ -84,7 +71,7 @@ export function AmOverviewPage() {
               </>
             )}
           </div>
-          {stats.blocked > 0 && <Link to={paths.amBoard(project.id)}>{t('Review blocker')}</Link>}
+          {stats.blocked > 0 && <Link to={paths.amPortfolioHealth}>{t('Review blocker')}</Link>}
         </section>
       </div>
 

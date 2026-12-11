@@ -97,7 +97,7 @@ export function AmTasksPage() {
             <tbody>
               {shown.map((w) => (
                 <tr key={w.id}>
-                  <td><Link to={paths.amBoard(w.projectId)} className="wk-title">{w.ref} · {w.title} · {w.project}</Link></td>
+                  <td><Link to={paths.amProject(w.projectId)} className="wk-title">{w.ref} · {w.title} · {w.project}</Link></td>
                   <td><StatusText status={w.status} /></td>
                   <td className="muted">{w.dueDate ? paddedDate(lang, w.dueDate) : '–'}</td>
                   <td><PriorityMark priority={w.priority} /></td>

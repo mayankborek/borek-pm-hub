@@ -73,6 +73,7 @@ export const paths = {
   managerProject: (id: string) => `/manager/projects/${id}`,
   /** Milestones of a project live on Project Health, with that project opened. */
   managerMilestones: (id: string) => `/manager/portfolio-health?project=${id}`,
+  managerBoard: (id: string) => `/manager/projects/${id}/board`,
   managerReports: (id: string) => `/manager/projects/${id}/reports`,
   managerReport: (id: string, reportId: string) => `/manager/projects/${id}/reports/${reportId}`,
   managerChangeRequests: (id: string) => `/manager/projects/${id}/change-requests`,
@@ -90,8 +91,8 @@ export const paths = {
   amPortfolioHealth: '/account-manager/portfolio-health',
   amAllChangeRequests: '/account-manager/change-requests',
   amBacklog: (id: string) => `/account-manager/projects/${id}/backlog`,
-  amBoard: (id: string) => `/account-manager/projects/${id}/board`,
   amChangeRequests: (id: string) => `/account-manager/projects/${id}/change-requests`,
+  amChangeRequest: (id: string, requestId: string) => `/account-manager/projects/${id}/change-requests/${requestId}`,
   amMilestones: (id: string) => `/account-manager/portfolio-health?project=${id}`,
   amReports: (id: string) => `/account-manager/projects/${id}/reports`,
   amReport: (id: string, reportId: string) => `/account-manager/projects/${id}/reports/${reportId}`,

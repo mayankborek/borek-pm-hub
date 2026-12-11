@@ -411,6 +411,14 @@ async def test_settings_per_role_and_muting(client: httpx.AsyncClient, world: Wo
     assert settings_for(manager) == (
         *[s["key"] for s in staff["settings"]],
         "attention_items",  # Managers only (BE-04)
+        "project_blockers",  # Managers and Account Managers (Mayank 11.12.2026)
+    )
+    account_manager = User(
+        name="A", email="a@x", global_role=GlobalRole.ACCOUNT_MANAGER.value, is_active=True
+    )
+    assert settings_for(account_manager) == (
+        *[s["key"] for s in staff["settings"]],
+        "project_blockers",
     )
     assert [s["key"] for s in clients["settings"]] == [
         "change_requests",

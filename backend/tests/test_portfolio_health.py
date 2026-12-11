@@ -276,3 +276,71 @@ async def test_archived_project_is_read_only(
     )
     assert put.status_code == 409
     assert put.json()["error"]["code"] == "PROJECT_ARCHIVED"
+
+
+async def test_raising_a_blocker_notifies_managers_and_the_clients_account_manager(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    """Mayank 11.12.2026: a blocker or "to discuss" set or changed by the lead PM reaches every
+    Manager and the client's Account Managers; clearing or resolving it, or saving it unchanged,
+    does not."""
+    from app.notifications.models import Notification
+
+    async def received() -> dict[object, list[dict[str, object]]]:
+        rows = await session.scalars(
+            select(Notification).where(Notification.type == "status_board.blocker_raised")
+        )
+        out: dict[object, list[dict[str, object]]] = {}
+        for n in rows:
+            out.setdefault(n.recipient_id, []).append(n.params)
+        return out
+
+    headers = as_user(world.lead)
+    saved = await client.patch(
+        _blocker_url(world),
+        headers=headers,
+        json={"version": 0, "blocker_status": "blocker", "blocker_note": "No test server"},
+    )
+    assert saved.status_code == 200, saved.text
+    first = await received()
+    assert set(first) == {world.manager.id, world.am.id}
+    assert first[world.am.id] == [
+        {
+            "code": "HLT",
+            "name": world.project.name,
+            "blocker_status": "blocker",
+            "note": "No test server",
+        }
+    ]
+
+    # the same values again (a confirmation), then resolved: nobody hears
+    for version, body in (
+        (1, {"blocker_status": "blocker", "blocker_note": "No test server"}),
+        (2, {"blocker_status": "resolved"}),
+    ):
+        again = await client.patch(
+            _blocker_url(world), headers=headers, json={"version": version, **body}
+        )
+        assert again.status_code == 200, again.text
+    assert {k: len(v) for k, v in (await received()).items()} == {
+        world.manager.id: 1,
+        world.am.id: 1,
+    }
+
+    # muted: the Manager switched the setting off
+    muted = await client.put(
+        "/api/v1/me/notification-settings",
+        headers=as_user(world.manager),
+        json={"settings": {"project_blockers": False}},
+    )
+    assert muted.status_code == 200, muted.text
+    raised = await client.patch(
+        _blocker_url(world),
+        headers=headers,
+        json={"version": 3, "blocker_status": "to_discuss", "blocker_note": "Budget"},
+    )
+    assert raised.status_code == 200, raised.text
+    assert {k: len(v) for k, v in (await received()).items()} == {
+        world.manager.id: 1,
+        world.am.id: 2,
+    }

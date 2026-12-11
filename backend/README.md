@@ -50,7 +50,10 @@ flowchart LR
 | `app/project_reports/` | Generated reports: generate, preview, share in the app, PDF (`/projects/{id}/reports`, client `/client/projects/{id}/shared-reports`) |
 | `app/reporting/` | Status reports (draft, published, PDF) and stakeholders (incl. RACI) |
 | `app/client/` | The client portal (`/client/...`): published data of the client's own projects only |
-| `app/manager/`, `app/portfolio/`, `app/capacity/` | Manager dashboard, project overview, delivery cards (next action), workload, capacity, reservations |
+| `app/manager/`, `app/portfolio/`, `app/capacity/` | Manager dashboard, project overview, delivery cards (next action), workload, capacity (planned from active tasks; reservations are stored but not counted) |
+| `app/portfolio_health/`, `app/attention/` | Project Health: per-project verdict, status board (client status, team and blockers), roadmap, blocked tasks, PDF; attention items for management |
+| `app/access_policy/` | Role permission matrix and per-person project switches (administrator) |
+| `app/health/` | `/health` (liveness) and `/ready` (database probe) |
 | `app/notifications/` | In-app notifications, settings, 90-day cleanup |
 | `app/picklists/` | Dropdown values the administrator edits; workflow values shown as protected |
 | `app/admin/`, `app/organisations/`, `app/audit/`, `app/finance/`, `app/dashboard/` | Users and invites, client organisations and contacts, audit log, budget, PM dashboard |
@@ -174,7 +177,7 @@ docker compose up --build
 | Mode | What it is | Where |
 |---|---|---|
 | `dev` | Pick a seeded user; no password (header `X-Dev-User-Id`). | Local only. The app refuses to start with it when `ENVIRONMENT=production`. |
-| `local` | Email + password. `POST /auth/login` returns a bearer token (Argon2 hashes, 5 wrong passwords lock the account for 15 minutes). Needs `SECRET_KEY` (32+ characters). | Staging, pilot, and for people outside the Microsoft tenant. |
+| `local` | Email + password. `POST /auth/login` returns a bearer token (Argon2 hashes, 15 wrong passwords in a row lock the account for 15 minutes). Needs `SECRET_KEY` (32+ characters). | Staging, pilot, and for people outside the Microsoft tenant. |
 | `entra` | Microsoft sign-in for Borek staff plus email + password for everyone else (clients, outside people, break-glass admin). Needs `ENTRA_TENANT_ID`, `ENTRA_API_CLIENT_ID`, `ENTRA_SPA_CLIENT_ID` and `SECRET_KEY`; see architecture doc 6.2. | Dev site, then live. |
 
 **QA accounts (one Manager, one PM, one developer).** Set `BOOTSTRAP_MANAGER_PASSWORD`,

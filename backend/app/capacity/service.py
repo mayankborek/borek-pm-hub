@@ -1,10 +1,14 @@
 """Team capacity and workload (Manager Role Guide, section 8 and Capacity 1-7).
 
-Capacity: a reservation's weekly hours are spread evenly over the person's working days and
-counted only on the dates it covers (inclusive). Available hours are the scheduled hours on the
-same dates. Percentages are reserved / available x 100, classified on the unrounded total:
-below 80 available, 80-100 near capacity, above 100 overallocated; no available hours =
-unavailable, or conflict when something is booked anyway. Workload never feeds capacity.
+Capacity (Mayank 11.12.2026, replaces the reservations of 23.11): built from the person's
+active tasks (status category to do, in progress or blocked; open projects only) that have a
+start date, a due date and an estimate. A task's estimate is spread evenly over the person's
+working days from its start to its due date (inclusive). Backlog tasks and active tasks without
+dates or estimate are not planned and only counted (`unplanned_tasks`). Reservations are still
+stored but no longer counted. Available hours are the scheduled hours on the same dates.
+Percentages are booked / available x 100, classified on the unrounded total: below 80
+available, 80-100 near capacity, above 100 overallocated; no available hours = unavailable, or
+conflict when something is booked anyway.
 
 Workload: open tasks (not done) of active projects per assignee, overdue ones, and the
 estimates of open tasks in person-days (the workspace day length).
@@ -61,6 +65,12 @@ NEAR = 80.0
 OVER = 100.0
 LOOKAHEAD_DAYS = 366
 CLOSED_PROJECTS = (ProjectStatus.COMPLETED.value, ProjectStatus.CANCELLED.value)
+# Tasks that count for capacity: being worked on now (Mayank 11.12.2026). Not backlog, not done.
+ACTIVE_CATEGORIES = (
+    StatusCategory.TODO.value,
+    StatusCategory.IN_PROGRESS.value,
+    StatusCategory.BLOCKED.value,
+)
 
 
 def today() -> date:
@@ -507,6 +517,33 @@ def _weeks(
     return out
 
 
+def _plannable(task: Task) -> bool:
+    return (
+        task.start_date is not None
+        and task.due_date is not None
+        and task.estimate_value is not None
+        and bool(task.estimate_unit)
+        and task.start_date <= task.due_date
+    )
+
+
+def _task_booking(task: Task, plan: _Plan, workspace: ScheduleOut) -> _Booking | None:
+    """The task's estimate spread over the person's working days from start to due date; None
+    when that stretch has no working day (it cannot be planned)."""
+    assert task.start_date is not None and task.due_date is not None
+    assert task.estimate_value is not None and task.estimate_unit is not None
+    days = sum(1 for d in _days(task.start_date, task.due_date) if plan.working(d))
+    if days == 0:
+        return None
+    hours = _hours(
+        task.estimate_value,
+        task.estimate_unit,
+        len(workspace.working_days),
+        workspace.hours_per_day,
+    )
+    return _Booking(task.project_id, task.start_date, task.due_date, hours / days)
+
+
 async def capacity(session: AsyncSession, start: date, weeks: int) -> CapacityOut:
     now = today()
     end = start + timedelta(days=7 * weeks - 1)
@@ -520,45 +557,46 @@ async def capacity(session: AsyncSession, start: date, weeks: int) -> CapacityOu
         )
     )
     schedules = await schedules_for(session, [u.id for u in people])
-    rows = list(
-        await session.scalars(
-            select(Reservation)
-            .join(Project, Project.id == Reservation.project_id)
+    workspace = await workspace_schedule(session)
+    tasks = (
+        await session.execute(
+            select(Task, Project)
+            .join(Project, Project.id == Task.project_id)
+            .join(WorkflowStatus, WorkflowStatus.id == Task.status_id)
             .where(
-                Reservation.archived_at.is_(None),
+                Task.archived_at.is_(None),
                 Project.archived_at.is_(None),
-                Reservation.user_id.in_([u.id for u in people]),
-                Reservation.end_date >= horizon_start,
-                Reservation.start_date <= horizon_end,
+                Project.status.not_in(CLOSED_PROJECTS),
+                WorkflowStatus.category.in_(ACTIVE_CATEGORIES),
+                Task.assignee_id.in_([u.id for u in people]),
             )
         )
-    )
-    projects = (
-        {
-            p.id: p
-            for p in await session.scalars(
-                select(Project).where(Project.id.in_({r.project_id for r in rows}))
-            )
-        }
-        if rows
-        else {}
-    )
-    by_person: dict[uuid.UUID, list[Reservation]] = defaultdict(list)
-    for r in rows:
-        by_person[r.user_id].append(r)
+    ).all()
+    projects: dict[uuid.UUID, Project] = {}
+    by_person: dict[uuid.UUID, list[Task]] = defaultdict(list)
+    unplanned: dict[uuid.UUID, int] = defaultdict(int)
+    for task, project in tasks:
+        assert task.assignee_id is not None
+        if not _plannable(task):
+            unplanned[task.assignee_id] += 1
+            continue
+        assert task.start_date is not None and task.due_date is not None
+        if task.due_date < horizon_start or task.start_date > horizon_end:
+            continue
+        projects[project.id] = project
+        by_person[task.assignee_id].append(task)
     three_months = add_months(now, 3)
     out: list[PersonCapacity] = []
     within: list[bool] = []  # free on some working day in the next 3 months, per person
     for user in people:
         schedule = schedules[user.id]
-        n_days = len(schedule.working_days)
-        plan = _Plan(
-            schedule,
-            [
-                _Booking(r.project_id, r.start_date, r.end_date, float(r.hours_per_week) / n_days)
-                for r in by_person[user.id]
-            ],
-        )
+        plan = _Plan(schedule, [])
+        for task in by_person[user.id]:
+            booking = _task_booking(task, plan, workspace)
+            if booking is None:
+                unplanned[user.id] += 1
+            else:
+                plan.bookings.append(booking)
         next_free = next(
             (d for d in _days(now, now + timedelta(days=LOOKAHEAD_DAYS)) if plan.free(d)), None
         )
@@ -577,6 +615,7 @@ async def capacity(session: AsyncSession, start: date, weeks: int) -> CapacityOu
                 has_engagements=any(b.start <= end and b.end >= start for b in plan.bookings),
                 segments=_segments(plan, start, end, projects),
                 weeks=_weeks(plan, start, end, projects),
+                unplanned_tasks=unplanned[user.id],
             )
         )
         within.append(any(plan.free(d) for d in _days(now, three_months)))

@@ -270,8 +270,11 @@ async def test_rows_worst_first_in_each_roles_scope(
     assert [row["code"] for row in body["projects"]] == ["RED", "AMB", "FOR", "OKK", "DON"]
     lead = await call(client, world.lead, "GET", URL)
     assert [row["code"] for row in lead["projects"]] == ["RED", "AMB", "OKK", "DON"]
+    # Account Manager: their client's project (RED) and every internal one (Mayank 11.12.2026)
     am = await call(client, world.am, "GET", URL)
-    assert [row["code"] for row in am["projects"]] == ["RED"]
+    assert [row["code"] for row in am["projects"]] == [row["code"] for row in body["projects"]]
+    am_external = await call(client, world.am, "GET", f"{URL}?type=external")
+    assert [row["code"] for row in am_external["projects"]] == ["RED"]
     external = await call(client, world.manager, "GET", f"{URL}?type=external")
     assert [row["code"] for row in external["projects"]] == ["RED"]
     for user in (world.dev,):
@@ -311,10 +314,35 @@ async def test_each_row_explains_its_verdict(client: httpx.AsyncClient, world: W
 
     assert rows["OKK"]["health"] == {"level": "on_track", "reasons": []}
     assert rows["DON"]["health"] == {"level": "on_track", "reasons": []}
-    assert {r["code"] for r in rows["FOR"]["health"]["reasons"]} == {
-        "client_status_stale",
-        "blocker_status_stale",
-    }
+    # FOR is internal: no client, so only its never-saved blocker part is stale
+    assert [r["code"] for r in rows["FOR"]["health"]["reasons"]] == ["blocker_status_stale"]
+    assert rows["FOR"]["client"]["stale"] is False
+
+
+async def test_internal_projects_have_no_client_part(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    """Rina 10.12: internal projects counted as stale forever (no client to update). The client
+    part of an internal project is never stale and a saved "at risk" does not count."""
+    okk = by_code(await call(client, world.lead, "GET", URL))["OKK"]
+    await call(
+        client,
+        world.lead,
+        "PUT",
+        f"{API}/projects/{world.okk.id}/client-status",
+        {"version": okk["board_version"], "client_status": "at_risk"},
+    )
+    body = await call(client, world.manager, "GET", URL)
+    rows = by_code(body)
+    assert rows["OKK"]["client"]["status"] == "at_risk"  # stored as sent, but ignored
+    assert rows["OKK"]["health"] == {"level": "on_track", "reasons": []}
+    assert body["summary"]["client_at_risk"] == 1  # RED (external) only
+
+    board = f"{API}/projects/{world.foreign.id}"
+    internal = await call(client, world.manager, "GET", f"{board}/client-status")
+    assert (internal["version"], internal["updated_by"], internal["stale"]) == (0, None, False)
+    team = await call(client, world.manager, "GET", f"{board}/team-blocker")
+    assert team["stale"] is True
 
 
 async def test_task_counts_match_the_projects_task_stats(
@@ -345,7 +373,7 @@ async def test_summary_adds_up_the_rows(client: httpx.AsyncClient, world: World)
     assert summary["client_at_risk"] == 1
     assert (summary["blockers"], summary["to_discuss"]) == (0, 0)
     assert summary["no_developer"] == 1  # RED (active); FOR is planned, DON completed
-    assert summary["stale_boards"] == 3  # RED (blocker part), FOR, DON
+    assert summary["stale_boards"] == 3  # blocker part never saved: RED, FOR, DON
     assert summary["late_milestones"] == 1
     assert (summary["attention_items_open"], summary["change_requests_waiting"]) == (1, 1)
 
@@ -381,7 +409,7 @@ async def test_blocked_tasks_across_projects(client: httpx.AsyncClient, world: W
     one_project = await call(client, world.manager, "GET", f"{BLOCKED}?project_id={world.red.id}")
     assert [t["title"] for t in one_project["items"]] == ["Wait for logo"]
     am = await call(client, world.am, "GET", BLOCKED)
-    assert [t["title"] for t in am["items"]] == ["Wait for logo"]
+    assert [t["title"] for t in am["items"]] == ["Wait for logo", "No server"]  # AMB is internal
     paged = await call(client, world.manager, "GET", f"{BLOCKED}?page=2&page_size=1")
     assert ([t["title"] for t in paged["items"]], paged["total"]) == (["No server"], 2)
     refused = await client.get(BLOCKED, headers={HEADER: str(world.dev.id)})

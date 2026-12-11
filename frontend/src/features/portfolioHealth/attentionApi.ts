@@ -47,9 +47,14 @@ export const useAttentionItems = (projectId: string) =>
     staleTime: 15_000,
   });
 
+/** Reloads the card and the overview (its counts and verdicts include open attention items). */
 function useRefresh(projectId: string) {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: attentionKey(projectId) });
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: attentionKey(projectId) }),
+      qc.invalidateQueries({ queryKey: ['portfolio-health', 'overview'] }),
+    ]);
 }
 
 /** POST: lead PM only; 409 ATTENTION_LIMIT at 5 open + communicated. */

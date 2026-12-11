@@ -220,6 +220,8 @@ async def person_projects(session: AsyncSession, user_id: uuid.UUID) -> PersonPr
         customised = await _customised_projects(session, person)
         for project in await session.scalars(query.order_by(Project.code)):
             access = await project_access(session, person, project)
+            if not _reaches(person, access):
+                continue  # read-only access the administrator cannot switch (internal projects)
             items.append(
                 PersonProjectOut(
                     id=project.id,

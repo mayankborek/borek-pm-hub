@@ -8101,6 +8101,12 @@
             "title": "Segments",
             "type": "array"
           },
+          "unplanned_tasks": {
+            "default": 0,
+            "description": "Active tasks (to do, in progress, blocked) that are not counted because they lack a start date, due date or estimate.",
+            "title": "Unplanned Tasks",
+            "type": "integer"
+          },
           "weeks": {
             "items": {
               "$ref": "#/components/schemas/WeekOut"
@@ -19990,7 +19996,7 @@
     },
     "/api/v1/manager/capacity": {
       "get": {
-        "description": "Reservations against working schedules: per person timeline segments, weekly totals,\nproject and combined percentages, status, free-day labels and the summary cards.\n`start` defaults to Monday of this week.",
+        "description": "Active tasks (start date, due date, estimate) against working schedules; reservations no\nlonger count (Mayank 11.12.2026). Per person timeline segments, weekly totals,\nproject and combined percentages, status, free-day labels and the summary cards.\n`start` defaults to Monday of this week.",
         "operationId": "capacity_api_v1_manager_capacity_get",
         "parameters": [
           {
@@ -23518,7 +23524,7 @@
     },
     "/api/v1/projects/{project_id}/client-status": {
       "get": {
-        "description": "The client part of the board. Never saved: `unknown`, version 0, stale.",
+        "description": "The client part of the board. Never saved: `unknown`, version 0, stale. Internal\nprojects have no client: their client part is never stale.",
         "operationId": "get_client_status_api_v1_projects__project_id__client_status_get",
         "parameters": [
           {
@@ -27350,7 +27356,7 @@
     },
     "/api/v1/projects/{project_id}/stakeholders": {
       "get": {
-        "description": "Contact details, so only people who manage the register can read it.",
+        "description": "Contact details: the people who manage the register, and Account Managers on internal\nprojects (read only, Mayank 11.12.2026).",
         "operationId": "list_stakeholders_api_v1_projects__project_id__stakeholders_get",
         "parameters": [
           {

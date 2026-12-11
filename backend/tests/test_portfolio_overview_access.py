@@ -97,14 +97,16 @@ async def test_each_overview_role_gets_its_own_projects_and_not_others(
 ) -> None:
     assert await roadmap_codes(client, world.manager) == ["OTH", "OWN"]
     assert await roadmap_codes(client, world.lead) == ["OWN"]
-    assert await roadmap_codes(client, world.am_own) == ["OWN"]
+    # Account Managers: their clients' projects and every internal one (Mayank 11.12.2026)
+    assert await roadmap_codes(client, world.am_own) == ["OTH", "OWN"]
+    assert await roadmap_codes(client, world.am_other) == ["OTH"]
 
 
 async def test_overview_roles_without_projects_get_an_empty_page(
     client: httpx.AsyncClient, world: World
 ) -> None:
     # Mayank 09.12: the role may open the tab; no projects means 200 with no rows, not 403
-    for user in (world.member_pm, world.am_other):
+    for user in (world.member_pm,):
         assert await roadmap_codes(client, user) == []
         listed = await get(client, user, CHANGE_REQUESTS)
         assert listed.status_code == 200, listed.text

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/shared/api/client';
+import { publicApi } from '@/shared/api/client';
 
 export interface MicrosoftConfig {
   tenant_id: string;
@@ -20,9 +20,12 @@ export interface AuthConfig {
 
 let pending: Promise<AuthConfig> | null = null;
 
-/** One request per page load; a failure is not remembered, so the next caller tries again. */
+/**
+ * One request per page load; a failure is not remembered, so the next caller tries again. Public, so it uses
+ * `publicApi`: the Microsoft token refresh needs this config, and must not wait for itself (FE-51).
+ */
 export function loadAuthConfig(): Promise<AuthConfig> {
-  pending ??= api<AuthConfig>('/auth/config').catch((e) => {
+  pending ??= publicApi<AuthConfig>('/auth/config').catch((e) => {
     pending = null;
     throw e;
   });

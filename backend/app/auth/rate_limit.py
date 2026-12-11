@@ -12,15 +12,22 @@ from collections import deque
 from starlette.requests import Request
 
 _MAX_KEYS = 10_000  # bounds the memory when many different clients call
+# Shared address space (RFC 6598). Azure Container Apps' ingress reaches the live containers from
+# here; Python does not count it as private. It is never a visitor's address on the internet,
+# so treating it as one of our proxies is safe (security review S1, 11.12.2026).
+_SHARED_ADDRESS_SPACE = ipaddress.ip_network("100.64.0.0/10")
 
 
 def _is_internal(value: str) -> bool:
-    """Loopback or private address: one of our own proxies (Docker network, host proxy)."""
+    """Loopback, private or shared address: one of our own proxies (Docker network, host proxy,
+    the Container Apps ingress)."""
     try:
         address = ipaddress.ip_address(value)
     except ValueError:
         return False
-    return address.is_loopback or address.is_private
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return address.is_loopback or address.is_private or address in _SHARED_ADDRESS_SPACE
 
 
 def client_ip(request: Request, trust_proxy_headers: bool) -> str:

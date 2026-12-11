@@ -119,3 +119,46 @@
 .shell.pm .ph :is(.ph-kpi, .ph-client, .ph-team, .ph-panel) { border-radius: 10px; }
 .shell.pm .ph :is(.input, .btn, .pill, .ph-chip) { border-radius: 8px; }
 @media (max-width: 700px) { .shell.pm .content:has(.ph) { padding: 16px; } }
+
+/* Tools next to the tabs: roadmap week + PDF */
+.ph-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-bottom: 6px; }
+.ph-tools .ph-week { padding-bottom: 0; }
+.ph-pdf { height: 36px; padding: 0 16px; }
+
+/* Project health: one row per project, worst first, coloured edge = verdict */
+.ph-health { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.ph-hrow { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 14px 14px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 10px; }
+.ph-hrow.ph-needs_intervention { border-left-color: var(--err); }
+.ph-hrow.ph-needs_attention { border-left-color: #c27a0a; }
+.ph-hrow.ph-on_track { border-left-color: var(--ok); }
+.ph-hmain { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ph-hhead { min-width: 0; }
+.ph-hmain .pill { flex: none; }
+.ph-reasons { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-rchip { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--fs-12); background: var(--surface-2); }
+.ph-rchip.ph-r-needs_intervention { border-color: var(--err); color: var(--err); background: var(--err-bg); }
+.ph-rchip.ph-r-needs_attention { border-color: #c27a0a; color: var(--ink); background: var(--warn-bg); }
+.ph-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 20px; }
+.ph-facts > div { min-width: 0; }
+.ph-facts dt { font-size: var(--fs-11); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ph-facts dd { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-13); }
+.ph-facts .progress { max-width: 220px; }
+.ph-sub.ph-behind { color: var(--err); font-weight: 500; }
+
+/* Blocked tasks */
+.ph-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.ph-cats button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.ph-cats button b { margin-left: 4px; font-weight: 600; }
+.ph-cats button.on { border-color: var(--btn-primary); box-shadow: inset 0 0 0 1px var(--btn-primary); }
+.ph-cats button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.ph-table-wrap { overflow-x: auto; }
+.ph-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
+.ph-table th { padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--fs-11); font-weight: 500; text-align: left; white-space: nowrap; }
+.ph-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ph-table tr:last-child td { border-bottom: 0; }
+.ph-table .ph-wrap { min-width: 200px; overflow-wrap: anywhere; }
+.ph-key { color: var(--muted); font-size: var(--fs-12); white-space: nowrap; }
+.shell.pm .ph .ph-hrow { border-radius: 10px; }
+/* Project names link to the project (Mayank, 11.12.2026). */
+.ph-plink { color: inherit; text-decoration: none; }
+.ph-plink:hover, .ph-plink:focus-visible { color: var(--accent, inherit); text-decoration: underline; }

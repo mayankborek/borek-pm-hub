@@ -76,7 +76,8 @@ def codes(body: dict[str, Any]) -> list[str]:
 
 async def test_each_role_sees_its_own_projects(client: httpx.AsyncClient, world: World) -> None:
     assert codes(await call(client, world.manager, "GET", URL)) == ["AAA", "BBB", "CCC"]
-    assert codes(await call(client, world.am, "GET", URL)) == ["AAA"]
+    # their client's project and every internal one (BBB, CCC; Mayank 11.12.2026)
+    assert codes(await call(client, world.am, "GET", URL)) == ["AAA", "BBB", "CCC"]
     assert codes(await call(client, world.lead, "GET", URL)) == ["AAA", "BBB"]
     # a PM who is only a plain member of AAA sees just the project they lead
     assert codes(await call(client, world.other_pm, "GET", URL)) == ["CCC"]
