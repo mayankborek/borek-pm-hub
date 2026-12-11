@@ -142,7 +142,8 @@ function addWorkingDays(from: string, n: number) {
 
 const workingDaysLabel = (n: number) => `${n > 0 ? '+' : ''}${n} working day${Math.abs(n) === 1 ? '' : 's'}`;
 
-export function RequestDetail({ cr, projectId }: { cr: StaffCr; projectId: string }) {
+/** `canDecide` = false (Account Managers): read and comment only; the server refuses assessing and deciding (CHANGE_REQUEST_DECIDE). */
+export function RequestDetail({ cr, projectId, canDecide = true }: { cr: StaffCr; projectId: string; canDecide?: boolean }) {
   const { t } = usePrefs();
   const toast = useToast();
   const start = useStartReview(projectId, cr);
@@ -200,7 +201,7 @@ export function RequestDetail({ cr, projectId }: { cr: StaffCr; projectId: strin
             </div>
           </>
         )}
-        {cr.status === 'in_review' && assessed && !choosing && stage === 'assess' && (
+        {canDecide && cr.status === 'in_review' && assessed && !choosing && stage === 'assess' && (
           <DiscussionPrep cr={cr} projectId={projectId} onSend={() => setStage('decision')} />
         )}
         {!open && <DecisionRecord cr={cr} />}
@@ -221,7 +222,7 @@ export function RequestDetail({ cr, projectId }: { cr: StaffCr; projectId: strin
             <>
               <strong className="crq-big">{t('Not assessed')}</strong>
               <p className="req-hint">{t('Delivery dates stay unchanged until approval.')}</p>
-              {cr.status === 'in_review' && !cr.milestone ? (
+              {!canDecide ? null : cr.status === 'in_review' && !cr.milestone ? (
                 <ImpactForm cr={cr} projectId={projectId} />
               ) : (
                 <div className="req-actions">
@@ -245,7 +246,7 @@ export function RequestDetail({ cr, projectId }: { cr: StaffCr; projectId: strin
               </p>
               <DateImpact cr={cr} />
               <ImpactSummary cr={cr} />
-              {cr.status === 'in_review' && cr.milestone && (
+              {canDecide && cr.status === 'in_review' && cr.milestone && (
                 <div className="req-actions">
                   <button type="button" className="btn secondary" onClick={() => setChoosing(true)}>{t('Change date')}</button>
                 </div>

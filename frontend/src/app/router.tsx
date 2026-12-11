@@ -61,7 +61,7 @@ import { TasksPage } from '@/features/tasks/TaskPages';
 import { TaskCreatePage } from '@/features/tasks/TaskCreatePage';
 import { MyWorkPage } from '@/features/tasks/MyWorkPage';
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
-import { ManagerChangeRequestPage } from '@/features/changeRequests/ManagerChangeRequests';
+import { AmChangeRequestPage, ManagerChangeRequestPage } from '@/features/changeRequests/ManagerChangeRequests';
 import { DeveloperLayout } from '@/features/developer/DeveloperLayout';
 import { ForbiddenPage, NotFoundPage } from '@/features/errors/ErrorPages';
 import { ByRole, RedirectIfAuthed, RequireAuth, RequirePermission, RequireRole, RoleHome, StaffOnly } from './guards';
@@ -144,6 +144,7 @@ export const router = createBrowserRouter([
                   { path: 'backlog', element: <AmBacklogPage /> },
                   { path: 'board', element: <AmBoardPage /> },
                   { path: 'change-requests', element: <Navigate to={paths.amAllChangeRequests} replace /> },
+                  { path: 'change-requests/:requestId', element: <AmChangeRequestPage /> },
                   { path: 'reports', element: <AmReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
                   { path: 'stakeholders', element: <StakeholdersPage /> },

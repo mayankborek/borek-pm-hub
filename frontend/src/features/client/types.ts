@@ -1,3 +1,6 @@
+import type { ProjectStatus } from '@/features/projects/types';
+import type { TaskStats } from '@/features/projects/taskStatsApi';
+
 export type ClientHealth = 'on_track' | 'at_risk' | 'off_track';
 export type MilestoneState = 'done' | 'late' | 'revised' | 'at_risk' | 'in_progress' | 'planned';
 export type ChangeRequestStatus = 'pending' | 'in_review' | 'approved' | 'declined';
@@ -125,6 +128,10 @@ export interface ClientProject {
   workItems?: WorkItem[];
   /** Project members (name), for Account Managers only. */
   teamSize?: number;
+  /** The project's own status (planned, active, ...), staff screens only. */
+  status?: ProjectStatus;
+  /** Exact task counts from GET /projects/{id}/task-stats, for Account Managers only; null if the call failed. */
+  taskStats?: TaskStats | null;
   changeRequests: ClientChangeRequest[];
   reports: ClientReport[];
 }
