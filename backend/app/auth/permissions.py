@@ -229,6 +229,23 @@ ADMIN_ONLY = frozenset(
         Action.ACCESS_POLICY_MANAGE,
     }
 )
+# Managers do not change tasks for now (Mayank 14.12.2026): their screens show tasks read only,
+# so the API refuses these too (403), whatever an administrator's switch says. The rights
+# themselves stay in the rules above: to give them back, take the action out of this set.
+# Not paused: reading, comments and files, sprints, milestones and board columns.
+MANAGER_PAUSED_ACTIONS = frozenset(
+    {
+        Action.TASK_CREATE,
+        Action.TASK_IMPORT,
+        Action.TASK_EDIT_DETAILS,
+        Action.TASK_EDIT_PRIORITY,
+        Action.TASK_EDIT_SCHEDULE,
+        Action.TASK_ASSIGN,
+        Action.TASK_CHANGE_STATUS,
+        Action.TASK_LINK,
+        Action.TASK_ARCHIVE,
+    }
+)
 
 
 # --- role helpers -------------------------------------------------------------------------------
@@ -327,6 +344,8 @@ def works_on_tasks_condition() -> ColumnElement[bool]:
 def can(user: User, action: Action, resource: Resource | None = None) -> bool:
     """Built-in rules, then the administrator's settings (app.auth.policy): fixed rules win, then
     the user's switch in this project, then their role's matrix switch."""
+    if is_manager(user) and action in MANAGER_PAUSED_ACTIONS:
+        return False
     allowed = _built_in(user, action, resource)
     if not user.is_active or is_admin(user) or is_client(user) or action in ADMIN_ONLY:
         return allowed
