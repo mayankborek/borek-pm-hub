@@ -26,6 +26,7 @@ export function ClientLoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [view, setView] = useState<View>('default');
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -63,7 +64,7 @@ export function ClientLoginPage() {
       setView('error');
       return;
     }
-    void run(() => signInWithPassword(email, password));
+    void run(() => signInWithPassword(email, password, remember));
   };
 
   return (
@@ -127,7 +128,7 @@ export function ClientLoginPage() {
         </button>
         <div className="options">
           <label className="check">
-            <input type="checkbox" disabled={busy} /> {login.keepSignedIn}
+            <input type="checkbox" checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} /> {login.keepSignedIn}
           </label>
           {canReset && <Link to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>}
         </div>

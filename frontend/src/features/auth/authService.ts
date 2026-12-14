@@ -32,12 +32,13 @@ interface LoginOut {
 
 /**
  * POST /auth/login checks the password and returns a bearer token (staff outside Microsoft, and clients).
+ * With `rememberMe` the token lasts 7 days and is kept on this device; otherwise 8 hours and until the browser closes.
  * There is no fallback: if the sign-in fails it does not skip the check.
  */
-export async function signInWithPassword(email: string, password: string): Promise<User> {
+export async function signInWithPassword(email: string, password: string, rememberMe = false): Promise<User> {
   try {
-    const res = await api<LoginOut>('/auth/login', { method: 'POST', body: JSON.stringify({ email: email.trim(), password }) });
-    setApiToken(res.access_token);
+    const res = await api<LoginOut>('/auth/login', { method: 'POST', body: JSON.stringify({ email: email.trim(), password, remember_me: rememberMe }) });
+    setApiToken(res.access_token, rememberMe);
     return toUser(res.user);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) throw new InvalidCredentialsError();
