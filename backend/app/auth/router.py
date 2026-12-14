@@ -181,8 +181,16 @@ async def login(
     user.failed_login_count = 0
     user.locked_until = None
     await session.commit()
-    token, expires_in = create_access_token(user.id, settings, user.token_version)
-    security_event("login_succeeded", request, level=logging.INFO, user_id=user.id)
+    token, expires_in = create_access_token(
+        user.id, settings, user.token_version, remember_me=body.remember_me
+    )
+    security_event(
+        "login_succeeded",
+        request,
+        level=logging.INFO,
+        user_id=user.id,
+        remember_me=body.remember_me,
+    )
     return LoginOut(access_token=token, expires_in=expires_in, user=_to_user_out(user))
 
 

@@ -5848,6 +5848,12 @@
             "minLength": 1,
             "title": "Password",
             "type": "string"
+          },
+          "remember_me": {
+            "default": false,
+            "description": "\"Keep me signed in on this device\": the token lasts 7 days (REMEMBER_ME_DAYS) instead of 8 hours. The frontend keeps it where it survives closing the browser only when this is ticked.",
+            "title": "Remember Me",
+            "type": "boolean"
           }
         },
         "required": [
