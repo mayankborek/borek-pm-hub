@@ -70,6 +70,10 @@ OWNERS = LEADS | {"dev_member"}  # lead rights, or the author of the comment or 
 REPORTERS = LEADS | {"am_own"}
 MONEY = {"manager", "am_own"}
 CHANGE_PEOPLE = LEADS | {"am_own"}  # read and raise change requests
+# Task changes: Managers are paused for now (Mayank 14.12.2026, MANAGER_PAUSED_ACTIONS).
+TASK_WORKERS = WORKERS - {"manager"}
+TASK_LEADS = LEADS - {"manager"}
+TASK_ASSIGNEE = ASSIGNEE - {"manager"}
 
 PMS = {"pm_lead", "pm_member", "pm_out"}
 DEVELOPERS = {"dev_lead", "dev_member", "dev_other", "dev_out"}
@@ -182,9 +186,9 @@ def cases(w: World) -> list[Case]:
         Case("GET", f"{p}/tasks", inside_project(READERS), params={"view": "board"}),
         Case("GET", f"{p}/labels", inside_project(READERS)),
         Case("GET", f"{p}/task-stats", inside_project(READERS)),
-        Case("POST", f"{p}/tasks", inside_project(WORKERS), {"title": "x"}),
+        Case("POST", f"{p}/tasks", inside_project(TASK_WORKERS), {"title": "x"}),
         Case("GET", f"{p}/tasks/export", inside_project(READERS)),
-        Case("POST", f"{p}/tasks/import", inside_project(LEADS), files=csv),
+        Case("POST", f"{p}/tasks/import", inside_project(TASK_LEADS), files=csv),
         # tasks across projects
         Case("GET", "/tasks", everywhere(LIST_USERS)),
         Case("GET", "/tasks/export", everywhere(LIST_USERS)),
@@ -192,15 +196,20 @@ def cases(w: World) -> list[Case]:
         Case("GET", "/me/tasks", everywhere((PROJECT_PEOPLE | ACCOUNT_MANAGERS) - {"manager"})),
         # one task
         Case("GET", t, inside_project(READERS)),
-        Case("PATCH", t, inside_project(LEADS), {"version": 999, "title": "x"}),
-        Case("PATCH", t, inside_project(ASSIGNEE), {"version": 999, "priority": "low"}),
-        Case("PATCH", t, inside_project(ASSIGNEE), {"version": 999, "status_id": v["status_id"]}),
-        Case("PATCH", t, inside_project(LEADS), {"version": 999, "due_date": "2030-01-01"}),
-        Case("DELETE", t, inside_project(LEADS)),
+        Case("PATCH", t, inside_project(TASK_LEADS), {"version": 999, "title": "x"}),
+        Case("PATCH", t, inside_project(TASK_ASSIGNEE), {"version": 999, "priority": "low"}),
+        Case(
+            "PATCH",
+            t,
+            inside_project(TASK_ASSIGNEE),
+            {"version": 999, "status_id": v["status_id"]},
+        ),
+        Case("PATCH", t, inside_project(TASK_LEADS), {"version": 999, "due_date": "2030-01-01"}),
+        Case("DELETE", t, inside_project(TASK_LEADS)),
         Case(
             "PUT",
             f"{t}/assignee",
-            inside_project(LEADS),
+            inside_project(TASK_LEADS),
             {"version": 999, "assignee_id": v["dev_other"]},
         ),
         # task details
@@ -488,15 +497,15 @@ def cases(w: World) -> list[Case]:
         Case(
             "POST",
             f"{t}/links",
-            inside_project(WORKERS),
+            inside_project(TASK_WORKERS),
             {"kind": "blocks", "task_id": v["second_task_id"]},
         ),
-        Case("DELETE", f"{t}/links/{{link_id}}", inside_project(WORKERS)),
+        Case("DELETE", f"{t}/links/{{link_id}}", inside_project(TASK_WORKERS)),
         # report blocker: like a status change (the assignee or a lead)
         Case(
             "POST",
             f"{t}/report-blocker",
-            inside_project(ASSIGNEE),
+            inside_project(TASK_ASSIGNEE),
             {"version": 999, "reason": "Waiting for the API key"},
         ),
         # people & access: leads, Managers, the client's Account Manager

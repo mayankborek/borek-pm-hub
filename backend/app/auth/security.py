@@ -41,15 +41,19 @@ LOCAL_ISSUER = "borek-pm-hub"
 
 
 def create_access_token(
-    user_id: uuid.UUID, settings: Settings, token_version: int = 0
+    user_id: uuid.UUID, settings: Settings, token_version: int = 0, *, remember_me: bool = False
 ) -> tuple[str, int]:
-    """Return (token, seconds until it expires).
+    """Return (token, seconds until it expires): access_token_minutes, or remember_me_days when
+    the person ticked "Keep me signed in".
 
     `aud` is the environment, so a token from staging never opens production even if the
     secret key were reused. `ver` is the user's token_version; signing out raises it, which
     ends every token issued before.
     """
-    expires_in = settings.access_token_minutes * 60
+    if remember_me:
+        expires_in = settings.remember_me_days * 24 * 60 * 60
+    else:
+        expires_in = settings.access_token_minutes * 60
     now = datetime.now(UTC)
     claims = {
         "sub": str(user_id),
