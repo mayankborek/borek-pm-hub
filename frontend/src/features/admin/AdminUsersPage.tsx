@@ -18,7 +18,8 @@ import {
   type StatusFilter,
 } from './adminApi';
 import { useOrganisations } from './organisationsApi';
-import { ConfirmModal, EMAIL_RE, Field, Modal, ShareLinkModal, Tabs, initials, usePopover } from './AdminUi';
+import { useAuthConfig } from '@/features/auth/authConfig';
+import { ConfirmModal, EMAIL_RE, Field, MicrosoftAccountModal, Modal, ShareLinkModal, Tabs, initials, usePopover } from './AdminUi';
 
 /** Segmented role filter: label, backend role ('' = everyone). */
 const ROLE_SEG: [string, string][] = [
@@ -165,7 +166,9 @@ export function AdminUsersPage() {
       {adding === 'employee' && <NewEmployeeModal onClose={() => setAdding(null)} onCreated={(c) => { setAdding(null); setLink(c); }} />}
       {adding === 'invite' && <InviteMemberModal onClose={() => setAdding(null)} onCreated={(c) => { setAdding(null); setLink(c); }} />}
       {selected && <AccountModal key={selected.id} user={selected} onClose={() => navigate(paths.adminUsers)} onLink={setLink} />}
-      {link && <ShareLinkModal name={link.user.name} email={link.user.email} url={link.invite.url} expiresAt={link.invite.expires_at} emailed={link.invite.emailed} onClose={() => setLink(null)} />}
+      {link && (link.invite
+        ? <ShareLinkModal name={link.user.name} email={link.user.email} url={link.invite.url} expiresAt={link.invite.expires_at} emailed={link.invite.emailed} onClose={() => setLink(null)} />
+        : <MicrosoftAccountModal name={link.user.name} email={link.user.email} onClose={() => setLink(null)} />)}
     </main>
   );
 }
@@ -230,10 +233,14 @@ function NewEmployeeModal({ onClose, onCreated }: { onClose: () => void; onCreat
   );
 }
 
-/** The server has no mailer: the account is created and its one-time sign-in link is handed to the administrator to send. */
+/**
+ * Creates a developer account. Its sign-in link is emailed (or shown once when the server cannot email); while Microsoft
+ * sign-in is on, staff get no link and sign in with Microsoft instead.
+ */
 function InviteMemberModal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: CreatedUser) => void }) {
   const { t } = usePrefs();
   const create = useCreateUser();
+  const microsoftOn = useAuthConfig().data?.microsoft_sign_in === true;
   const [email, setEmail] = useState('');
   const [tried, setTried] = useState(false);
   const [error, setError] = useState('');
@@ -254,7 +261,7 @@ function InviteMemberModal({ onClose, onCreated }: { onClose: () => void; onCrea
 
   return (
     <Modal title="Invite new member" width={480} onClose={onClose} onSubmit={save}>
-      <p className="bf-muted" style={{ margin: '8px 0' }}>{t('Send a sign-in link to the member’s email address.')}</p>
+      <p className="bf-muted" style={{ margin: '8px 0' }}>{t(microsoftOn ? 'Create the account. They sign in with Microsoft using this email address.' : 'Send a sign-in link to the member’s email address.')}</p>
       <Field label="Email address" error={tried ? emailError : ''}>
         <input className="bf-input" type="email" placeholder="new.member@example.com" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={320} autoComplete="off" />
       </Field>
@@ -274,8 +281,11 @@ function AccountModal({ user, onClose, onLink }: { user: AdminUser; onClose: () 
   const setActive = useSetUserActive();
   const newInvite = useNewInvite();
   const orgs = useOrganisations().data?.items ?? [];
+  const microsoftOn = useAuthConfig().data?.microsoft_sign_in === true;
 
   const client = user.role === 'client';
+  // Sign-in links: clients always; staff only while Microsoft sign-in is off (S2), and never once linked to Microsoft.
+  const canMakeLink = !user.microsoft_sign_in && (client || !microsoftOn);
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [role, setRole] = useState(user.role);
@@ -374,7 +384,7 @@ function AccountModal({ user, onClose, onLink }: { user: AdminUser; onClose: () 
       <div className="bf-acc">
         <span>{t('Account access')}</span>
         <button type="button" className="bf-btn danger" disabled={busy} onClick={user.is_active ? () => setConfirming(true) : toggle}>{t(user.is_active ? 'Deactivate' : 'Activate')}</button>
-        {!user.microsoft_sign_in && <button type="button" className="bf-btn" disabled={busy} onClick={signIn}>{t('Manage sign-in')}</button>}
+        {canMakeLink && <button type="button" className="bf-btn" disabled={busy} onClick={signIn}>{t('Manage sign-in')}</button>}
       </div>
       {error && <p className="bf-error" role="alert">{error}</p>}
       <div className="foot">

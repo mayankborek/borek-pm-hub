@@ -136,12 +136,16 @@ export function Icon({ children, size = 16 }: { children: ReactNode; size?: numb
   );
 }
 
-/** An invitation link is shown by the server once, so this is the only chance to copy it. */
-export function ShareLinkModal({ name, email, url, expiresAt, emailed, onClose }: { name: string; email: string; url: string; expiresAt: string; emailed?: boolean; onClose: () => void }) {
+/**
+ * A new sign-in link. When the server could not email it, it returns the link once (`url`): this is the only chance to copy
+ * it. When it was emailed, `url` is null: only the person gets the link, so there is nothing to copy (security review S2).
+ */
+export function ShareLinkModal({ name, email, url, expiresAt, emailed, onClose }: { name: string; email: string; url: string | null; expiresAt: string; emailed?: boolean; onClose: () => void }) {
   const { t, lang } = usePrefs();
   const [copied, setCopied] = useState(false);
   const expires = new Date(expiresAt).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const copy = async () => {
+    if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -150,15 +154,33 @@ export function ShareLinkModal({ name, email, url, expiresAt, emailed, onClose }
     }
   };
   return (
-    <Modal title="Share invitation link" width={480} onClose={onClose}>
+    <Modal title={url ? 'Share invitation link' : 'Invitation sent'} width={480} onClose={onClose}>
       <p className="bf-muted" style={{ marginTop: 8 }}>{name} · {email}</p>
       {emailed && <p className="bf-muted" role="status" style={{ marginTop: 8 }}>{t('Link emailed to {email}.', { email })}</p>}
-      <div className="bf-copy">
-        <input readOnly value={url} aria-label={t('Sign-in link')} onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="bf-btn" onClick={copy}>{t(copied ? 'Copied' : 'Copy')}</button>
-      </div>
-      <p className="bf-muted" style={{ marginTop: 12, fontSize: 12 }}>{t(emailed ? 'You can also send it yourself: on mail or on Teams.' : 'Send this to the person yourself: on mail or on Teams.')}</p>
-      <p className="bf-muted" style={{ marginTop: 6, fontSize: 12 }}>{t('It works once and expires on {date}. It won’t be shown again.', { date: expires })}</p>
+      {url ? (
+        <>
+          <div className="bf-copy">
+            <input readOnly value={url} aria-label={t('Sign-in link')} onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="bf-btn" onClick={copy}>{t(copied ? 'Copied' : 'Copy')}</button>
+          </div>
+          <p className="bf-muted" style={{ marginTop: 12, fontSize: 12 }}>{t(emailed ? 'You can also send it yourself: on mail or on Teams.' : 'Send this to the person yourself: on mail or on Teams.')}</p>
+          <p className="bf-muted" style={{ marginTop: 6, fontSize: 12 }}>{t('It works once and expires on {date}. It won’t be shown again.', { date: expires })}</p>
+        </>
+      ) : (
+        <p className="bf-muted" style={{ marginTop: 12, fontSize: 12 }}>{t('Only {name} can open it, from their mailbox. It works once and expires on {date}.', { name, date: expires })}</p>
+      )}
+      <div className="foot"><button type="button" className="bf-btn primary" onClick={onClose}>{t('Done')}</button></div>
+    </Modal>
+  );
+}
+
+/** A staff account created while Microsoft sign-in is on: no sign-in link exists, the person signs in with Microsoft. */
+export function MicrosoftAccountModal({ name, email, onClose }: { name: string; email: string; onClose: () => void }) {
+  const { t } = usePrefs();
+  return (
+    <Modal title="Account created" width={480} onClose={onClose}>
+      <p className="bf-muted" style={{ marginTop: 8 }}>{name} · {email}</p>
+      <p style={{ marginTop: 12 }}>{t('{name} signs in with their Microsoft work account ({email}). No sign-in link is needed.', { name, email })}</p>
       <div className="foot"><button type="button" className="bf-btn primary" onClick={onClose}>{t('Done')}</button></div>
     </Modal>
   );

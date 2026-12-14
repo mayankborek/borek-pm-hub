@@ -189,10 +189,10 @@ async def test_email_claim_wins_and_case_does_not_matter(
 async def test_existing_account_is_linked_and_loses_its_password(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    admin = await make_user(session, GlobalRole.ADMIN, email="admin@borek.example")
+    await make_user(session, GlobalRole.ADMIN, email="admin@borek.example")
     pm = await make_user(session, GlobalRole.PM, email="pat@borek.example")
     pm.password_hash = hash_password(PASSWORD)
-    await issue_invite(session, pm, admin, SETTINGS)
+    await issue_invite(session, pm, None, SETTINGS)  # an open reset link of their own
     await session.commit()
     login = await client.post(
         "/api/v1/auth/login", json={"email": "pat@borek.example", "password": PASSWORD}
@@ -382,9 +382,9 @@ async def test_microsoft_accounts_get_no_password_or_invite_link(
 async def test_an_old_invite_link_of_a_linked_account_is_dead(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    admin = await make_user(session, GlobalRole.ADMIN, email="admin@borek.example")
+    await make_user(session, GlobalRole.ADMIN, email="admin@borek.example")
     staff = await make_user(session, GlobalRole.PM, email="pat@borek.example")
-    token, _ = await issue_invite(session, staff, admin, SETTINGS)
+    token, _ = await issue_invite(session, staff, None, SETTINGS)  # e.g. forgot password
     staff.external_id = "oid-pat"  # e.g. linked by hand in the database
     await session.commit()
 

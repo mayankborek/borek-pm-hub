@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import { qs } from '@/features/projects/projectsApi';
+import type { InviteLink } from './adminApi';
 
 export interface Person {
   id: string;
@@ -57,10 +58,10 @@ export interface OrgMember {
   job_title: string | null;
 }
 
-/** Shown to the administrator once: the server never returns the link again. */
+/** A client contact's sign-in link: emailed, or (`url`) shown once when it could not be emailed. */
 export interface CreatedMember {
   member: OrgMember;
-  invite: { url: string; expires_at: string; emailed?: boolean };
+  invite: InviteLink;
 }
 
 const keys = {

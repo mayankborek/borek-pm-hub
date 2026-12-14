@@ -29,10 +29,20 @@ interface AdminUserList {
   page_size: number;
 }
 
-/** Shown to the administrator once: the server never returns the link again. */
+/**
+ * A new sign-in link. `url` is there only when the server could not email it (hand it over yourself; shown once);
+ * when it was emailed (`emailed` true) only the person gets it, so `url` is null (security review S2, 14.12.2026).
+ */
+export interface InviteLink {
+  url: string | null;
+  expires_at: string;
+  emailed?: boolean;
+}
+
+/** `invite` is null for staff while Microsoft sign-in is on: they sign in with Microsoft, no link is made. */
 export interface CreatedUser {
   user: AdminUser;
-  invite: { url: string; expires_at: string; emailed?: boolean };
+  invite: InviteLink | null;
 }
 
 export interface UserInput {

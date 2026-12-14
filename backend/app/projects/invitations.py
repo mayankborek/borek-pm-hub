@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin import service as admin_service
 from app.audit.service import record_audit
-from app.auth.invites import issue_invite
+from app.auth.invites import issue_invite, may_get_invite_link
 from app.auth.permissions import is_client
 from app.common.enums import GlobalRole, OrganisationType, ProjectRole
 from app.common.validation import clean_email
@@ -79,7 +79,10 @@ class ProjectInviteIn(BaseModel):
 class ProjectInviteOut(BaseModel):
     person: OrganisationMemberOut
     kind: Literal["team", "client"]
-    invite: MemberInviteOut
+    invite: MemberInviteOut | None = Field(
+        description="Null for a new team member while Microsoft sign-in is on: they sign in with "
+        "Microsoft (same email), no password link is made."
+    )
 
 
 def _invalid(field: str, issue: str, message: str) -> AppError:
@@ -124,8 +127,12 @@ async def _email_taken(session: AsyncSession, email: str) -> None:
 
 async def invite(
     session: AsyncSession, actor: User, project: Project, data: ProjectInviteIn, settings: Settings
-) -> tuple[User, str, datetime]:
-    """Create the account (+ membership for team) and its first invite link. Commits."""
+) -> tuple[User, str | None, datetime | None]:
+    """Create the account (+ membership for team) and its first invite link: none for a team
+    member while Microsoft sign-in is on (they sign in with Microsoft, security review S2).
+    Commits."""
+    token: str | None = None
+    expires_at: datetime | None = None
     if data.kind == "client":
         organisation = await _client_organisation(session, project)
         user, token, expires_at = await organisation_members.insert_member(
@@ -148,7 +155,8 @@ async def invite(
         )
         session.add(user)
         await session.flush()
-        token, expires_at = await issue_invite(session, user, actor, settings)
+        if may_get_invite_link(user, settings):
+            token, expires_at = await issue_invite(session, user, actor, settings)
         session.add(
             ProjectMember(
                 project_id=project.id,

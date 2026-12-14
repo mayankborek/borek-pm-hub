@@ -20,7 +20,9 @@ PRODUCT = "Borek Flow"
 
 @dataclass(frozen=True)
 class SentLink:
-    url: str
+    # Only when the link was not emailed: then the inviter hands it over. An emailed link goes to
+    # the person alone, so the inviter cannot open it first (security review S2, 14.12.2026).
+    url: str | None
     expires_at: datetime
     emailed: bool  # an email with the link was queued to a real mailbox (MAIL_MODE=graph)
 
@@ -98,8 +100,9 @@ def send_invite(
     expires_at: datetime,
     inviter: User | None,
 ) -> SentLink:
-    """Queue the invite email (sent after the response) and return the link for the API answer.
-    Call only after the invite is committed."""
+    """Queue the invite email (sent after the response) and return what the API answer shows:
+    the link itself only when no real email goes out. Call only after the invite is committed."""
     url = invite_url(token, settings)
     background.add_task(mail.send, invite_email(person, url, expires_at, inviter), settings)
-    return SentLink(url=url, expires_at=expires_at, emailed=settings.sends_real_email)
+    emailed = settings.sends_real_email
+    return SentLink(url=None if emailed else url, expires_at=expires_at, emailed=emailed)

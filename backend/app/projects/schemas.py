@@ -230,8 +230,9 @@ class ClientContactCreatedOut(BaseModel):
 class ProjectCreatedOut(ProjectDetailOut):
     client_contact: ClientContactCreatedOut | None = Field(
         default=None,
-        description="Only when `new_client.contact` was sent: hand `invite.url` to the person "
-        "(shown once, no email is sent yet).",
+        description="Only when `new_client.contact` was sent: the contact's invite link is "
+        "emailed to them (`invite.emailed`), or returned once in `invite.url` to hand over when "
+        "no email can be sent.",
     )
 
 
