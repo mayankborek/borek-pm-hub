@@ -46,17 +46,18 @@ async def _with_invite(
     response: Response,
     settings: Settings,
     user: User,
-    token: str,
-    expires_at: datetime,
+    token: str | None,
+    expires_at: datetime | None,
     background: BackgroundTasks,
     actor: User,
 ) -> AdminUserCreatedOut:
+    """`token` None: no link was made (staff while Microsoft sign-in is on)."""
     _no_store(response)
-    link = send_invite(background, settings, user, token, expires_at, actor)
-    return AdminUserCreatedOut(
-        user=await _one(session, user),
-        invite=InviteOut(url=link.url, expires_at=link.expires_at, emailed=link.emailed),
-    )
+    invite = None
+    if token is not None and expires_at is not None:
+        link = send_invite(background, settings, user, token, expires_at, actor)
+        invite = InviteOut(url=link.url, expires_at=link.expires_at, emailed=link.emailed)
+    return AdminUserCreatedOut(user=await _one(session, user), invite=invite)
 
 
 @roles_router.get("", response_model=list[AdminRoleOut])
@@ -112,7 +113,9 @@ async def create_user(
     response: Response,
     background: BackgroundTasks,
 ) -> AdminUserCreatedOut:
-    """Creates the account without a password and returns its invite link (shown only once)."""
+    """Creates the account without a password. Its invite link is emailed to the person, or
+    returned once in `invite.url` when no email can be sent. Staff while Microsoft sign-in is on
+    get no link (`invite` null): they sign in with Microsoft."""
     require(actor, Action.ADMIN_USERS)
     user, token, expires_at = await service.create_user(session, actor, body, settings)
     response.headers["Location"] = f"/api/v1/admin/users/{user.id}"
@@ -161,7 +164,8 @@ async def create_invite(
     background: BackgroundTasks,
 ) -> AdminUserCreatedOut:
     """A new link, for a person who lost theirs or forgot their password. The older link stops
-    working. The link is shown only once."""
+    working. Emailed, or shown once when no email can be sent. 409 `USE_MICROSOFT_SIGN_IN` for
+    staff while Microsoft sign-in is on and for accounts linked to Microsoft."""
     require(actor, Action.ADMIN_USERS)
     user, token, expires_at = await service.new_invite(session, actor, user_id, settings)
     return await _with_invite(

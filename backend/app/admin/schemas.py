@@ -138,13 +138,21 @@ class AdminRoleOut(BaseModel):
 
 
 class InviteOut(BaseModel):
-    url: str = Field(description="Hand this to the person. It is shown only once.")
+    url: str | None = Field(
+        description="The link, only when it could not be emailed (`emailed` false, MAIL_MODE=log): "
+        "hand it to the person yourself; shown only once. Null when it was emailed: only the "
+        "person gets it, so nobody else can open it first."
+    )
     expires_at: datetime
     emailed: bool = Field(
-        description="True when the link was also emailed to the person (MAIL_MODE=graph)."
+        description="True when the link was emailed to the person (MAIL_MODE=graph); then `url` "
+        "is null."
     )
 
 
 class AdminUserCreatedOut(BaseModel):
     user: AdminUserOut
-    invite: InviteOut
+    invite: InviteOut | None = Field(
+        description="Null for a staff account while Microsoft sign-in is on: the person signs in "
+        "with Microsoft (same email), no password link is made."
+    )

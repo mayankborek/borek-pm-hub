@@ -253,7 +253,7 @@ async def accept_invite_link(
     if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
     _check_rate_limit(request, settings)
-    user = await accept_invite(session, body.token, body.password)
+    user = await accept_invite(session, body.token, body.password, settings)
     return AcceptInviteOut(email=user.email)
 
 
@@ -272,7 +272,7 @@ async def invite_info(
     if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
     _check_rate_limit(request, settings)
-    invite, user = await usable_invite(session, body.token)
+    invite, user = await usable_invite(session, body.token, settings)
     inviter = await session.get(User, invite.created_by) if invite.created_by else None
     organisation = (
         await session.get(Organisation, user.organisation_id) if user.organisation_id else None

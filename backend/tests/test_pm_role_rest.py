@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.invites import usable_invite
 from app.change_requests.models import ChangeRequest
 from app.common.enums import GlobalRole
+from app.core.config import Settings
 from app.core.errors import AppError
 from app.milestones.models import Milestone
 from app.notifications.models import Notification
@@ -88,7 +89,8 @@ def token_of(invite: dict[str, Any]) -> str:
 
 async def link_works(session: AsyncSession, token: str) -> bool:
     try:
-        await usable_invite(session, token)
+        # The settings of build_app (dev sign-in, no Microsoft): never backend/.env.
+        await usable_invite(session, token, Settings(_env_file=None, environment="test"))
     except AppError:
         return False
     return True
