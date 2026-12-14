@@ -12,11 +12,7 @@
 .dv-app .bf-side nav a.dim { color: rgba(255, 255, 255, .55); }
 .dv-app .bf-side nav a.dim:hover { color: #fff; }
 .dv-main { display: flex; flex-direction: column; background: var(--bf-bg); }
-.dv-main.white { background: var(--bf-surface); }
-/* Keep the sidebar and top bar in view while the page scrolls (Backlog is long). */
-.dv-app .bf-side { position: sticky; top: 0; align-self: flex-start; height: 100vh; overflow-y: auto; }
-.dv-app .bf-top { position: sticky; top: 0; z-index: 50; }
-.dv-content { padding: 0 32px 40px; flex: 1; min-width: 0; }
+.dv-main.white { background: var(--bf-surface); }.dv-content { padding: 0 32px 40px; flex: 1; min-width: 0; }
 .dv-app .dv-anchor { position: relative; }
 
 /* --- project header --- */
