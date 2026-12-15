@@ -9,13 +9,7 @@ from app.audit.service import record_audit
 from app.auth.dependencies import CurrentUser
 from app.auth.emails import reset_email
 from app.auth.events import email_hash, security_event
-from app.auth.invites import (
-    accept_invite,
-    invite_url,
-    issue_invite,
-    link_purpose,
-    usable_invite,
-)
+from app.auth.invites import accept_invite, invite_url, issue_invite, usable_invite
 from app.auth.providers.entra import use_microsoft_sign_in
 from app.auth.rate_limit import SlidingWindowLimiter, client_ip
 from app.auth.schemas import (
@@ -271,10 +265,9 @@ async def invite_info(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> InviteInfoOut:
     """Public. Who an invite link is for, so the page can greet the person before they set a
-    password; `purpose` tells an invitation from a password reset. Does not use the link up. The
-    token travels in the body, never in the URL, so it stays out of access logs. Failures are the
-    same as accept-invite: 400 `INVITE_EXPIRED` for a real, unused link of an active account past
-    its date, otherwise 400 `INVALID_INVITE`.
+    password. Does not use the link up. The token travels in the body, never in the URL, so it
+    stays out of access logs. Failures are the same as accept-invite: 400 `INVITE_EXPIRED` for a
+    real, unused link of an active account past its date, otherwise 400 `INVALID_INVITE`.
     Shares the sign-in rate limit per client IP."""
     if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
@@ -286,7 +279,6 @@ async def invite_info(
     )
     role = GlobalRole(user.global_role)
     return InviteInfoOut(
-        purpose=link_purpose(invite, user),
         email=user.email,
         name=user.name,
         role=role.value,

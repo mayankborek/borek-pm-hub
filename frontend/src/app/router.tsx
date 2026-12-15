@@ -22,7 +22,6 @@ import { ProjectChangeRequestPage } from '@/features/changeRequests/ProjectChang
 import { ProjectReportsPage, ProjectReportPage } from '@/features/reports/ProjectReportsPages';
 import { ClientChangeRequestsPage } from '@/features/client/ClientChangeRequestsPage';
 import { ClientContactsPage } from '@/features/client/ClientContactsPage';
-import { ClientRequirementsPage } from '@/features/requirements/ClientRequirementsPage';
 import { ClientReportPage, ClientReportsPage } from '@/features/client/ClientReportsPages';
 import { AccountManagerLayout } from '@/features/accountManager/AccountManagerLayout';
 import { StakeholdersPage } from '@/features/accountManager/StakeholdersPage';
@@ -69,13 +68,9 @@ import { ForbiddenPage, NotFoundPage } from '@/features/errors/ErrorPages';
 import { ByRole, RedirectIfAuthed, RequireAuth, RequirePermission, RequireRole, RoleHome, StaffOnly } from './guards';
 
 export const router = createBrowserRouter([
-  // Public, reachable even while signed in: an administrator may open a link in their own browser, and a client
-  // who stays signed in on this device may still open a reset link.
+  // Public, reachable even while signed in (an administrator may open a link in their own browser)
   { path: 'set-password', element: <SetPasswordPage /> },
   { path: 'forgot-password', element: <ForgotPasswordPage /> },
-  { path: 'client/invitation', element: <ClientInvitePage /> },
-  { path: 'client/invitation/:token', element: <ClientInvitePage /> },
-  { path: 'client/access-unavailable', element: <ClientAccessUnavailablePage /> },
 
   // Public
   {
@@ -83,8 +78,11 @@ export const router = createBrowserRouter([
     children: [
       { path: 'login', element: <LoginPage /> },
       { path: 'client/login', element: <ClientLoginPage /> },
+      { path: 'client/invitation', element: <ClientInvitePage /> },
+      { path: 'client/invitation/:token', element: <ClientInvitePage /> },
       { path: 'client/create-account', element: <ClientCreateAccountPage /> },
       { path: 'client/account-ready', element: <ClientCreateAccountPage /> },
+      { path: 'client/access-unavailable', element: <ClientAccessUnavailablePage /> },
     ],
   },
 
@@ -114,7 +112,6 @@ export const router = createBrowserRouter([
                   { path: 'milestones', element: <ClientMilestonesPage /> },
                   { path: 'reports', element: <ClientReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
-                  { path: 'requirements', element: <ClientRequirementsPage /> },
                   { path: 'change-requests', element: <ClientChangeRequestsPage /> },
                   { path: 'contacts', element: <ClientContactsPage /> },
                 ],

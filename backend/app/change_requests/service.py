@@ -307,8 +307,6 @@ async def create_request(
 ) -> ChangeRequest:
     if data.milestone_id:
         await _check_milestone(session, project_id, data.milestone_id, for_client=is_client(actor))
-    if data.requested_date is not None and data.requested_date < datetime.now(UTC).date():
-        raise _invalid("requested_date", "in_the_past", "Pick a date from today onwards.")
     request = ChangeRequest(
         project_id=project_id,
         code=await _next_code(session, project_id),

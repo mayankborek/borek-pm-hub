@@ -1,19 +1,18 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import borekLogo from '@/assets/borek-logo.png';
 import heroArt from '@/assets/login-hero.jpg';
-import { usePrefs } from '@/shared/prefs/PrefsContext';
+import { writeCookie } from '@/shared/prefs/cookies';
 import { LOGIN_STRINGS } from '../loginStrings';
 import { CLIENT_STRINGS, initialLang, type Lang } from './clientStrings';
 import '../login.css';
 import './clientAuth.css';
 
 export function useClientLang() {
-  const prefs = usePrefs();
   const [lang, setLang] = useState<Lang>(initialLang);
-  // Also the language of the portal behind the sign-in, without a reload.
   const changeLang = (l: Lang) => {
     setLang(l);
-    prefs.setLang(l);
+    writeCookie('lang', l);
+    document.documentElement.lang = l;
   };
   return { lang, changeLang, t: CLIENT_STRINGS[lang], login: LOGIN_STRINGS[lang] };
 }

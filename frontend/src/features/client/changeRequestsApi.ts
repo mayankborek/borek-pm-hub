@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, applyAuth, describeApiError } from '@/shared/api/client';
-import { translate as t } from '@/shared/prefs/translate';
+import { api, ApiError, applyAuth } from '@/shared/api/client';
 import { env } from '@/shared/config/env';
 
 /** What the client portal API returns for a change request: no effort hours, no internal people. */
@@ -116,7 +115,7 @@ export function useAttachments(projectId: string | undefined, requestId: string 
   });
 }
 
-/** Raises a request, then uploads any files to it. A failed upload does not undo the request; `failed` says which file and why. */
+/** Raises a request, then uploads any files to it. A failed upload does not undo the request. */
 export function useSubmitChangeRequest(projectId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
@@ -131,8 +130,8 @@ export function useSubmitChangeRequest(projectId: string | undefined) {
         form.append('file', file);
         try {
           await api(`${base(projectId!)}/change-requests/${created.id}/attachments`, { method: 'POST', body: form });
-        } catch (err) {
-          failed.push(`${file.name} (${describeApiError(err, t('The file could not be uploaded.'))})`);
+        } catch {
+          failed.push(file.name);
         }
       }
       return { created, failed };

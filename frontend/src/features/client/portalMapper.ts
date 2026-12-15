@@ -1,4 +1,3 @@
-import type { ProjectStatus } from '@/features/projects/types';
 import type {
   ChangeRequestStatus,
   ClientHealth,
@@ -18,7 +17,6 @@ interface ApiMilestone {
   due_date: string;
   state: MilestoneState;
   progress: number | null;
-  original_due_date: string | null;
   requested_date: string | null;
   change_request_code: string | null;
 }
@@ -27,7 +25,6 @@ interface ApiProject {
   code: string;
   name: string;
   category: string | null;
-  status: ProjectStatus;
   start_date: string | null;
   due_date: string | null;
   health: ClientHealth | null;
@@ -52,8 +49,6 @@ interface ApiPortal {
   organisation: { name: string } | null;
   projects: ApiProject[];
   updates: ApiUpdate[];
-  kpis: { active_projects: number; shared_reports: number };
-  latest_report: { id: string; title: string; published_at: string; project_id: string; project_name: string } | null;
 }
 interface ApiDetail {
   contacts: { name: string; role: string; email: string | null; phone: string | null }[];
@@ -67,8 +62,7 @@ interface ApiDetail {
     published_at: string;
   }[];
   milestones: ApiMilestone[];
-  change_requests: { id: string; code: string; title: string; status: ChangeRequestStatus }[];
-  activity: ApiUpdate[];
+  change_requests: { code: string; title: string; status: ChangeRequestStatus }[];
 }
 
 type Get = <T>(path: string) => Promise<T>;
@@ -89,7 +83,6 @@ function updateOf(u: ApiUpdate): ClientUpdate {
     id: `${u.kind}-${u.report_id ?? u.change_request_id ?? u.milestone_id}-${u.occurred_at}`,
     title,
     meta: `${u.project_name} · ${u.title}`,
-    item: u.title,
   };
 }
 
@@ -99,7 +92,6 @@ function projectOf(p: ApiProject, d: ApiDetail): ClientProject {
     code: p.code,
     name: p.name,
     category: p.category ?? '',
-    status: p.status,
     startDate: p.start_date,
     dueDate: p.due_date,
     clientActions: p.awaiting_input,
@@ -119,12 +111,10 @@ function projectOf(p: ApiProject, d: ApiDetail): ClientProject {
         state: m.state,
         progress: m.progress,
         requestedDate: m.requested_date ?? undefined,
-        originalDueDate: m.original_due_date ?? undefined,
         changeRequestRef: m.change_request_code ?? undefined,
       }),
     ),
-    activity: d.activity.map(updateOf),
-    changeRequests: d.change_requests.map((c) => ({ id: c.id, ref: c.code, title: c.title, status: c.status })),
+    changeRequests: d.change_requests.map((c) => ({ ref: c.code, title: c.title, status: c.status })),
     reports: d.reports.map(
       (r): ClientReport => ({
         id: r.id,
@@ -149,13 +139,5 @@ export async function fetchClientPortal(get: Get): Promise<ClientPortalData> {
     notifications: [],
     updates: portal.updates.map(updateOf),
     projects: portal.projects.map((p, i) => projectOf(p, details[i])),
-    kpis: { activeProjects: portal.kpis.active_projects, sharedReports: portal.kpis.shared_reports },
-    latestReport: portal.latest_report && {
-      id: portal.latest_report.id,
-      title: portal.latest_report.title,
-      publishedAt: portal.latest_report.published_at,
-      projectId: portal.latest_report.project_id,
-      projectName: portal.latest_report.project_name,
-    },
   };
 }

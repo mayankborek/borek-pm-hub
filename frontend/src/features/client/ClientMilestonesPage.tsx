@@ -30,14 +30,11 @@ export function ClientMilestonesPage() {
   const openCrs = project.changeRequests.filter((c) => c.status === 'pending' || c.status === 'in_review');
   const awaiting = project.changeRequests.filter((c) => c.status === 'in_review').length;
   const cardMeta = (m: (typeof milestones)[number]) => {
-    const due = longDate(lang, m.dueDate);
-    // Two dates only when there are two: moved by an approved change, or a new date still being discussed.
-    const dates = m.originalDueDate
-      ? t('Moved from {from} to {to}', { from: longDate(lang, m.originalDueDate), to: due })
-      : m.requestedDate
-        ? t('Due {date} · new date requested: {to}', { date: due, to: longDate(lang, m.requestedDate) })
-        : t('Due {date}', { date: due });
-    return m.progress === null ? dates : `${dates} · ${m.progress}%`;
+    const n = m.progress ?? 0;
+    if (m.state === 'revised' && m.requestedDate) {
+      return t('Published revision: {from} → {to} · {n}%', { from: shortDate(lang, m.dueDate), to: longDate(lang, m.requestedDate), n });
+    }
+    return t('Baseline {from} · Proposed {to} · {n}%', { from: longDate(lang, m.dueDate), to: longDate(lang, m.requestedDate ?? m.dueDate), n });
   };
 
   return (
@@ -70,7 +67,6 @@ export function ClientMilestonesPage() {
                 <div className="cp-g-label">
                   <b>{m.name}</b>
                   <span className={bad ? 'cp-bad' : undefined}>{shortDate(lang, m.dueDate)} · {t(status.label)}</span>
-                  {m.originalDueDate && <span>{t('Originally {date}', { date: longDate(lang, m.originalDueDate) })}</span>}
                   {m.requestedDate && <span>{t('New date requested: {date}', { date: longDate(lang, m.requestedDate) })}</span>}
                   {showCr && <Link to={pp.changeRequests(project.id)}>{t('See the change request ({ref})', { ref: m.changeRequestRef ?? '' })}</Link>}
                 </div>
