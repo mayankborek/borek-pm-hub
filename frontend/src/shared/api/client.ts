@@ -22,15 +22,21 @@ function parseRetryAfter(value: string | null): number | undefined {
   return Number.isNaN(at) ? undefined : Math.max(0, Math.ceil((at - Date.now()) / 1000));
 }
 
-/** The API's message plus its request_id ({ error: { message }, request_id }), so a failure can be traced in the backend logs. */
+/**
+ * The API's message plus its request_id ({ error: { message }, request_id }), so a failure can be traced in the backend logs.
+ * Input the person can correct themselves (422 with details, file type or size) shows the server's reason instead, without the id.
+ */
 export function describeApiError(err: unknown, fallback: string): string {
   if (!(err instanceof ApiError)) return fallback;
-  const body = err.body as { error?: { code?: string; message?: string }; request_id?: string } | undefined;
+  const body = err.body as { error?: { code?: string; message?: string; details?: { message?: string }[] }; request_id?: string } | undefined;
+  const reasons = err.status === 422 ? (body?.error?.details ?? []).map((d) => d.message).filter((m): m is string => !!m) : [];
+  if (reasons.length) return [...new Set(reasons)].map((m) => t(m)).join(' ');
+  if (err.status === 415 && body?.error?.message) return t(body.error.message);
   let message = body?.error?.message ?? `${fallback} (${err.status})`;
   if (err.status === 429 || body?.error?.code === 'RATE_LIMITED') {
     message = err.retryAfter !== undefined ? t('Too many requests. Try again in {n} s.', { n: err.retryAfter }) : t('Too many requests. Try again shortly.');
   } else if (err.status === 413 || body?.error?.code === 'PAYLOAD_TOO_LARGE') {
-    message = t('That request is too large.');
+    return t('That request is too large.');
   }
   return body?.request_id ? `${message} (${t('request')} ${body.request_id})` : message;
 }

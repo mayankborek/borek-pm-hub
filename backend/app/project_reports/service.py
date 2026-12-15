@@ -335,14 +335,24 @@ def _shared_with_client() -> Any:
     )
 
 
-async def client_reports(session: AsyncSession, project: Project) -> list[ClientReportBrief]:
-    reports = list(
+async def shared_with_client(
+    session: AsyncSession, project_ids: list[uuid.UUID]
+) -> list[ProjectReport]:
+    """The reports of these projects that are shared with the client portal, newest share first.
+    The caller makes sure the client may see the projects."""
+    if not project_ids:
+        return []
+    return list(
         await session.scalars(
             select(ProjectReport)
-            .where(ProjectReport.project_id == project.id, _shared_with_client())
+            .where(ProjectReport.project_id.in_(project_ids), _shared_with_client())
             .order_by(ProjectReport.shared_at.desc(), ProjectReport.id)
         )
     )
+
+
+async def client_reports(session: AsyncSession, project: Project) -> list[ClientReportBrief]:
+    reports = await shared_with_client(session, [project.id])
     people = await _people(session, {r.prepared_by for r in reports})
     return [
         ClientReportBrief(

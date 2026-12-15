@@ -56,7 +56,7 @@ function ProjectSwitcher({ current, projects }: { current: ClientProject; projec
   );
 }
 
-/** Project title and the Overview / Milestones / Reports / Change Requests / Contacts tabs. */
+/** Project title and the Overview / Milestones / Reports / Requirements / Change Requests / Contacts tabs. */
 export function ClientProjectLayout() {
   const pp = usePortalPaths();
   const role = useAuth().user?.role;
@@ -79,7 +79,8 @@ export function ClientProjectLayout() {
     );
   }
 
-  type Tab = [string, string, boolean?];
+  // label, then: match the path exactly, and how many items wait for the person
+  type Tab = [string, string, boolean?, number?];
   const allTabs: Tab[] = isAm
     ? [
         [pp.project(project.id), 'Overview', true],
@@ -93,6 +94,8 @@ export function ClientProjectLayout() {
         // Account Managers and Managers read milestones on Project Health
         ...(isManager ? [] : ([[pp.milestones(project.id), 'Milestones']] as Tab[])),
         [pp.reports(project.id), 'Reports'],
+        // Only the client answers requirements; the team does it on its own pages
+        ...(isManager ? [] : ([[paths.clientRequirements(project.id), 'Requirements', false, project.clientActions]] as Tab[])),
         // Managers use the Change Requests page on the sidebar instead of a per-project tab
         ...(isManager ? [] : ([[pp.changeRequests(project.id), 'Change Requests']] as Tab[])),
         [pp.people(project.id), isManager ? 'Stakeholders' : 'Contacts'],
@@ -107,9 +110,10 @@ export function ClientProjectLayout() {
       {isManager && <p className="mo-eyebrow">{project.category}</p>}
       <ProjectSwitcher current={project} projects={data.projects} />
       <nav className="cx-tabs" aria-label={t('Project sections')}>
-        {tabs.map(([to, label, end]) => (
+        {tabs.map(([to, label, end, waiting]) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'cx-on' : undefined)}>
             {t(label)}
+            {!!waiting && <span className="cx-tab-n" aria-label={t('{n} waiting', { n: waiting })}>{waiting}</span>}
           </NavLink>
         ))}
       </nav>

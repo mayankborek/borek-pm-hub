@@ -167,6 +167,9 @@ async def test_forgot_password_emails_a_link_that_sets_a_new_password(
     invite = await session.scalar(select(UserInvite).where(UserInvite.user_id == user.id))
     assert invite is not None and invite.created_by is None
     assert invite.expires_at - datetime.now(UTC) < timedelta(minutes=61)
+    info = await client.post("/api/v1/auth/invite-info", json={"token": token_of(url)})
+    assert info.status_code == 200
+    assert info.json()["purpose"] == "reset" and info.json()["inviter_name"] is None
     accepted = await client.post(
         "/api/v1/auth/accept-invite",
         json={"token": token_of(url), "password": "my brand new password"},
@@ -177,6 +180,19 @@ async def test_forgot_password_emails_a_link_that_sets_a_new_password(
         json={"email": "pat@test.example", "password": "my brand new password"},
     )
     assert login.status_code == 200
+
+
+async def test_forgot_password_before_joining_is_a_reset_link_too(
+    client: httpx.AsyncClient, session: AsyncSession, outbox: list[mail.Email]
+) -> None:
+    await make_user(session, GlobalRole.CLIENT, email="new@test.example")  # no password yet
+    await session.commit()
+
+    await forgot(client, "new@test.example")
+
+    token = token_of(link_in(outbox[0].text))
+    info = await client.post("/api/v1/auth/invite-info", json={"token": token})
+    assert info.json()["purpose"] == "reset"
 
 
 async def test_forgot_password_tells_nothing_and_sends_nothing_for_others(
