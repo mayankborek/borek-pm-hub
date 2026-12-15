@@ -66,6 +66,15 @@ export function LoginPage() {
     if (code) setView(viewForCode(code));
   }, []);
 
+  // Back from the Microsoft page can restore this page as it was left ("Signing in..." with disabled buttons).
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setView('default');
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+
   const finish = (user: User) => {
     signIn(user);
     navigate(from ?? homeFor(user.role), { replace: true });
@@ -98,7 +107,8 @@ export function LoginPage() {
     setView('signing-in');
     try {
       await startMicrosoftSignIn(remember); // leaves the page; the answer is handled when Microsoft sends the browser back
-    } catch {
+    } catch (e) {
+      console.error('Microsoft sign-in could not start', e);
       setView('unavailable');
     }
   };
