@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { usePortalPaths } from './portalPaths';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { longDate, pct } from './format';
-import { nextMilestone, useClientPortal } from './clientPortalApi';
+import { nextOpenMilestone, useClientPortal } from './clientPortalApi';
+import { STATUS_LABEL } from '@/features/projects/projectUi';
 import { HEALTH_LABEL } from './labels';
 import { Icon } from './icons';
 import { EmptyCard, PortalPending } from './ui';
@@ -23,7 +24,8 @@ export function ClientProjectsPage() {
   const { projects, today } = data;
   if (!projects.length) return <EmptyCard />;
 
-  const completed = (p: (typeof projects)[number]) => (p.progress ?? 0) >= 100;
+  // Finished = the project's own status; the published progress says nothing about it.
+  const completed = (p: (typeof projects)[number]) => p.status === 'completed' || p.status === 'cancelled';
   const counts = { all: projects.length, active: projects.filter((p) => !completed(p)).length, completed: projects.filter(completed).length };
   const q = search.trim().toLowerCase();
   const shown = projects
@@ -42,7 +44,7 @@ export function ClientProjectsPage() {
           <h1>{t('Your projects')}</h1>
           <p>{t('View and track all your projects with Borek.')}</p>
         </div>
-        <span className="cx-badge">{t('{n} active projects', { n: counts.active })}</span>
+        <span className="cx-badge">{counts.active === 1 ? t('1 active project') : t('{n} active projects', { n: counts.active })}</span>
       </section>
 
       <div className="cx-filters">
@@ -64,20 +66,20 @@ export function ClientProjectsPage() {
 
       <section className="cx-plist">
         {shown.map((p) => {
-          const next = nextMilestone(p, today);
+          const next = nextOpenMilestone(p);
           return (
             <article className="cx-card cx-pr" key={p.id}>
               <div className="cx-hd">
                 <span className="cx-picon"><Icon name="briefcase" className="cx-ico cx-22" strokeWidth={1.6} /></span>
                 <div>
                   <h3><Link to={pp.project(p.id)} style={{ color: 'inherit', textDecoration: 'none' }}>{p.name}</Link></h3>
-                  <div className="cx-id">{p.code} · {p.category}</div>
+                  <div className="cx-id">{[p.code, p.category, p.status && t(STATUS_LABEL[p.status])].filter(Boolean).join(' · ')}</div>
                 </div>
               </div>
               <span className={`cx-status cx-${p.health ?? 'none'}`}>{t(HEALTH_LABEL[p.health ?? 'none'])}</span>
               <div className="cx-meta">
                 <div><div className="cx-k">{t('Project Manager')}</div><div className="cx-v">{p.projectManager ?? p.publishedBy?.name ?? '–'}</div></div>
-                <div><div className="cx-k">{t('Next milestone')}</div><div className="cx-v">{next ? next.name : '–'}</div></div>
+                <div><div className="cx-k">{t('Next milestone')}</div><div className="cx-v">{next ? next.name : '–'}{next && next.dueDate < today && <b className="cx-late"> · {t('Overdue')}</b>}</div></div>
                 <div><div className="cx-k">{t('Target completion')}</div><div className="cx-v">{longDate(lang, p.dueDate)}</div></div>
                 <div className="cx-pg">
                   <div className="cx-k"><span>{t('Project progress')}</span><b>{pct(p.progress)}</b></div>

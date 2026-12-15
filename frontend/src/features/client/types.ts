@@ -15,8 +15,10 @@ export interface ClientMilestone {
   state: MilestoneState;
   /** 100 once reached; null = not available (never guessed from tasks). */
   progress: number | null;
-  /** A later date: proposed while the change request is open, published once the state is `revised`. */
+  /** A new date asked for by a change request that is still open. */
   requestedDate?: string;
+  /** The date before an approved change request moved it (state `revised`). */
+  originalDueDate?: string;
   changeRequestRef?: string;
 }
 
@@ -53,6 +55,7 @@ export interface WorkItem {
 }
 
 export interface ClientChangeRequest {
+  id?: string;
   ref: string;
   title: string;
   status: ChangeRequestStatus;
@@ -94,6 +97,8 @@ export interface ClientUpdate {
   id: string;
   title: string;
   meta: string;
+  /** What it is about, without the project name. */
+  item?: string;
 }
 
 export interface ClientProject {
@@ -130,12 +135,14 @@ export interface ClientProject {
   workItems?: WorkItem[];
   /** Project members (name), for Account Managers only. */
   teamSize?: number;
-  /** The project's own status (planned, active, ...), staff screens only. */
+  /** The project's own status (planned, active, ...). */
   status?: ProjectStatus;
   /** Exact task counts from GET /projects/{id}/task-stats, for Account Managers only; null if the call failed. */
   taskStats?: TaskStats | null;
   changeRequests: ClientChangeRequest[];
   reports: ClientReport[];
+  /** Client portal only: what happened on this project, newest first. */
+  activity?: ClientUpdate[];
 }
 
 export interface ClientPortalData {
@@ -146,4 +153,8 @@ export interface ClientPortalData {
   notifications: ClientNotification[];
   updates: ClientUpdate[];
   projects: ClientProject[];
+  /** Client dashboard only: the server's own counts. */
+  kpis?: { activeProjects: number; sharedReports: number };
+  /** Client dashboard only: the report that arrived last, written by hand or generated and shared. */
+  latestReport?: { id: string; title: string; publishedAt: string; projectId: string; projectName: string } | null;
 }

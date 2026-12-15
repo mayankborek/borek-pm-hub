@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useToast } from '@/shared/ui/Toast';
 import { describeApiError } from '@/shared/api/client';
@@ -6,7 +7,7 @@ import { useProjectContext } from './ClientProjectLayout';
 import { Badge, EmptyCard, ErrorCard, LoadingCard } from './ui';
 import { DatePicker } from '@/features/tasks/DatePicker';
 import '@/features/tasks/taskDetail.css';
-import { longDate, paddedDate } from './format';
+import { localDay, localTime, longDate, paddedDate } from './format';
 import type { Tone } from './labels';
 import {
   downloadAttachment,
@@ -37,7 +38,6 @@ const NOTE: Record<CrStatus, string> = {
 const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'approved', 'declined'];
 const MAX_FILES = 5;
 
-const isoDay = (stamp: string) => stamp.slice(0, 10);
 const size = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -50,7 +50,10 @@ export function ClientChangeRequestsPage() {
   const [filter, setFilter] = useState<CrStatus | 'all'>('all');
   const [composing, setComposing] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // The open request is in the address: Back returns to the list, a reload keeps it, and notifications can link to it.
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('request');
+  const setOpenId = (id: string | null) => setParams(id ? { request: id } : {});
   const [query, setQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
@@ -166,8 +169,15 @@ function NewRequest({ projectId, onDone }: { projectId: string; onDone: (sent?: 
   const submit = useSubmitChangeRequest(projectId);
   const [form, setForm] = useState({ title: '', description: '', reason: '', milestone_id: '', requested_date: '' });
   const [files, setFiles] = useState<File[]>([]);
+  const [leftOut, setLeftOut] = useState<string[]>([]);
   const [error, setError] = useState<string>();
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const pickFiles = (list: FileList | null) => {
+    const picked = Array.from(list ?? []);
+    setFiles(picked.slice(0, MAX_FILES));
+    setLeftOut(picked.slice(MAX_FILES).map((f) => f.name));
+  };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -228,7 +238,7 @@ function NewRequest({ projectId, onDone }: { projectId: string; onDone: (sent?: 
           <DatePicker
             label="New date wanted (optional)"
             value={form.requested_date || null}
-            min={new Date().toISOString().slice(0, 10)}
+            min={localDay(new Date().toISOString())}
             error="Pick a date from today onwards."
             onChange={(d) => setForm((f) => ({ ...f, requested_date: d ?? '' }))}
           />
@@ -236,8 +246,11 @@ function NewRequest({ projectId, onDone }: { projectId: string; onDone: (sent?: 
       </div>
       <label>
         {t('Files (optional)')}
-        <input type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, MAX_FILES))} />
+        <input type="file" multiple onChange={(e) => pickFiles(e.target.files)} />
         <small>{t('Up to {n} files.', { n: MAX_FILES })}</small>
+        {!!leftOut.length && (
+          <span className="cr-error" role="alert">{t('Only the first {n} files will be sent. Not included: {files}', { n: MAX_FILES, files: leftOut.join(', ') })}</span>
+        )}
       </label>
       {error && <p className="cr-error" role="alert">{error}</p>}
       <div className="cr-actions">
@@ -259,16 +272,16 @@ function RequestCard({ cr, onOpen }: { cr: CrItem; onOpen: () => void }) {
         <span className="cr-ico cr-dt" aria-hidden="true">⇄</span>
         <span className="cr-ttl cr-dt">
           <b>{cr.title}</b>
-          <small>{cr.code} · {t('Submitted {date}', { date: paddedDate(lang, isoDay(cr.submitted_at)) })}</small>
+          <small>{cr.code} · {t('Submitted {date}', { date: paddedDate(lang, localDay(cr.submitted_at)) })}</small>
         </span>
         <span className="cr-code">{cr.code}</span>
         <b>{cr.title}</b>
         <Badge tone={s.tone}>{t(s.label)}</Badge>
-        <small>{longDate(lang, isoDay(cr.submitted_at))}</small>
+        <small>{longDate(lang, localDay(cr.submitted_at))}</small>
         <span className="cr-tab">
-          <span>{t('Submitted on {date}', { date: paddedDate(lang, isoDay(cr.submitted_at)) })}</span>
+          <span>{t('Submitted on {date}', { date: paddedDate(lang, localDay(cr.submitted_at)) })}</span>
           <span>{t('Decision: {status}', { status: t(cr.status === 'approved' ? 'Approved' : cr.status === 'declined' ? 'Declined' : 'Pending') })}</span>
-          <small>{t('Updated {date}', { date: paddedDate(lang, isoDay(cr.decided_at ?? cr.review_started_at ?? cr.submitted_at)) })}</small>
+          <small>{t('Updated {date}', { date: paddedDate(lang, localDay(cr.decided_at ?? cr.review_started_at ?? cr.submitted_at)) })}</small>
           <span className="cr-view">{t('View impact assessment')}</span>
         </span>
         <span className="cr-open-btn">{t('View request')} →</span>
@@ -338,7 +351,7 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
             <h3 className="cr-h-blue">{t('Description')}</h3>
             <p className="cr-desc">{cr.description}</p>
             {cr.reason && <p className="cr-reason"><b>{t('Reason')}</b> {cr.reason}</p>}
-            <p className="cr-meta">{t('Submitted on {date}', { date: paddedDate(lang, isoDay(cr.submitted_at)) })} · {cr.submitted_by}</p>
+            <p className="cr-meta">{t('Submitted on {date}', { date: paddedDate(lang, localDay(cr.submitted_at)) })} · {cr.submitted_by}</p>
             <div className="cr-attach">
               <b>{t('Attachments')}</b>
               {files.data?.length ? (
@@ -376,7 +389,7 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
                   <span className="cr-av" aria-hidden="true">{initials(c.author)}</span>
                   <div>
                     <b>{c.author}{!c.from_client && ` · ${t('Borek team')}`}</b>
-                    <small> · {longDate(lang, isoDay(c.created_at))}, {c.created_at.slice(11, 16)}</small>
+                    <small> · {longDate(lang, localDay(c.created_at))}, {localTime(lang, c.created_at)}</small>
                     <p>{c.body}</p>
                   </div>
                 </li>
@@ -404,7 +417,7 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
                 <li key={st.label} className={`cr-${st.state}`}>
                   <i aria-hidden="true">{st.state === 'done' ? '✓' : ''}</i>
                   <b>{t(st.label)}</b>
-                  {st.at && <small>{longDate(lang, isoDay(st.at))}</small>}
+                  {st.at && <small>{longDate(lang, localDay(st.at))}</small>}
                   {st.state === 'current' && <em>{t('Current status')}</em>}
                   {st.note && <small>{t(st.note)}</small>}
                 </li>

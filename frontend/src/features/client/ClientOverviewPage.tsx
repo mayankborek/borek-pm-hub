@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
+import { paths } from '@/app/routes';
 import { usePortalPaths } from './portalPaths';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { dayMonth, initialsOf, longDate, paddedDate, pct } from './format';
-import { nextMilestone } from './clientPortalApi';
+import { nextOpenMilestone } from './clientPortalApi';
 import { MILESTONE_BADGE } from './labels';
 import { useProjectContext } from './ClientProjectLayout';
 import { Icon } from './icons';
@@ -17,7 +18,7 @@ export function ClientOverviewPage() {
   const { project, today } = useProjectContext();
   const { t, lang } = usePrefs();
 
-  const next = nextMilestone(project, today);
+  const next = nextOpenMilestone(project);
   const done = project.milestones.filter((m) => m.state === 'done').length;
   const filled = Math.round(((project.progress ?? 0) / 100) * SEGMENTS);
   const inReview = project.changeRequests.find((c) => c.status === 'in_review');
@@ -89,7 +90,11 @@ export function ClientOverviewPage() {
             <Icon name="check" />
             <div className="cx-n">{project.clientActions}</div>
             <div className="cx-l">{t('Client actions')}</div>
-            <div className="cx-s">{project.clientActions ? t('Waiting on you') : t('Nothing pending')}</div>
+            <div className="cx-s">
+              {project.clientActions
+                ? <Link to={paths.clientRequirements(project.id)}>{t('Waiting on you')} <Icon name="arrow" className="cx-ico cx-11" strokeWidth={2} /></Link>
+                : t('Nothing pending')}
+            </div>
           </div>
         </div>
 
@@ -100,7 +105,7 @@ export function ClientOverviewPage() {
               <div className="cx-box"><b>{nextDate[0]}</b><small>{(nextDate[1] ?? '').toUpperCase()}</small></div>
               <div>
                 <div className="cx-t">{next.name}</div>
-                <div className="cx-s">
+                <div className={next.state === 'late' ? 'cx-s cx-late' : 'cx-s'}>
                   {next.state === 'planned' ? t('Not started') : t(MILESTONE_BADGE[next.state].label)} · {longDate(lang, next.dueDate)}
                 </div>
               </div>
@@ -122,10 +127,17 @@ export function ClientOverviewPage() {
               <>
                 <div className="cx-t">{t('Change request in review')}</div>
                 <div className="cx-s">{inReview.ref} · {inReview.title}</div>
-                <Link to={pp.changeRequests(project.id)}>
+                <Link to={inReview.id ? paths.clientChangeRequest(project.id, inReview.id) : pp.changeRequests(project.id)}>
                   {t('View request')} <Icon name="arrow" className="cx-ico cx-11" strokeWidth={2} />
                 </Link>
               </>
+            ) : project.activity?.length ? (
+              project.activity.slice(0, 3).map((a) => (
+                <div className="cx-upd" key={a.id}>
+                  <div className="cx-t">{t(a.title)}</div>
+                  <div className="cx-s">{a.item}</div>
+                </div>
+              ))
             ) : (
               <div className="cx-s">{t('No recent activity.')}</div>
             )}

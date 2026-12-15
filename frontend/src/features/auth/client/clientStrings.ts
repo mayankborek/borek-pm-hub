@@ -25,6 +25,11 @@ interface ClientStrings {
   // sign in
   forgot: string;
   signInUnavailable: string;
+  signInFailed: string;
+  staffAccount: string;
+  staffSignIn: string;
+  passwordSaved: string;
+  signInNow: string;
   showPassword: string;
   hidePassword: string;
 }
@@ -46,6 +51,11 @@ const en: ClientStrings = {
   requestNew: 'To get a new invitation, contact the person who invited you.',
   forgot: 'Forgot password?',
   signInUnavailable: 'Sign-in is unavailable right now. Try again in a moment.',
+  signInFailed: 'Email or password is not correct. Try again, or use “Forgot password?”.',
+  staffAccount: 'This is a Borek team account.',
+  staffSignIn: 'Go to the team sign-in',
+  passwordSaved: 'Password saved',
+  signInNow: 'Sign in with your new password.',
   showPassword: 'Show password',
   hidePassword: 'Hide password',
 };
@@ -68,6 +78,11 @@ const de: ClientStrings = {
   requestNew: 'Für eine neue Einladung wenden Sie sich an die einladende Person.',
   forgot: 'Passwort vergessen?',
   signInUnavailable: 'Die Anmeldung ist derzeit nicht verfügbar. Versuchen Sie es gleich noch einmal.',
+  signInFailed: 'E-Mail oder Passwort ist nicht korrekt. Versuchen Sie es erneut oder nutzen Sie „Passwort vergessen?“.',
+  staffAccount: 'Dies ist ein Konto des Borek-Teams.',
+  staffSignIn: 'Zur Anmeldung für das Team',
+  passwordSaved: 'Passwort gespeichert',
+  signInNow: 'Melden Sie sich mit Ihrem neuen Passwort an.',
   showPassword: 'Passwort anzeigen',
   hidePassword: 'Passwort verbergen',
 };

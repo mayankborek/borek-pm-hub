@@ -105,7 +105,10 @@ class ClientProjectOut(BaseModel):
 
 class ClientContactOut(BaseModel):
     name: str
-    role: str = Field(description="Project Manager, Account Manager or the stakeholder's role.")
+    role: str = Field(
+        description="Project Manager, Project Lead (a developer who leads), Account Manager or the "
+        "stakeholder's role."
+    )
     email: str | None
     phone: str | None
 
@@ -129,8 +132,14 @@ class ClientReportOut(ClientReportBrief):
     project_name: str
 
 
+# The two kinds of report a client can open, named like the notifications' entity_type:
+# status_report = /client/projects/{id}/reports/{report_id} (written by hand, has a health),
+# project_report = /client/projects/{id}/shared-reports/{report_id} (generated, then shared).
+ClientReportType = Literal["status_report", "project_report"]
+
+
 class ClientUpdateOut(BaseModel):
-    """A client-visible event: a published report, a change request raised, taken into review
+    """A client-visible event: a report published or shared, a change request raised, in review
     or decided, or a shared milestone shared ("Milestone schedule published") or reached.
     For "Recent updates" (dashboard) and "Recent activity" (overview)."""
 
@@ -140,6 +149,12 @@ class ClientUpdateOut(BaseModel):
     title: str = Field(description="Report title, or the code and title / name of the item.")
     occurred_at: datetime
     report_id: uuid.UUID | None = Field(description="For kind report.")
+    report_type: ClientReportType | None = Field(
+        default=None,
+        description="For kind report: which route opens it. status_report: "
+        "/client/projects/{id}/reports/{report_id}; project_report: "
+        "/client/projects/{id}/shared-reports/{report_id}.",
+    )
     change_request_id: uuid.UUID | None = Field(description="For kind change_request.")
     milestone_id: uuid.UUID | None = Field(default=None, description="For kind milestone.")
     due_date: date | None = Field(default=None, description="For kind milestone.")
@@ -204,10 +219,25 @@ class ClientKpis(BaseModel):
         description="Requirements whose current version waits for the client's answer."
     )
     upcoming_milestones: int = Field(description="Shared, open, due in the next 14 days.")
-    shared_reports: int = Field(description="Published reports.")
+    shared_reports: int = Field(
+        description="Every report the client can open: published status reports plus generated "
+        "reports shared with the client."
+    )
 
 
-class ClientLatestReport(ClientReportBrief):
+class ClientLatestReport(BaseModel):
+    """The report that reached the client last, of either kind."""
+
+    report_type: ClientReportType
+    id: uuid.UUID
+    title: str
+    report_date: date = Field(
+        description="status_report: the date it is about; project_report: the day it was generated."
+    )
+    health: ClientHealth | None = Field(description="Null for a project_report.")
+    progress: int | None = Field(description="Progress a status report shared, if any.")
+    summary: str | None = Field(description="Can be empty (null) for a project_report.")
+    published_at: datetime = Field(description="When it was published or shared.")
     project_id: uuid.UUID
     project_name: str
 

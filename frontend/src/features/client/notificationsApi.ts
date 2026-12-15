@@ -38,6 +38,8 @@ function headline(n: ApiNotification, role: Role): string {
       return role === 'client' ? 'A change request was raised for you' : 'A change request was raised';
     case 'status_report.published':
       return 'A progress report is available';
+    case 'project_report.shared':
+      return 'New report shared';
     case 'milestone.shared':
       return 'A milestone was shared with you';
     case 'milestone.moved':
@@ -77,7 +79,7 @@ function headline(n: ApiNotification, role: Role): string {
   }
 }
 
-/** Where each role's screens live. Account Managers have no change request or requirement tab. */
+/** Where each role's screens live. Account Managers have no change request or requirement tab on a project. */
 const SCREENS = {
   client: {
     projects: () => paths.clientProjects,
@@ -85,7 +87,7 @@ const SCREENS = {
     milestones: paths.clientMilestones,
     report: paths.clientReport,
     changeRequests: paths.clientChangeRequests,
-    requirements: paths.clientProject,
+    requirements: paths.clientRequirements,
   },
   manager: {
     projects: () => paths.managerProjects,
@@ -127,7 +129,9 @@ function target(n: ApiNotification, role: Role): string {
     case 'task':
       return role === 'pm' ? paths.task(n.entity_id) : screens.project(project);
     case 'change_request':
-      return screens.changeRequests(project);
+      return role === 'client' ? paths.clientChangeRequest(project, n.entity_id) : screens.changeRequests(project);
+    // Written by hand or generated and shared: the same report page opens both.
+    case 'project_report':
     case 'status_report':
       return screens.report(project, n.entity_id);
     case 'milestone':
@@ -157,7 +161,7 @@ export function useNotificationFeed(role: Role | undefined) {
   const list = useQuery({
     queryKey: KEY,
     enabled,
-    queryFn: () => api<ApiNotificationList>('/me/notifications?limit=10'),
+    queryFn: () => api<ApiNotificationList>('/me/notifications?limit=30'),
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });

@@ -13,7 +13,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Password recovery (Figma "Profile and recovery"): ask for the work email, then tell the person to check the inbox. */
 export function ForgotPasswordPage() {
   const { t } = usePrefs();
-  const prefill = (useLocation().state as { email?: string } | null)?.email ?? '';
+  const from = useLocation().state as { email?: string; client?: boolean } | null;
+  const prefill = from?.email ?? '';
+  const signInPage = from?.client ? paths.clientLogin : paths.login;
   const [email, setEmail] = useState(prefill);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -111,11 +113,14 @@ export function ForgotPasswordPage() {
                 </form>
               </>
             )}
-            <Link className="back-link" to={paths.login}>← {t('Back to sign in')}</Link>
-            <p className="help" style={{ marginTop: 32 }}>
-              <b style={{ display: 'block', marginBottom: 8 }}>{t('Using a Microsoft company account?')}</b>
-              {t('Manage your password through your organization.')}
-            </p>
+            <Link className="back-link" to={signInPage}>← {t('Back to sign in')}</Link>
+            {/* Clients never sign in with Microsoft. */}
+            {!from?.client && (
+              <p className="help" style={{ marginTop: 32 }}>
+                <b style={{ display: 'block', marginBottom: 8 }}>{t('Using a Microsoft company account?')}</b>
+                {t('Manage your password through your organization.')}
+              </p>
+            )}
           </div>
         </main>
       </div>

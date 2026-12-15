@@ -532,6 +532,52 @@ async def test_sharing_decides_who_sees_a_report(
     assert (await ok(client, world.contact, "GET", client_list))["items"] == []
 
 
+async def test_a_shared_report_reaches_the_clients_dashboard(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    """Found on the dev site 15.12.2026: 4 reports shared, the dashboard said 0."""
+    project_path = f"/client/projects/{world.project.id}"
+    report = await ok(
+        client,
+        world.pm,
+        "POST",
+        reports(world),
+        {"kind": "other", "title": "Launch notes", "summary": "We are ready."},
+    )
+    share = f"{reports(world)}/{report['id']}/share"
+
+    team_only = await ok(
+        client, world.pm, "POST", share, {"version": report["version"], "audiences": ["manager"]}
+    )
+    before = await ok(client, world.contact, "GET", "/client/portal")
+    shared = await ok(
+        client, world.pm, "POST", share, {"version": team_only["version"], "audiences": ["client"]}
+    )
+    portal = await ok(client, world.contact, "GET", "/client/portal")
+    detail = await ok(client, world.contact, "GET", project_path)
+
+    assert before["kpis"]["shared_reports"] == 0 and before["latest_report"] is None
+    assert not [u for u in before["updates"] if u["kind"] == "report"]
+    assert portal["kpis"]["shared_reports"] == 1
+    latest = portal["latest_report"]
+    assert (latest["report_type"], latest["id"]) == ("project_report", report["id"])
+    assert (latest["title"], latest["summary"]) == ("Launch notes", "We are ready.")
+    assert latest["health"] is None and latest["progress"] is None
+    assert latest["project_name"] == "Website Development"
+    for events in (portal["updates"], detail["activity"]):
+        (event,) = [u for u in events if u["kind"] == "report"]
+        assert (event["report_type"], event["report_id"]) == ("project_report", report["id"])
+        assert event["title"] == "Launch notes"
+    assert portal["projects"][0]["health"] is None  # only status reports carry a health
+    opened = await ok(client, world.contact, "GET", f"{project_path}/shared-reports/{latest['id']}")
+    assert opened["title"] == "Launch notes"
+
+    await ok(client, world.pm, "POST", share, {"version": shared["version"], "audiences": []})
+    after = await ok(client, world.contact, "GET", "/client/portal")
+    assert after["kpis"]["shared_reports"] == 0 and after["latest_report"] is None
+    assert not [u for u in after["updates"] if u["kind"] == "report"]
+
+
 async def test_internal_projects_cannot_share_with_the_client(
     client: httpx.AsyncClient, world: World
 ) -> None:
