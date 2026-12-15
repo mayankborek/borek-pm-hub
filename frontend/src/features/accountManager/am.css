@@ -151,8 +151,7 @@
 .am .sidebar .sub{margin:4px 0 12px}
 .am .nav{display:flex;flex-wrap:wrap;gap:4px}
 .am .nav a{margin-bottom:0}
-/* relative, not static: the notifications panel hangs below this bar (static sent it to the bottom of the page) */
-.am .topbar{height:auto;min-height:70px;flex-wrap:wrap;gap:8px;padding:8px 16px;position:relative}
+.am .topbar{height:auto;min-height:70px;flex-wrap:wrap;gap:8px;padding:8px 16px;position:static}
 .am .topbar h2{height:auto;min-height:54px}
 .am .topbar .right{gap:12px;flex-wrap:wrap}
 .am .content{padding:16px}

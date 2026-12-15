@@ -364,7 +364,6 @@ async def test_invite_info_tells_who_the_link_is_for_without_using_it(
     assert body["role_label"] == "Client"
     assert body["organisation_name"] == "Acme"
     assert body["inviter_name"] == "Rina Admin"
-    assert body["purpose"] == "invite"
     assert body["expires_at"] == created["invite"]["expires_at"]
     assert response.headers["cache-control"] == "no-store"
     assert (await accept(client, token_of(created))).status_code == 200  # still usable
@@ -412,25 +411,6 @@ async def test_invite_info_says_expired_without_naming_the_person(
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "INVITE_EXPIRED"
     assert "late@acme.example" not in response.text and "Acme" not in response.text
-
-
-async def test_a_new_link_for_someone_with_a_password_is_a_reset(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """The administrator's "new link" for a person who joined: no "you are invited" again."""
-    admin = await make_admin(session)
-    organisation = await make_org(session)
-    created = await add(client, admin, organisation)
-    new_link = f"{members_url(organisation)}/{created['member']['id']}/invite"
-    never_joined = (await client.post(new_link, headers=headers(admin))).json()
-    first = await client.post(INFO, json={"token": token_of(never_joined)})
-    await accept(client, token_of(never_joined))
-    joined = (await client.post(new_link, headers=headers(admin))).json()
-
-    again = await client.post(INFO, json={"token": token_of(joined)})
-
-    assert first.json()["purpose"] == "invite"
-    assert again.json()["purpose"] == "reset"
 
 
 async def test_invite_info_for_internal_people_has_no_organisation(

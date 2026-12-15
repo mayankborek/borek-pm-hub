@@ -3,13 +3,12 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, paths } from '@/app/routes';
 import { useAuth } from '../AuthContext';
 import { usePasswordReset } from '../authConfig';
-import { describeApiError, ApiError } from '@/shared/api/client';
 import { errorCode, InvalidCredentialsError, NoAccessError, signInWithPassword } from '../authService';
 import type { User } from '../types';
 import { ClientAuthShell, useClientLang } from './ClientAuthShell';
 import { useInvitation } from './useInvitation';
 
-type View = 'default' | 'error' | 'signing-in' | 'no-access' | 'unavailable' | 'too-many' | 'staff';
+type View = 'default' | 'error' | 'signing-in' | 'no-access' | 'unavailable';
 type FieldErrors = { email?: string; password?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -20,19 +19,17 @@ const eyeProps = { viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', s
 export function ClientLoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
-  const state = useLocation().state as { from?: string; email?: string; passwordSaved?: boolean } | null;
-  const from = state?.from;
+  const from = (useLocation().state as { from?: string } | null)?.from;
   const { lang, changeLang, t, login } = useClientLang();
   const invitation = useInvitation();
   const canReset = usePasswordReset();
 
-  const [email, setEmail] = useState(state?.email ?? '');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [view, setView] = useState<View>('default');
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [wait, setWait] = useState('');
 
   // Start from the invited address, without overwriting something the person already typed.
   const invitedEmail = invitation.data?.email;
@@ -52,15 +49,8 @@ export function ClientLoginPage() {
     try {
       finish(await action());
     } catch (e) {
-      setErrors({});
-      // "Check your details" only when the details are the problem: not for a full rate limit, a server error or no network.
-      if (e instanceof NoAccessError) setView('no-access');
-      else if (e instanceof InvalidCredentialsError) setView('error');
-      else if (errorCode(e) === 'USE_MICROSOFT_SIGN_IN') setView('staff');
-      else if (e instanceof ApiError && e.status === 429) {
-        setWait(describeApiError(e, t.signInUnavailable));
-        setView('too-many');
-      } else setView('unavailable');
+      setView(e instanceof NoAccessError ? 'no-access' : errorCode(e) === 'SIGN_IN_UNAVAILABLE' ? 'unavailable' : 'error');
+      if (e instanceof InvalidCredentialsError) setErrors({});
     }
   };
 
@@ -140,31 +130,14 @@ export function ClientLoginPage() {
           <label className="check">
             <input type="checkbox" checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} /> {login.keepSignedIn}
           </label>
-          {canReset && <Link to={paths.forgotPassword} state={{ email, client: true }}>{t.forgot}</Link>}
+          {canReset && <Link to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>}
         </div>
       </form>
 
-      {view === 'default' && state?.passwordSaved && (
-        <div className="status" role="status">
-          <strong>{t.passwordSaved}</strong>
-          <span>{t.signInNow}</span>
-        </div>
-      )}
       {view === 'error' && (
         <div className="status error" role="alert">
           <strong>{login.errorTitle}</strong>
-          {!errors.email && !errors.password && <span>{t.signInFailed}</span>}
-        </div>
-      )}
-      {view === 'staff' && (
-        <div className="status" role="alert">
-          <strong>{t.staffAccount}</strong>
-          <Link to={paths.login}>{t.staffSignIn}</Link>
-        </div>
-      )}
-      {view === 'too-many' && (
-        <div className="status error" role="alert">
-          <strong>{wait}</strong>
+          <span>{login.errorText}</span>
         </div>
       )}
       {view === 'no-access' && (
@@ -175,7 +148,8 @@ export function ClientLoginPage() {
       )}
       {view === 'unavailable' && (
         <div className="status error" role="alert">
-          <strong>{t.signInUnavailable}</strong>
+          <strong>{login.errorTitle}</strong>
+          <span>{t.signInUnavailable}</span>
         </div>
       )}
       {busy && (

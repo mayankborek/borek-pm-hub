@@ -6,14 +6,13 @@ never leave this module."""
 
 import uuid
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import ColumnElement, and_, false, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.permissions import is_developer
 from app.change_requests import service as change_requests
 from app.change_requests.models import ChangeRequest, ChangeRequestStatus
 from app.change_requests.schemas import AttachmentOut, ChangeRequestCreate, CommentOut
@@ -57,8 +56,6 @@ from app.milestones import service as roadmap
 from app.milestones.models import Milestone
 from app.milestones.schemas import MilestoneOut
 from app.organisations.models import Organisation, OrganisationAccountManager
-from app.project_reports import service as project_reports
-from app.project_reports.models import ProjectReport
 from app.projects.models import Project, ProjectMember
 from app.projects.service import ensure_writable
 from app.reporting.models import Stakeholder, StatusReport
@@ -150,8 +147,7 @@ def _client_milestone(m: MilestoneOut) -> ClientMilestoneOut:
 
 
 async def _leads(session: AsyncSession, project_ids: list[uuid.UUID]) -> dict[uuid.UUID, User]:
-    """The client's Project Manager per project: the first active project lead by name, a PM or
-    Manager before a developer who leads."""
+    """The first active project lead (by name) of each project."""
     if not project_ids:
         return {}
     rows = await session.execute(
@@ -166,8 +162,7 @@ async def _leads(session: AsyncSession, project_ids: list[uuid.UUID]) -> dict[uu
     )
     found: dict[uuid.UUID, User] = {}
     for project_id, user in rows.all():
-        if project_id not in found or (is_developer(found[project_id]) and not is_developer(user)):
-            found[project_id] = user
+        found.setdefault(project_id, user)
     return found
 
 
@@ -180,73 +175,17 @@ def _report_event(report: StatusReport, names: dict[uuid.UUID, str]) -> ClientUp
         title=_title(report),
         occurred_at=report.published_at,
         report_id=report.id,
-        report_type="status_report",
         change_request_id=None,
         status=None,
     )
-
-
-def _shared_on(report: ProjectReport) -> datetime:
-    # Sharing always sets shared_at, but the column may be empty: never fail the portal over it.
-    return report.shared_at or report.generated_at
-
-
-def _shared_report_event(report: ProjectReport, names: dict[uuid.UUID, str]) -> ClientUpdateOut:
-    return ClientUpdateOut(
-        kind="report",
-        project_id=report.project_id,
-        project_name=names[report.project_id],
-        title=report.title,
-        occurred_at=_shared_on(report),
-        report_id=report.id,
-        report_type="project_report",
-        change_request_id=None,
-        status=None,
-    )
-
-
-def _latest_report(
-    reports: list[StatusReport], shared: list[ProjectReport], names: dict[uuid.UUID, str]
-) -> ClientLatestReport | None:
-    """The report that reached the client last: a published status report or a shared one."""
-    found = [
-        ClientLatestReport(
-            **_brief(r).model_dump(),
-            report_type="status_report",
-            project_id=r.project_id,
-            project_name=names[r.project_id],
-        )
-        for r in reports
-    ]
-    for r in shared:
-        found.append(
-            ClientLatestReport(
-                report_type="project_report",
-                id=r.id,
-                title=r.title,
-                report_date=r.generated_at.date(),
-                health=None,
-                progress=None,
-                summary=r.summary,
-                published_at=_shared_on(r),
-                project_id=r.project_id,
-                project_name=names[r.project_id],
-            )
-        )
-    found.sort(key=lambda r: r.published_at, reverse=True)
-    return found[0] if found else None
 
 
 async def _events(
-    session: AsyncSession,
-    reports: list[StatusReport],
-    shared: list[ProjectReport],
-    names: dict[uuid.UUID, str],
+    session: AsyncSession, reports: list[StatusReport], names: dict[uuid.UUID, str]
 ) -> list[ClientUpdateOut]:
-    """Published and shared reports, change requests raised, taken into review and decided, and
-    shared milestones (shared with the client, reached); newest first, at most MAX_UPDATES."""
+    """Published reports, change requests raised, taken into review and decided, and shared
+    milestones (shared with the client, reached); newest first, at most MAX_UPDATES."""
     events = [_report_event(r, names) for r in reports if r.published_at is not None]
-    events += [_shared_report_event(r, names) for r in shared]
     if names:
         milestones = await session.scalars(
             select(Milestone).where(
@@ -387,7 +326,6 @@ async def portal(session: AsyncSession, user: User) -> ClientPortalOut:
         await session.scalars(select(Project).where(_visible(user)).order_by(Project.code))
     )
     reports = await _published_reports(session, [p.id for p in projects])
-    shared = await project_reports.shared_with_client(session, [p.id for p in projects])
     milestones = await _visible_milestones(session, [p.id for p in projects])
     items = await _projects_out(session, projects, reports, milestones)
     names = {p.id: p.name for p in projects}
@@ -398,6 +336,7 @@ async def portal(session: AsyncSession, user: User) -> ClientPortalOut:
         for m in milestones
         if not m.done and today <= m.due_date <= today + timedelta(days=UPCOMING_DAYS)
     ]
+    newest = max(reports, key=lambda r: r.published_at or r.created_at, default=None)
     return ClientPortalOut(
         organisation=(
             ClientOrganisationOut(id=organisation.id, name=organisation.name)
@@ -411,9 +350,17 @@ async def portal(session: AsyncSession, user: User) -> ClientPortalOut:
                 session, [p.id for p in projects]
             ),
             upcoming_milestones=len(soon),
-            shared_reports=len(reports) + len(shared),
+            shared_reports=len(reports),
         ),
-        latest_report=_latest_report(reports, shared, names),
+        latest_report=(
+            ClientLatestReport(
+                **_brief(newest).model_dump(),
+                project_id=newest.project_id,
+                project_name=names[newest.project_id],
+            )
+            if newest
+            else None
+        ),
         upcoming_milestones=[
             ClientUpcomingMilestone(
                 **_client_milestone(m).model_dump(),
@@ -422,7 +369,7 @@ async def portal(session: AsyncSession, user: User) -> ClientPortalOut:
             )
             for m in soon
         ],
-        updates=await _events(session, reports, shared, names),
+        updates=await _events(session, reports, names),
         summary={
             "total": len(items),
             **{key: health.get(key, 0) for key in ("on_track", "at_risk", "off_track", "none")},
@@ -438,8 +385,8 @@ async def get_project(session: AsyncSession, user: User, project_id: uuid.UUID) 
 
 
 async def contacts(session: AsyncSession, project: Project) -> list[ClientContactOut]:
-    """Project leads (PMs first), the client's account managers, then the project's stakeholders
-    (name, role and contact details only; the internal influence rating and notes stay out)."""
+    """Project leads, the client's account managers, then the project's stakeholders (name,
+    role and contact details only; the internal influence rating and notes stay out)."""
     found: list[ClientContactOut] = []
     leads = await session.scalars(
         select(User)
@@ -451,14 +398,10 @@ async def contacts(session: AsyncSession, project: Project) -> list[ClientContac
         )
         .order_by(User.name, User.id)
     )
-    # PMs (and leading Managers) first; a developer who leads is not called Project Manager.
-    for lead in sorted(leads, key=is_developer):
+    for lead in leads:
         found.append(
             ClientContactOut(
-                name=lead.name,
-                role="Project Lead" if is_developer(lead) else "Project Manager",
-                email=lead.email,
-                phone=lead.phone,
+                name=lead.name, role="Project Manager", email=lead.email, phone=lead.phone
             )
         )
     if project.client_organisation_id:
@@ -502,7 +445,6 @@ async def project_detail(
 ) -> ClientProjectDetailOut:
     project = await get_project(session, user, project_id)
     reports = await _published_reports(session, [project.id])
-    shared = await project_reports.shared_with_client(session, [project.id])
     milestones = await _visible_milestones(session, [project.id])
     base = (await _projects_out(session, [project], reports, milestones))[0]
     return ClientProjectDetailOut(
@@ -511,7 +453,7 @@ async def project_detail(
         contacts=await contacts(session, project),
         reports=[_brief(r) for r in reports],
         milestones=[_client_milestone(m) for m in milestones],
-        activity=await _events(session, reports, shared, {project.id: project.name}),
+        activity=await _events(session, reports, {project.id: project.name}),
         change_requests=[
             ClientChangeRequestBrief(
                 id=r.id, code=r.code, title=r.title, status=ChangeRequestStatus(r.status)

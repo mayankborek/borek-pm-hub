@@ -183,11 +183,6 @@ h3.cp-sec{font-size:var(--fs-18);font-weight:600;margin-top:32px}
 .cp-notif-dot{display:none;flex:none;width:6px;height:6px;margin-top:1px;border-radius:50%;background:var(--blue)}
 .cp-notif-item.cp-unread .cp-notif-dot{display:block}
 .cp-notif > p.cp-notif-sub{height:auto;margin:0;padding:16px 20px;border-bottom:0}
-/* Phones: the panel takes the width of the screen below the top bar, in every shell that uses this bell. */
-@media (max-width:600px){
-  .topbar-actions .cp-tools{position:static}
-  .cp-notif{left:16px;right:16px;width:auto;max-width:none}
-}
 
 /* Project contacts */
 .cp-section-title{margin-top:40px;font-size:var(--fs-26);font-weight:600;line-height:24px}

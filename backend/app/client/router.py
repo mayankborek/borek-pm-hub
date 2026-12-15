@@ -38,7 +38,7 @@ router = APIRouter(prefix="/client", tags=["client"])
 @router.get("/portal", response_model=ClientPortalOut)
 async def get_portal(user: CurrentUser, session: SessionDep) -> ClientPortalOut:
     """Dashboard and project list: the organisation, its projects with published health and
-    progress, the newest report (published or shared), recent updates and a health summary."""
+    progress, the newest published reports and a health summary."""
     require(user, Action.CLIENT_PORTAL)
     return await service.portal(session, user)
 

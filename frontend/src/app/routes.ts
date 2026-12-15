@@ -48,10 +48,7 @@ export const paths = {
   clientMilestones: (id: string) => `/client/projects/${id}/milestones`,
   clientReports: (id: string) => `/client/projects/${id}/reports`,
   clientReport: (id: string, reportId: string) => `/client/projects/${id}/reports/${reportId}`,
-  clientRequirements: (id: string) => `/client/projects/${id}/requirements`,
   clientChangeRequests: (id: string) => `/client/projects/${id}/change-requests`,
-  /** The change request page with one request opened. */
-  clientChangeRequest: (id: string, requestId: string) => `/client/projects/${id}/change-requests?request=${requestId}`,
   clientContacts: (id: string) => `/client/projects/${id}/contacts`,
   adminUsers: '/admin/users',
   adminUser: (id: string) => `/admin/users/${id}`,
