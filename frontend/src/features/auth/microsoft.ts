@@ -18,8 +18,6 @@ function wantsRemember(): boolean {
 }
 
 let appPromise: Promise<{ app: PublicClientApplication; scopes: string[] }> | null = null;
-/** Where the running MSAL instance keeps its account; a different choice needs a new instance. */
-let appRemembers = false;
 
 function getApp() {
   appPromise ??= (async () => {
@@ -27,11 +25,10 @@ function getApp() {
     if (!cfg) throw new Error('Microsoft sign-in is not configured');
     // Loaded only here, so people who never use Microsoft sign-in never download MSAL.
     const { PublicClientApplication } = await import('@azure/msal-browser');
-    appRemembers = wantsRemember();
     const app = new PublicClientApplication({
       auth: { clientId: cfg.client_id, authority: cfg.authority, redirectUri: window.location.origin },
       // Remembered: a new tab or a reopened browser finds the Microsoft account without another click.
-      cache: { cacheLocation: appRemembers ? 'localStorage' : 'sessionStorage' },
+      cache: { cacheLocation: wantsRemember() ? 'localStorage' : 'sessionStorage' },
     });
     await app.initialize();
     return { app, scopes: cfg.scopes };
@@ -55,7 +52,14 @@ export async function acquireMicrosoftToken(): Promise<string | null> {
   }
 }
 
-/** Sends the browser to Microsoft; the result is picked up by `completeMicrosoftRedirect` when it comes back. */
+/**
+ * Sends the browser to Microsoft; the result is picked up by `completeMicrosoftRedirect` when it comes back.
+ *
+ * FE-40: MSAL marks the tab as "interaction in progress" before it leaves, and only an answer from Microsoft
+ * clears that. Someone who came back without one (Back button, closed prompt, reload) was told "Sign-in is
+ * unavailable" on every later click. A click on the button always starts over: a fresh MSAL instance closes
+ * the unfinished attempt first (`handleRedirectPromise` runs only once per instance).
+ */
 export async function startMicrosoftSignIn(remember = false): Promise<void> {
   try {
     if (remember) localStorage.setItem(REMEMBER_KEY, '1');
@@ -63,8 +67,9 @@ export async function startMicrosoftSignIn(remember = false): Promise<void> {
   } catch {
     /* the sign-in then simply lasts for this browser session */
   }
-  if (appPromise && appRemembers !== remember) appPromise = null;
+  appPromise = null;
   const { app, scopes } = await getApp();
+  await app.handleRedirectPromise({ navigateToLoginRequestUrl: false }).catch(() => null);
   await app.loginRedirect({ scopes, prompt: 'select_account' });
 }
 
@@ -82,7 +87,8 @@ export async function completeMicrosoftRedirect(): Promise<void> {
   if (!/[#&](code|error)=/.test(window.location.hash)) return;
   try {
     const { app } = await getApp();
-    const result = await app.handleRedirectPromise({ navigateToLoginRequestUrl: false });    if (!result) return;
+    const result = await app.handleRedirectPromise({ navigateToLoginRequestUrl: false });
+    if (!result) return;
     app.setActiveAccount(result.account);
     setApiToken(result.accessToken, wantsRemember());
     activateMicrosoftSession();
