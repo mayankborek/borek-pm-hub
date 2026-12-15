@@ -99,6 +99,10 @@ class InviteInfoIn(BaseModel):
 class InviteInfoOut(BaseModel):
     """What the invite page shows before the person sets a password."""
 
+    purpose: Literal["invite", "reset"] = Field(
+        description="reset = the person asked for a new password (forgot password) or already has "
+        "one: go straight to the password form. invite = a first link: greet them."
+    )
     email: str
     name: str
     role: str

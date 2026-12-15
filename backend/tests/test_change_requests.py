@@ -207,9 +207,24 @@ async def test_client_cannot_pick_a_hidden_milestone(
         {"title": "x", "description": "y", "requested_date": day(3)},
     )
 
+    past = await call(
+        client,
+        world.contact,
+        "POST",
+        client_crs(world),
+        {
+            "title": "x",
+            "description": "y",
+            "milestone_id": world.shown["id"],
+            "requested_date": day(-1),
+        },
+    )
+
     assert hidden.status_code == 422
     assert hidden.json()["error"]["details"][0]["issue"] == "unknown_milestone"
     assert no_milestone.status_code == 422
+    assert past.status_code == 422
+    assert past.json()["error"]["details"][0]["message"] == "Pick a date from today onwards."
 
 
 # --- impact and decision ------------------------------------------------------------------------

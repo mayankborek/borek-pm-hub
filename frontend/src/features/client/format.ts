@@ -12,6 +12,15 @@ export const shortDate = (lang: string, iso: string) => fmt(lang, iso, { day: 'n
 /** 02 Nov 2026 */
 export const paddedDate = (lang: string, iso: string | null) => fmt(lang, iso, { day: '2-digit', month: 'short', year: 'numeric' });
 
+/** The calendar day of a timestamp where the person is (YYYY-MM-DD), for the date helpers above. */
+export function localDay(stamp: string) {
+  const d = new Date(stamp);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+/** 14:05, in the person's own time zone (timestamps from the API are UTC). */
+export const localTime = (lang: string, stamp: string) =>
+  new Date(stamp).toLocaleTimeString(lang === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+
 /** 24–30 Oct 2026 (or 28 Oct – 3 Nov 2026 across months). */
 export function dateRange(lang: string, start: string, end: string) {
   const s = parse(start);

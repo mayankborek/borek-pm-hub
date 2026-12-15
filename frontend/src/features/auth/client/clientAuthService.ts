@@ -30,7 +30,7 @@ const PREVIEW: Invitation = {
 
 /**
  * POST /auth/invite-info: who the link is for, without using it up. The token travels in the body so it
- * stays out of access logs. Any 400 (unknown, used, expired or revoked) means the link can no longer be used.
+ * stays out of access logs. Any 400 (unknown, used, expired or revoked) or 422 (damaged) means the link can no longer be used.
  */
 export async function fetchInvitation(token: string): Promise<Invitation> {
   // Dev only: /client/invitation/preview shows the screen without a backend invitation.
@@ -45,7 +45,7 @@ export async function fetchInvitation(token: string): Promise<Invitation> {
       expiresAt: i.expires_at,
     };
   } catch (e) {
-    if (e instanceof ApiError && (e.status === 400 || e.status === 404 || e.status === 410)) throw new InvitationUnavailableError();
+    if (e instanceof ApiError && (e.status === 400 || e.status === 404 || e.status === 410 || e.status === 422)) throw new InvitationUnavailableError();
     throw e;
   }
 }

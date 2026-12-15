@@ -79,7 +79,10 @@ export function AmProfilePage() {
         <span className="avatar" aria-hidden="true">{initialsOf(user.name)}</span>
         <div><h4>{user.name}</h4><p>{client ? t('Client · Customer organisation') : manager ? t('Manager · Borek Solutions') : t('Account Manager · Borek Solutions')}</p></div>
         {editing ? (
-          <button className="btn primary" type="button" disabled={updatePhone.isPending} onClick={() => void save()}>{t('Save changes')}</button>
+          <span style={{ display: 'inline-flex', gap: 8 }}>
+            <button className="btn" type="button" disabled={updatePhone.isPending} onClick={() => setEditing(false)}>{t('Cancel')}</button>
+            <button className="btn primary" type="button" disabled={updatePhone.isPending} onClick={() => void save()}>{t('Save changes')}</button>
+          </span>
         ) : (
           <button className="btn primary" type="button" disabled={!profile.data} onClick={() => { setDraft(phone); setEditing(true); }}>{t('Edit profile')}</button>
         )}

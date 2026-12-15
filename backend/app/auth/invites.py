@@ -14,6 +14,7 @@ import hashlib
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -117,6 +118,13 @@ async def _open_invite(
     if invite.expires_at <= now:
         raise expired_invite()
     return invite, user
+
+
+def link_purpose(invite: UserInvite, user: User) -> Literal["invite", "reset"]:
+    """Why the person opens the link, so the page can say "reset your password" instead of "you
+    are invited". A reset is a link they asked for themselves ("forgot password" has no creator)
+    or a new link for someone who already has a password."""
+    return "reset" if invite.created_by is None or user.password_hash is not None else "invite"
 
 
 async def usable_invite(

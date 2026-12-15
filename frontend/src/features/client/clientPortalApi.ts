@@ -65,6 +65,13 @@ export function useClientProject(projectId: string | undefined) {
   return { ...q, project, today: q.data?.today };
 }
 
+/**
+ * The earliest milestone that is not reached yet, an overdue one included: the client must see that it is late
+ * instead of "Nothing planned" (found 15.12.2026). Same rule as the server's `next_milestone`.
+ */
+export const nextOpenMilestone = (p: ClientProject) =>
+  [...p.milestones].filter((m) => m.state !== 'done').sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+
 /** The soonest open milestone that is still ahead of `today`, or undefined when nothing is left. */
 export const nextMilestone = (p: ClientProject, today: string) =>
   [...p.milestones]

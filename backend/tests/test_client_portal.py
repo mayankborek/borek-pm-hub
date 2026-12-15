@@ -15,7 +15,8 @@ from app.auth.security import create_access_token
 from app.common.enums import GlobalRole
 from app.core.config import get_settings
 from app.organisations.models import Organisation, OrganisationAccountManager
-from app.projects.models import Project
+from app.project_reports.models import ProjectReport
+from app.projects.models import Project, ProjectMember
 from app.reporting.models import Stakeholder, StatusReport
 from app.users.models import User
 from tests.conftest import make_project, make_task, make_user
@@ -141,6 +142,74 @@ async def test_portal_lists_only_the_clients_own_external_active_projects(
         str(world.newer.id),
         str(world.published.id),
     ]
+
+
+async def test_a_developer_who_leads_is_not_the_clients_project_manager(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    dev = await make_user(session, GlobalRole.DEVELOPER, email="aaron@borek.example")
+    dev.name = "Aaron Dev"  # sorts before the PM, Alex Morgan
+    session.add(ProjectMember(project_id=world.web.id, user_id=dev.id, project_role="project_lead"))
+    await session.flush()
+
+    project = (await get(client, world.contact, f"/client/projects/{world.web.id}")).json()
+
+    assert project["project_manager"]["name"] == "Alex Morgan"
+    assert [(c["name"], c["role"]) for c in project["contacts"]][:2] == [
+        ("Alex Morgan", "Project Manager"),
+        ("Aaron Dev", "Project Lead"),
+    ]
+
+
+async def test_the_latest_report_is_the_one_that_arrived_last_of_either_kind(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    def generated(project: Project, title: str, day: int) -> ProjectReport:
+        at = datetime(2026, 11, day, 9, tzinfo=UTC)
+        return ProjectReport(
+            project_id=project.id,
+            kind="other",
+            title=title,
+            period_kind="overall",
+            summary="Notes",
+            content={},
+            generated_at=at,
+            prepared_by=world.pm.id,
+            shared_with=["client"],
+            shared_at=at,
+        )
+
+    older = generated(world.web, "Older", 5)
+    session.add_all([older, generated(world.other, "Other client's report", 20)])
+    await session.flush()
+
+    first = (await get(client, world.contact, "/client/portal")).json()
+    session.add(generated(world.web, "Newest", 12))
+    await session.flush()
+    second = (await get(client, world.contact, "/client/portal")).json()
+    older.archived_at = datetime.now(UTC)
+    undated = generated(world.web, "No share time", 2)
+    undated.shared_at = None  # the column allows it: must not break the dashboard
+    session.add(undated)
+    await session.flush()
+    third = (await get(client, world.contact, "/client/portal")).json()
+
+    # Two published status reports (01.11 and 08.11) plus the generated ones of this client only.
+    assert first["kpis"]["shared_reports"] == 3
+    assert first["latest_report"]["report_type"] == "status_report"
+    assert first["latest_report"]["id"] == str(world.newer.id)
+    assert first["latest_report"]["health"] == "at_risk"
+    assert [u["title"] for u in first["updates"] if u["kind"] == "report"] == [
+        "Status report 08.11.2026",
+        "Older",
+        "Status report 01.11.2026",
+    ]
+    assert second["latest_report"]["title"] == "Newest"
+    assert second["latest_report"]["report_date"] == "2026-11-12"
+    assert third["kpis"]["shared_reports"] == 4  # the archived one is gone, the undated counts
+    assert third["latest_report"]["title"] == "Newest"
+    for body in (first, second, third):
+        assert "Other client" not in str(body)
 
 
 async def test_a_project_without_a_published_report_has_no_health(

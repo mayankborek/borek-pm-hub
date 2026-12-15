@@ -25,7 +25,8 @@
 .req-form h3 { font-size: var(--fs-16); font-weight: 600; }
 .req-form label { display: grid; gap: 4px; font-size: var(--fs-12); color: var(--muted, var(--slate)); }
 .req-form textarea, .req-form input:not([type='radio']) { width: 100%; padding: 8px 10px; border: 1px solid var(--field, var(--line)); background: var(--surface); color: var(--navy, var(--ink)); font: 400 var(--fs-14)/1.4 Inter, system-ui, sans-serif; }
-.req-form fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 16px; flex-wrap: wrap; }
+/* relative: keeps the hidden legend (.req-sr) inside the form; otherwise it stretched the page behind the scroll area */
+.req-form fieldset { position: relative; border: 0; padding: 0; margin: 0; display: flex; gap: 16px; flex-wrap: wrap; }
 .req-form .req-radio { display: flex; align-items: center; gap: 6px; font-size: var(--fs-14); color: var(--navy, var(--ink)); }
 .req-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .req-actions { display: flex; gap: 10px; flex-wrap: wrap; }

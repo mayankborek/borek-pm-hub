@@ -123,6 +123,10 @@ const KIND_LABEL: Record<SharedReportDetail['kind'], string> = {
 const periodLabel = (lang: Parameters<typeof longDate>[0], r: { period_start: string | null; period_end: string | null }, overall: string) =>
   r.period_start && r.period_end ? `${longDate(lang, r.period_start)} – ${longDate(lang, r.period_end)}` : overall;
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Figures arrive as plain text: dates as YYYY-MM-DD and fixed English words such as "In progress". */
+const cellText = (lang: Parameters<typeof longDate>[0], t: (text: string) => string, value: string) => (ISO_DAY.test(value) ? longDate(lang, value) : t(value));
+
 /** A generated report the project team shared with the client: the same key figures, facts and tables as the PDF. */
 function SharedReportView({ projectId, report }: { projectId: string; report: SharedReportDetail }) {
   const pp = usePortalPaths();
@@ -150,7 +154,7 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
         {c.facts.map((f) => (
           <div key={f.key}>
             <div className="cp-lbl">{t(f.label)}</div>
-            <div className="cp-val" style={{ marginTop: 12 }}>{f.value}</div>
+            <div className="cp-val" style={{ marginTop: 12 }}>{cellText(lang, t, f.value) || '–'}</div>
           </div>
         ))}
         {c.kpis.map((k) => (
@@ -177,7 +181,10 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
             <table style={{ width: '100%', marginTop: 12, fontSize: 'var(--fs-12)', textAlign: 'left' }}>
               <thead><tr>{tb.columns.map((col) => <th key={col}>{t(col)}</th>)}</tr></thead>
               <tbody>
-                {tb.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}
+                {!tb.rows.length && <tr><td colSpan={tb.columns.length}>{t('Nothing in this period.')}</td></tr>}
+                {tb.rows.map((row, i) => (
+                  <tr key={i}>{row.map((cell, j) => <td key={j}>{tb.columns[j] === 'Status' || ISO_DAY.test(cell) ? cellText(lang, t, cell) : cell}</td>)}</tr>
+                ))}
               </tbody>
             </table>
           </div>
