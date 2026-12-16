@@ -13,7 +13,7 @@ from app.common.enums import GlobalRole, ProjectRole
 from app.organisations.models import Organisation
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
-from tests.conftest import make_project, make_user
+from tests.conftest import make_project, make_user, name_contact
 from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
@@ -87,6 +87,8 @@ async def world(session: AsyncSession, client: httpx.AsyncClient) -> World:
     for project, org in ((w.project, acme), (w.other, globex)):
         project.project_type = "external"
         project.client_organisation_id = org.id
+    await name_contact(session, w.project, w.contact)
+    await name_contact(session, w.other, w.other_contact)
     session.add(
         ProjectMember(project_id=w.project.id, user_id=w.dev.id, project_role=ProjectRole.DEVELOPER)
     )

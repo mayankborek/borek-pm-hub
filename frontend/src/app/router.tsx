@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useSearchParams } from 'react-router-dom';
 import { paths } from './routes';
 import { AppLayout } from '@/layouts/AppLayout';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -32,7 +32,7 @@ import { ManagerTeamPage } from '@/features/manager/ManagerTeamPage';
 import { ManagerMyTasksPage } from '@/features/manager/ManagerMyTasksPage';
 import { AmTasksPage } from '@/features/accountManager/AmTasksPage';
 import { AmBacklogPage } from '@/features/accountManager/AmBoardPages';
-import { ManagerBoardPage } from '@/features/manager/ManagerBoardPage';
+import { ManagerPmProject, ManagerPmScope } from '@/features/manager/ManagerPmScreens';
 import { AmHomePage } from '@/features/accountManager/AmHomePage';
 import { AmProjectsPage } from '@/features/accountManager/AmProjectsPage';
 import { AmProjectLayout } from '@/features/accountManager/AmProjectLayout';
@@ -49,6 +49,8 @@ import { AdminAccessPage, AdminPersonAccessPage } from '@/features/admin/AdminAc
 import { AdminSettingsPage } from '@/features/admin/AdminSettingsPages';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { PortfolioHealthPage } from '@/features/portfolioHealth/PortfolioHealthPage';
+import { PreProjectDetailPage, PreProjectsPage, ProjectOfferPage } from '@/features/preProjects/PreProjectsPages';
+import { ProjectHealthReportPage } from '@/features/portfolioHealth/ProjectHealthReportPage';
 import { AllChangeRequestsPage } from '@/features/changeRequests/AllChangeRequestsPage';
 import { ProjectsPage } from '@/features/projects/ProjectsPage';
 import { ProjectLayout } from '@/features/projects/ProjectLayout';
@@ -58,7 +60,6 @@ import { ProjectBoardPage } from '@/features/projects/ProjectBoardPage';
 import { ProjectListPage, ProjectMembersPage } from '@/features/projects/ProjectViews';
 import { MilestonesPage } from '@/features/milestones/MilestonesPage';
 import { ProjectMemberPage, ProjectPeoplePage, ProjectSettingsPage } from '@/features/projects/ProjectSettingsPages';
-import { TasksPage } from '@/features/tasks/TaskPages';
 import { TaskCreatePage } from '@/features/tasks/TaskCreatePage';
 import { MyWorkPage } from '@/features/tasks/MyWorkPage';
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
@@ -66,6 +67,13 @@ import { AmChangeRequestPage, ManagerChangeRequestPage } from '@/features/change
 import { DeveloperLayout } from '@/features/developer/DeveloperLayout';
 import { ForbiddenPage, NotFoundPage } from '@/features/errors/ErrorPages';
 import { ByRole, RedirectIfAuthed, RequireAuth, RequirePermission, RequireRole, RoleHome, StaffOnly } from './guards';
+
+/** The old Task List URL: opens that project's Backlog (?project_id=), else the project list to pick one. */
+function TaskListRedirect() {
+  const [params] = useSearchParams();
+  const id = params.get('project_id');
+  return <Navigate to={id ? paths.projectList(id) : paths.projects} replace />;
+}
 
 export const router = createBrowserRouter([
   // Public, reachable even while signed in (an administrator may open a link in their own browser)
@@ -134,8 +142,13 @@ export const router = createBrowserRouter([
               { path: 'profile/notifications', element: <AmNotificationsPage /> },
               { path: 'profile/preferences', element: <AmPreferencesPage /> },
               { path: 'tasks', element: <AmTasksPage /> },
+              { path: 'pre-projects', element: <PreProjectsPage /> },
+              { path: 'pre-projects/:id', element: <PreProjectDetailPage /> },
               { path: 'portfolio-health', element: <PortfolioHealthPage /> },
+              { path: 'portfolio-health/:projectId', element: <ProjectHealthReportPage /> },
               { path: 'change-requests', element: <AllChangeRequestsPage /> },
+              // The request opens on its own, without the project's tabs (read and comment only).
+              { path: 'projects/:projectId/change-requests/:requestId', element: <AmChangeRequestPage /> },
               { path: 'projects', element: <AmProjectsPage /> },
               {
                 path: 'projects/:projectId',
@@ -144,8 +157,8 @@ export const router = createBrowserRouter([
                   { index: true, element: <AmOverviewPage /> },
                   { path: 'backlog', element: <AmBacklogPage /> },
                   { path: 'change-requests', element: <Navigate to={paths.amAllChangeRequests} replace /> },
-                  { path: 'change-requests/:requestId', element: <AmChangeRequestPage /> },
                   { path: 'reports', element: <AmReportsPage /> },
+                  { path: 'offer', element: <ProjectOfferPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
                   { path: 'stakeholders', element: <StakeholdersPage /> },
                 ],
@@ -178,15 +191,35 @@ export const router = createBrowserRouter([
                 element: <ClientProjectLayout />,
                 children: [
                   { index: true, element: <ManagerOverviewPage /> },
-                  { path: 'board', element: <ManagerBoardPage /> },
-                  { path: 'reports', element: <ClientReportsPage /> },
-                  { path: 'reports/:reportId', element: <ClientReportPage /> },
+                  // The PM screens, for a Manager's projects: same components, same backend rules.
+                  {
+                    element: <ManagerPmProject />,
+                    children: [
+                      { path: 'list', element: <ProjectListPage /> },
+                      { path: 'board', element: <ProjectBoardPage /> },
+                      { path: 'reports', element: <ProjectReportsPage /> },
+                      { path: 'reports/:reportId', element: <ProjectReportPage /> },
+                    ],
+                  },
+                  { path: 'offer', element: <ProjectOfferPage /> },
                   { path: 'change-requests', element: <Navigate to={paths.managerAllChangeRequests} replace /> },
-                  { path: 'change-requests/:requestId', element: <ManagerChangeRequestPage /> },
                   { path: 'stakeholders', element: <ManagerStakeholdersPage /> },
                 ],
               },
+              // The request opens on its own, without the project's tabs (read and comment only).
+              { path: 'projects/:projectId/change-requests/:requestId', element: <ManagerChangeRequestPage /> },
+              // Task pages: the PM Task Details and Create task screens.
+              {
+                element: <ManagerPmScope />,
+                children: [
+                  { path: 'tasks/new', element: <TaskCreatePage /> },
+                  { path: 'tasks/:taskId', element: <TaskDetailPage /> },
+                ],
+              },
+              { path: 'pre-projects', element: <PreProjectsPage /> },
+              { path: 'pre-projects/:id', element: <PreProjectDetailPage /> },
               { path: 'portfolio-health', element: <PortfolioHealthPage /> },
+              { path: 'portfolio-health/:projectId', element: <ProjectHealthReportPage /> },
               { path: 'change-requests', element: <AllChangeRequestsPage /> },
               { path: 'team', element: <ManagerTeamPage /> },
               {
@@ -215,6 +248,8 @@ export const router = createBrowserRouter([
               { path: 'access/roles', element: <AdminAccessPage tab="roles" /> },
               { path: 'access/people/:userId', element: <AdminPersonAccessPage /> },
               { path: 'access/people/:userId/:projectId', element: <AdminPersonAccessPage /> },
+              { path: 'pre-projects', element: <PreProjectsPage /> },
+              { path: 'pre-projects/:id', element: <PreProjectDetailPage /> },
               { path: 'profile', element: <AdminSettingsPage section="profile" /> },
               { path: 'profile/security', element: <AdminSettingsPage section="security" /> },
               { path: 'profile/notifications', element: <AdminSettingsPage section="notifications" /> },
@@ -237,7 +272,10 @@ export const router = createBrowserRouter([
             element: <RequireRole roles={['pm']} />,
             children: [
               { path: 'dashboard', element: <DashboardPage /> },
+              { path: 'pre-projects', element: <PreProjectsPage /> },
+              { path: 'pre-projects/:id', element: <PreProjectDetailPage /> },
               { path: 'portfolio-health', element: <PortfolioHealthPage /> },
+              { path: 'portfolio-health/:projectId', element: <ProjectHealthReportPage /> },
             ],
           },
           // Developer only
@@ -274,6 +312,7 @@ export const router = createBrowserRouter([
                   { path: 'change-requests/requirements/:requirementId', element: <RequirementDetailPage /> },
                   { path: 'change-requests/:requestId', element: <ProjectChangeRequestPage /> },
                   { path: 'reports', element: <ProjectReportsPage /> },
+                  { path: 'offer', element: <ProjectOfferPage /> },
                   { path: 'reports/:reportId', element: <ProjectReportPage /> },
                   { path: 'settings', element: <ProjectSettingsPage /> },
                   { path: 'settings/people', element: <ProjectPeoplePage /> },
@@ -286,7 +325,7 @@ export const router = createBrowserRouter([
           { path: 'profile/security', element: <ByRole developer={<AdminSettingsPage section="security" area="developer" />} other={<PmSecurityPage />} /> },
           { path: 'profile/notifications', element: <ByRole developer={<AdminSettingsPage section="notifications" area="developer" />} other={<PmNotificationsPage />} /> },
           { path: 'profile/preferences', element: <ByRole developer={<AdminSettingsPage section="preferences" area="developer" />} other={<PmPreferencesPage />} /> },
-          { path: 'tasks', element: <TasksPage /> },
+          { path: 'tasks', element: <TaskListRedirect /> },
           { path: 'tasks/new', element: <TaskCreatePage /> },
           { path: 'tasks/:taskId', element: <TaskDetailPage /> },
 

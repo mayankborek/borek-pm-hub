@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { api, ApiError, applyAuth } from '@/shared/api/client';
+import { api, ApiError, applyAuth, retryUnlessClientError } from '@/shared/api/client';
 import { env } from '@/shared/config/env';
 import { useAuth } from '@/features/auth/AuthContext';
+import type { ReportSection } from '@/features/reports/reportsStaffApi';
 import type { ClientHealth } from './types';
 
 /** GET /client/projects/{id}/reports/{rid}: the published report with its written sections. */
@@ -25,6 +26,7 @@ export function useClientReport(projectId: string, reportId: string | undefined)
   return useQuery({
     queryKey: ['client-report', projectId, reportId],
     enabled: isClient && !!reportId,
+    retry: retryUnlessClientError,
     queryFn: () => api<ClientReportDetail>(`/client/projects/${projectId}/reports/${reportId}`),
   });
 }
@@ -63,6 +65,7 @@ export interface SharedReportDetail extends SharedReportBrief {
     kpis: { key: string; label: string; value: string }[];
     distribution: { label: string; category: string | null; count: number }[];
     facts: { key: string; label: string; value: string }[];
+    sections?: ReportSection[];
     tables: { key: string; heading: string; columns: string[]; rows: string[][]; total_rows: number }[];
   };
   generated_at: string;
@@ -99,6 +102,7 @@ export function useClientSharedReport(projectId: string, reportId: string | unde
   return useQuery({
     queryKey: ['shared-report', audience, projectId, reportId],
     enabled: !!audience && !!reportId,
+    retry: retryUnlessClientError,
     queryFn: async () => {
       if (audience === 'client') return api<SharedReportDetail>(`/client/projects/${projectId}/shared-reports/${reportId}`);
       const r = await api<Omit<SharedReportDetail, 'prepared_by'> & { prepared_by: { name: string } }>(`/projects/${projectId}/reports/${reportId}`);

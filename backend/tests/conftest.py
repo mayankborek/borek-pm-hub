@@ -15,16 +15,16 @@ from typing import Any
 import asyncpg
 import pytest
 import pytest_asyncio
+from alembic.config import Config
 from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from alembic import command
-from alembic.config import Config
 from app.common.enums import GlobalRole, ProjectRole
 from app.core.config import get_settings
-from app.projects.models import Project, ProjectMember
+from app.projects.models import Project, ProjectClientContact, ProjectMember
 from app.tasks import statuses
 from app.tasks.models import Task, WorkflowStatus
 from app.users.models import User
@@ -124,6 +124,13 @@ async def make_project(session: AsyncSession, created_by: uuid.UUID, code: str =
         )
         await session.flush()
     return project
+
+
+async def name_contact(session: AsyncSession, project: Project, *users: User) -> None:
+    """Make clients named contacts of a project: the project-level access a client needs (the
+    organisation alone does not open a project)."""
+    session.add_all(ProjectClientContact(project_id=project.id, user_id=u.id) for u in users)
+    await session.flush()
 
 
 async def status_by_name(session: AsyncSession, project_id: uuid.UUID, name: str) -> WorkflowStatus:

@@ -47,8 +47,30 @@ export function MilestonesPage() {
           </div>
         )}
       </header>
+      <RoadmapChart
+        r={r}
+        onOpen={isPm ? setEditing : undefined}
+        note={t('Phase bars show duration. Diamonds mark milestone due dates. Progress comes from linked tasks.')}
+      />
+      {phases && <ManagePhases projectId={project.id} onClose={() => setPhases(false)} />}
+      {creating && <MilestoneDialog projectId={project.id} r={r} onClose={() => setCreating(false)} />}
+      {editing && allMilestones(r).some((m) => m.id === editing) && (
+        <MilestoneDialog key={editing} projectId={project.id} r={r} milestone={allMilestones(r).find((m) => m.id === editing)} onClose={() => setEditing(null)} />
+      )}
+    </section>
+  );
+}
+
+/**
+ * Progress bar, timeline, legend and note: the whole roadmap picture. The client's Milestones tab renders this same
+ * component read-only (no `onOpen` edit, `openLabel` for the milestone button), so the two views stay in sync.
+ */
+export function RoadmapChart({ r, onOpen, openLabel, note }: { r: Roadmap; onOpen?: (id: string) => void; openLabel?: string; note: string }) {
+  const { t } = usePrefs();
+  return (
+    <>
       <ProjectProgress r={r} />
-      <Timeline r={r} onOpen={isPm ? setEditing : undefined} />
+      <Timeline r={r} onOpen={onOpen} openLabel={openLabel} />
       <ul className="ms-legend">
         <li><i className="key blue" />{t('Completed share')}</li>
         <li><i className="key" />{t('Remaining work')}</li>
@@ -56,13 +78,8 @@ export function MilestonesPage() {
         <li><i className="key dia" />{t('Milestone ahead')}</li>
         <li><i className="key line" />{t('Today')}</li>
       </ul>
-      <p className="ms-note">{t('Phase bars show duration. Diamonds mark milestone due dates. Progress comes from linked tasks.')}</p>
-      {phases && <ManagePhases projectId={project.id} onClose={() => setPhases(false)} />}
-      {creating && <MilestoneDialog projectId={project.id} r={r} onClose={() => setCreating(false)} />}
-      {editing && allMilestones(r).some((m) => m.id === editing) && (
-        <MilestoneDialog key={editing} projectId={project.id} r={r} milestone={allMilestones(r).find((m) => m.id === editing)} onClose={() => setEditing(null)} />
-      )}
-    </section>
+      <p className="ms-note">{note}</p>
+    </>
   );
 }
 
@@ -78,9 +95,8 @@ export function ProjectProgress({ r }: { r: Roadmap }) {
   // Planned: share of the project timeline elapsed today.
   const length = Math.max(day(r.range_end) - day(r.range_start), 1);
   const planned = Math.round(100 * Math.min(Math.max((day(r.today) - day(r.range_start)) / length, 0), 1));
-  // Actual: milestone progress weighted by each milestone's planned span (previous due date to its own).
-  const weights = ms.map((m, i) => Math.max(i ? day(m.due_date) - day(ms[i - 1].due_date) : 1, 1));
-  const actual = Math.round(ms.reduce((sum, m, i) => sum + weights[i] * milestoneProgress(m), 0) / weights.reduce((a, b) => a + b, 0));
+  // Actual: the server's overall progress, one rule for every screen (the same number the client sees).
+  const actual = r.overall_progress ?? Math.round(ms.reduce((sum, m) => sum + milestoneProgress(m), 0) / ms.length);
   const gap = actual - planned;
   const verdict = gap >= 0 ? t('On track') : t('Behind plan');
   return (
@@ -104,11 +120,11 @@ const allMilestones = (r: Roadmap): Milestone[] => [...r.phases.flatMap((p) => p
  * (names wrap in a left column, dates and bars sit on a fluid track), so labels can never collide. On narrow containers
  * the name stacks above its track.
  */
-export function Timeline({ r, onOpen }: { r: Roadmap; onOpen?: (id: string) => void }) {
+export function Timeline({ r, onOpen, openLabel }: { r: Roadmap; onOpen?: (id: string) => void; openLabel?: string }) {
   const { t } = usePrefs();
   const all = [...r.phases.flatMap((p) => [p.start_date, p.end_date, ...p.milestones.map((m) => m.due_date)]), ...r.unphased_milestones.map((m) => m.due_date), r.today];
   if (r.phases.length === 0 && r.unphased_milestones.length === 0) {
-    return <p className="ms-empty">{onOpen ? t('No phases or milestones yet. Create a milestone to start the roadmap.') : t('No phases or milestones yet.')}</p>;
+    return <p className="ms-empty">{onOpen && !openLabel ? t('No phases or milestones yet. Create a milestone to start the roadmap.') : t('No phases or milestones yet.')}</p>;
   }
   const start = Math.min(...all.map(day), r.range_start ? day(r.range_start) : Infinity);
   const end = Math.max(...all.map(day), r.range_end ? day(r.range_end) : -Infinity);
@@ -170,7 +186,7 @@ export function Timeline({ r, onOpen }: { r: Roadmap; onOpen?: (id: string) => v
               return (
                 <div className="ms-grow ms-mrow" key={m.id}>
                   <div className="ms-gname">
-                    {onOpen ? <button type="button" className="ms-mark" aria-label={t('Edit milestone {name}', { name: m.name })} onClick={() => onOpen(m.id)}>{label}</button> : label}
+                    {onOpen ? <button type="button" className="ms-mark" aria-label={t(openLabel ?? 'Edit milestone {name}', { name: m.name })} onClick={() => onOpen(m.id)}>{label}</button> : label}
                   </div>
                   <div className="ms-gtrack">
                     {guides}

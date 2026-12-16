@@ -7,7 +7,9 @@ Each request runs in a savepoint that is rolled back, so an allowed archive or d
 change what the next user sees, and the whole matrix stays fast.
 """
 
+import io
 import uuid
+import zipfile
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -31,8 +33,9 @@ from app.main import create_app
 from app.milestones.models import Milestone, ProjectPhase
 from app.organisations.models import Organisation, OrganisationAccountManager
 from app.picklists.models import PicklistValue
+from app.preprojects.models import PreProject, PreProjectDocument
 from app.project_reports.models import ProjectReport
-from app.projects.models import Project, ProjectMember
+from app.projects.models import Project, ProjectClientContact, ProjectMember
 from app.registers.models import RegisterItem
 from app.reporting.models import Stakeholder, StatusReport
 from app.requirements.models import Requirement, RequirementVersion
@@ -69,7 +72,8 @@ ASSIGNEE = LEADS | {"dev_member"}
 OWNERS = LEADS | {"dev_member"}  # lead rights, or the author of the comment or attachment
 REPORTERS = LEADS | {"am_own"}
 MONEY = {"manager", "am_own"}
-CHANGE_PEOPLE = LEADS | {"am_own"}  # read and raise change requests
+CHANGE_PEOPLE = LEADS | {"am_own"}  # read and comment on change requests (CR 7)
+CHANGE_LEADS = {"pm_lead"}  # raise, assess, decide and attach files: the project lead only
 
 PMS = {"pm_lead", "pm_member", "pm_out"}
 DEVELOPERS = {"dev_lead", "dev_member", "dev_other", "dev_out"}
@@ -77,6 +81,12 @@ ACCOUNT_MANAGERS = {"am_own", "am_other"}
 PROJECT_PEOPLE = {"manager"} | PMS | DEVELOPERS
 OVERVIEW = {"manager"} | PMS | ACCOUNT_MANAGERS  # Portfolio overview tab (BE-01)
 LIST_USERS = PROJECT_PEOPLE | ACCOUNT_MANAGERS
+
+# Pre-Projects (CR 1): the record of the matrix has `pm_lead` as its PM and `am_own` as its AM.
+PRE_PROJECT_TAB = {"admin", "manager"} | PMS | ACCOUNT_MANAGERS
+PRE_PROJECT_READERS = {"admin", "manager", "pm_lead", "am_own"}
+PRE_PROJECT_EDITORS = {"manager", "pm_lead"}
+OFFER_ON_PROJECT = {"manager", "pm_lead", "am_own"}  # view; the upload is the first two
 
 # No role rule to test: open to everyone, or to anyone signed in.
 NO_ROLE_RULE = {
@@ -100,6 +110,16 @@ NO_ROLE_RULE = {
     ("GET", "/me/notification-settings"),
     ("PUT", "/me/notification-settings"),
 }
+
+
+def _docx() -> bytes:
+    """A tiny Word file: the upload only needs a readable .docx."""
+    body = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    body += "<w:body><w:p><w:r><w:t>Offer</w:t></w:r></w:p></w:body></w:document>"
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("word/document.xml", body)
+    return buffer.getvalue()
 
 
 def inside_project(allowed: set[str]) -> dict[str, str]:
@@ -134,6 +154,11 @@ def cases(w: World) -> list[Case]:
     entry = {"kind": "spend", "amount": "1", "entry_date": "2026-11-06", "description": "x"}
     p = "/projects/{project_id}"
     t = "/tasks/{task_id}"
+    pp = "/pre-projects"
+    record = f"{pp}/{{record_id}}"
+    plan = {"client": "Matrix client", "phases": [], "milestones": []}
+    docx = {"file": ("offer.docx", _docx(), "application/octet-stream")}
+    create = {"offer_version": 1, "code": "PPX", "name": "From offer"}
     return [
         # projects
         Case("GET", "/projects", everywhere(LIST_USERS)),
@@ -395,7 +420,8 @@ def cases(w: World) -> list[Case]:
             {"version": 999},
         ),
         Case("DELETE", f"{p}/requirements/{{requirement_id}}", inside_project(LEADS)),
-        # change requests: leads, Managers and the client's Account Manager; leads decide
+        # change requests: Managers and the client's Account Manager read and comment;
+        # only the project lead raises, assesses, decides and attaches files
         Case("GET", f"{p}/change-requests/{{request_id}}/comments", inside_project(CHANGE_PEOPLE)),
         Case(
             "POST",
@@ -409,7 +435,7 @@ def cases(w: World) -> list[Case]:
         Case(
             "POST",
             f"{p}/change-requests/{{request_id}}/attachments",
-            inside_project(CHANGE_PEOPLE),
+            inside_project(CHANGE_LEADS),
             files=txt,
         ),
         Case(
@@ -421,26 +447,26 @@ def cases(w: World) -> list[Case]:
         Case(
             "POST",
             f"{p}/change-requests",
-            inside_project(CHANGE_PEOPLE),
+            inside_project(CHANGE_LEADS),
             {"title": "x", "description": "y"},
         ),
         Case("GET", f"{p}/change-requests/{{request_id}}", inside_project(CHANGE_PEOPLE)),
         Case(
             "PATCH",
             f"{p}/change-requests/{{request_id}}",
-            inside_project(LEADS),
+            inside_project(CHANGE_LEADS),
             {"version": 999},
         ),
         Case(
             "POST",
             f"{p}/change-requests/{{request_id}}/start-review",
-            inside_project(LEADS),
+            inside_project(CHANGE_LEADS),
             {"version": 999},
         ),
         Case(
             "POST",
             f"{p}/change-requests/{{request_id}}/decision",
-            inside_project(LEADS),
+            inside_project(CHANGE_LEADS),
             {"version": 999, "decision": "approved"},
         ),
         # roadmap: everyone who sees the project reads it; leads change it
@@ -514,6 +540,9 @@ def cases(w: World) -> list[Case]:
         # status board (BE-03): Managers, the client's Account Manager and the lead PM read it;
         # only the PM who leads the project edits it (not the Manager)
         Case("GET", f"{p}/client-status", inside_project({"manager", "am_own", "pm_lead"})),
+        # Project Health report of one project (CR 5): same readers as the status board
+        Case("GET", f"{p}/health-report", inside_project({"manager", "am_own", "pm_lead"})),
+        Case("GET", f"{p}/health-report/pdf", inside_project({"manager", "am_own", "pm_lead"})),
         Case(
             "PUT",
             f"{p}/client-status",
@@ -695,6 +724,49 @@ def cases(w: World) -> list[Case]:
         Case("GET", f"{p}/finance/entries", inside_project(MONEY)),
         Case("POST", f"{p}/finance/entries", inside_project(MONEY), entry),
         Case("DELETE", f"{p}/finance/entries/{{entry_id}}", inside_project(MONEY)),
+        # Pre-Projects and the Project Offer: 403 for everything outside the user's access
+        Case("GET", pp, everywhere(PRE_PROJECT_TAB)),
+        Case("GET", f"{pp}/options", everywhere(PRE_PROJECT_TAB)),
+        Case("POST", pp, everywhere({"manager"}), {"client_name": "Another"}),
+        Case("GET", record, everywhere(PRE_PROJECT_READERS)),
+        Case(
+            "PATCH",
+            record,
+            everywhere(PRE_PROJECT_EDITORS),
+            {"version": 999, "status": "Qualified"},
+        ),
+        Case("GET", f"{record}/documents", everywhere(PRE_PROJECT_READERS)),
+        Case(
+            "POST",
+            f"{record}/documents",
+            everywhere(PRE_PROJECT_EDITORS),
+            files={"file": ("a.txt", b"hello", "text/plain")},
+        ),
+        # the stored file is not on disk in the matrix (FILE_MISSING counts as passed)
+        Case("GET", f"{record}/documents/{{document_id}}/file", everywhere(PRE_PROJECT_READERS)),
+        Case("GET", f"{record}/offer", everywhere(PRE_PROJECT_READERS)),
+        Case("PUT", f"{record}/offer", everywhere(PRE_PROJECT_EDITORS), {"form": plan}),
+        Case("POST", f"{record}/offer/upload", everywhere(PRE_PROJECT_EDITORS), files=docx),
+        Case(
+            "POST",
+            f"{record}/offer/status",
+            everywhere(PRE_PROJECT_EDITORS),
+            {"version": 999, "status": "sent"},
+        ),
+        Case("GET", f"{record}/create-project", everywhere({"pm_lead"})),
+        Case("POST", f"{record}/create-project", everywhere({"pm_lead"}), create),
+        Case(
+            "GET",
+            "/offers/{offer_id}/versions/{file_number}/file",
+            everywhere(PRE_PROJECT_READERS),
+        ),
+        Case(
+            "GET",
+            "/offers/{offer_id}/versions/{pdf_number}/pdf",
+            everywhere(PRE_PROJECT_READERS),
+        ),
+        Case("GET", f"{p}/offer", everywhere(OFFER_ON_PROJECT)),
+        Case("POST", f"{p}/offer/upload", everywhere(LEADS), files=docx),
     ]
 
 
@@ -756,6 +828,7 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
         s.add(project)
         await s.flush()
         rows = await statuses.create_defaults(s, project.id)
+        s.add(ProjectClientContact(project_id=project.id, user_id=ids["client"]))
         for name, role in (
             ("pm_lead", "project_lead"),
             ("pm_member", "developer"),
@@ -917,6 +990,26 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
             shared_with=["account_manager", "client"],
         )
         s.add(generated)
+        pre_project = PreProject(
+            code="PP-0001",
+            client_name="Matrix client",
+            account_manager_id=ids["am_own"],
+            project_manager_id=ids["pm_lead"],
+            status="New",
+            created_by=ids["manager"],
+        )
+        s.add(pre_project)
+        await s.flush()
+        document = PreProjectDocument(
+            pre_project_id=pre_project.id,
+            file_name="brief.txt",
+            storage_key="matrix-missing-file",
+            content_type="text/plain",
+            size_bytes=5,
+            uploaded_by=ids["manager"],
+        )
+        s.add(document)
+        await s.flush()
         await s.commit()
         ids |= {
             "project_id": project.id,
@@ -933,6 +1026,8 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
             "reservation_id": reservation.id,
             "sprint_id": sprint.id,
             "generated_report_id": generated.id,
+            "record_id": pre_project.id,
+            "document_id": document.id,
             "second_task_id": second.id,
             "link_id": link.id,
             "risk_id": registers["risk"].id,
@@ -974,6 +1069,8 @@ def _classify(response: httpx.Response) -> str:
         return str(code)
     if code == 404 and response.json().get("error", {}).get("message") == "Project not found.":
         return "404"
+    if code == 404 and response.json().get("error", {}).get("code") == "FILE_MISSING":
+        return "ok"  # past every check; the matrix has no file on disk
     if code < 300 or code == 409:  # 409: past the checks, stopped by the stale version or a rule
         return "ok"
     return f"unexpected {code}: {response.text[:120]}"
@@ -1007,6 +1104,8 @@ def _route_of(path: str) -> str:
         .replace("{policy_control}", "{permission}")
         .replace("{policy_section}", "{section}")
         .replace("{picklist_value_id}", "{value_id}")
+        .replace("{file_number}", "{number}")
+        .replace("{pdf_number}", "{number}")
     )
 
 
@@ -1089,6 +1188,27 @@ async def test_every_kind_of_user_gets_the_expected_answer_on_every_route(
         await holder.session.close()
         assert cr_file.status_code == 201, cr_file.text
         world.values["cr_attachment_id"] = cr_file.json()["id"]
+        # An offer with a file (version 1) and one made with the form (version 2).
+        holder.session = _session_on(world.connection)
+        offer_file = await http.post(
+            f"{API}/pre-projects/{world.values['record_id']}/offer/upload",
+            headers={HEADER: world.values["pm_lead"]},
+            files={"file": ("offer.docx", _docx(), "application/octet-stream")},
+        )
+        await holder.session.close()
+        assert offer_file.status_code == 201, offer_file.text
+        offer = offer_file.json()["offer"]
+        holder.session = _session_on(world.connection)
+        offer_form = await http.put(
+            f"{API}/pre-projects/{world.values['record_id']}/offer",
+            headers={HEADER: world.values["pm_lead"]},
+            json={"form": {"client": "Matrix client"}, "version": offer["version"]},
+        )
+        await holder.session.close()
+        assert offer_form.status_code == 200, offer_form.text
+        world.values["offer_id"] = offer["id"]
+        world.values["file_number"] = "1"
+        world.values["pdf_number"] = "2"
 
         for case in cases(world):
             expected = "401" if actor == "anonymous" else case.expected[actor]

@@ -384,10 +384,17 @@ class NewContact:
 
 
 async def create_project(
-    session: AsyncSession, user: User, data: ProjectCreate, settings: Settings
+    session: AsyncSession,
+    user: User,
+    data: ProjectCreate,
+    settings: Settings,
+    *,
+    commit: bool = True,
 ) -> tuple[Project, NewContact | None]:
     """Create the project; with `new_client` also the client organisation and its first
-    contact, all in one transaction (nothing is saved if any part fails). Commits."""
+    contact, all in one transaction (nothing is saved if any part fails). Commits, unless the
+    caller passes `commit=False` to add more to the same transaction (a project made from an
+    offer)."""
     await _check_member_users(session, data.members)
     if data.client_organisation_id:
         await _check_client_organisation(session, data.client_organisation_id)
@@ -462,7 +469,8 @@ async def create_project(
             "members": {str(user_id): role.value for user_id, role in roles.items()},
         },
     )
-    await session.commit()
+    if commit:
+        await session.commit()
     return project, contact
 
 

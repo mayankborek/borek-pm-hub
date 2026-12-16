@@ -199,11 +199,9 @@ def _visible(user: User) -> ColumnElement[bool]:
     if is_client(user):
         if user.organisation_id is None:
             return no_project
-        projects = select(Project.id).where(
-            Project.client_organisation_id == user.organisation_id,
-            Project.project_type == ProjectType.EXTERNAL.value,
-            Project.archived_at.is_(None),
-        )
+        from app.client.service import client_visible_projects  # noqa: PLC0415 (import cycle)
+
+        projects = select(Project.id).where(client_visible_projects(user))
     elif sees_all_projects(user):
         projects = select(Project.id).where(Project.archived_at.is_(None))
     else:

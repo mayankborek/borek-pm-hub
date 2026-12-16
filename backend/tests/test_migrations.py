@@ -1,10 +1,10 @@
 import asyncio
 
 import asyncpg
+from alembic.script import ScriptDirectory
 from sqlalchemy.engine import make_url
 
 from alembic import command
-from alembic.script import ScriptDirectory
 from tests.conftest import alembic_config
 
 
@@ -483,3 +483,63 @@ def test_the_backfill_completes_milestones_whose_tasks_are_all_done(test_db_url:
         ("M-D", True),
         ("M-E", False),
     ]
+
+
+def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
+    test_db_url: str,
+) -> None:
+    """Production data preservation: 0046 and 0047 only add. Every row that exists at 0045 is
+    identical afterwards (apart from the new `filters` column), the existing picklists are
+    untouched, the new picklist values belong to the administrator, and a rollback to 0045 leaves
+    the old rows as they were."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE project_reports, milestones, projects, picklist_values, users CASCADE"
+    pm, admin = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
+    project = "00000000-0000-4000-8000-0000000000b1"
+    snapshot = [
+        "SELECT row_to_json(x)::text FROM users x ORDER BY id",
+        "SELECT row_to_json(x)::text FROM projects x ORDER BY id",
+        "SELECT row_to_json(x)::text FROM milestones x ORDER BY id",
+        "SELECT row_to_json(x)::text FROM picklist_values x "
+        "WHERE list_key NOT LIKE 'pre_project_%' ORDER BY id",
+        "SELECT (to_jsonb(x) - 'filters')::text FROM project_reports x ORDER BY id",
+    ]
+    command.downgrade(config, "0045")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role, created_at) VALUES "
+                f"('{pm}', 'P', 'p@x', 'pm', '2020-01-01'), "
+                f"('{admin}', 'A', 'a@x', 'admin', '2021-01-01')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO milestones (project_id, code, name, due_date, created_by) "
+                f"VALUES ('{project}', 'M-01', 'a', '2026-12-01', '{pm}')",
+                "INSERT INTO picklist_values (list_key, value, position, created_by) "
+                f"VALUES ('project_category', 'Website', 1, '{pm}')",
+                "INSERT INTO project_reports (project_id, kind, title, period_kind, content, "
+                f"generated_at, prepared_by) VALUES ('{project}', 'tasks', 'T', 'overall', "
+                f"'{{\"kpis\": []}}', now(), '{pm}')",
+            )
+        )
+        before = asyncio.run(_run(test_db_url, *snapshot))
+        command.upgrade(config, "head")
+        after = asyncio.run(_run(test_db_url, *snapshot))
+        new_values = asyncio.run(
+            _run(
+                test_db_url,
+                "SELECT count(*), count(DISTINCT created_by), min(created_by::text) "
+                "FROM picklist_values WHERE list_key LIKE 'pre_project_%'",
+                "SELECT filters::text FROM project_reports",
+            )
+        )
+        command.downgrade(config, "0045")
+        rolled_back = asyncio.run(_run(test_db_url, *snapshot))
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert before == after == rolled_back
+    assert new_values[0] == [(13, 1, admin)]  # seeded for the administrator, not the oldest user
+    assert new_values[1] == [("{}",)]  # an old report was not narrowed

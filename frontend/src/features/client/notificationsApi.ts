@@ -66,6 +66,8 @@ function headline(n: ApiNotification, role: Role): string {
       return n.params.status
         ? t('{task} moved to {status}', { task: `“${String(n.params.title ?? n.params.key ?? t('A task'))}”`, status: t(String(n.params.status)) })
         : t('{who} updated {task}', { who: n.actor?.name ?? t('Someone'), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
+    case 'pre_project.assigned':
+      return t('{client} was assigned to a Project Manager', { client: String(n.params.client ?? n.params.code ?? t('A Pre-Project')) });
     case 'project.member_added':
       return t('You were added to {name}', { name: String(n.params.name ?? t('a project')) });
     case 'status_board.blocker_raised':
@@ -122,10 +124,13 @@ function target(n: ApiNotification, role: Role): string {
     if (role === 'manager') return paths.managerPortfolioHealth;
     if (role === 'account_manager') return paths.amPortfolioHealth;
   }
+  if (n.entity_type === 'pre_project') {
+    return role === 'manager' ? paths.managerPreProject(n.entity_id) : role === 'account_manager' ? paths.amPreProject(n.entity_id) : paths.preProject(n.entity_id);
+  }
   if (!project) return screens.projects();
   switch (n.entity_type) {
     case 'task':
-      return role === 'pm' ? paths.task(n.entity_id) : screens.project(project);
+      return role === 'pm' ? paths.task(n.entity_id) : role === 'manager' ? paths.managerTask(n.entity_id) : screens.project(project);
     case 'change_request':
       return screens.changeRequests(project);
     case 'status_report':

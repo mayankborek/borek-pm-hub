@@ -29,6 +29,7 @@ interface ApiProject {
   due_date: string | null;
   health: ClientHealth | null;
   progress: number | null;
+  target_date: string | null;
   published_on: string | null;
   published_by: { name: string; role: string } | null;
   latest_update: { text: string; date: string } | null;
@@ -62,6 +63,7 @@ interface ApiDetail {
     published_at: string;
   }[];
   milestones: ApiMilestone[];
+  progress_trend: { week_end: string; percent: number }[];
   change_requests: { code: string; title: string; status: ChangeRequestStatus }[];
 }
 
@@ -98,6 +100,8 @@ function projectOf(p: ApiProject, d: ApiDetail): ClientProject {
     latestUpdate: p.latest_update ? { text: p.latest_update.text, date: p.latest_update.date } : undefined,
     health: p.health,
     progress: p.progress,
+    targetDate: p.target_date,
+    progressTrend: d.progress_trend.map((t) => ({ weekEnd: t.week_end, percent: t.percent })),
     publishedOn: p.published_on,
     publishedBy: p.published_by,
     projectManager: p.project_manager?.name ?? null,

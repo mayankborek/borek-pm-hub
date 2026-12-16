@@ -33,6 +33,7 @@ MAX_REPORTED = 200  # problems listed in the answer; the counts are always compl
 MAX_COMMENT = 5_000
 BLOCKED_REASON = "Imported from Jira"
 
+
 # Jira status names that are not ours -> the name of one of our default statuses. A status of
 # the project with the Jira name always wins over this table.
 STATUS_ALIASES = {
@@ -96,14 +97,17 @@ class UserIndex:
 
 
 class StatusIndex:
-    """The statuses of the project, to find the one a Jira status becomes."""
+    """The statuses of the project, to find the one a Jira status becomes. A file without a
+    status, or with one we cannot place, lands in Backlog (CR 3; a project without a backlog
+    status falls back to its default status). A status the file names that matches ours, or
+    that Jira's names translate to, is kept: that is the Jira migration."""
 
     def __init__(self, statuses: list[WorkflowStatus], default: WorkflowStatus) -> None:
         self._by_name = {status.name.casefold(): status for status in statuses}
         self._first_in_category: dict[str, WorkflowStatus] = {}
         for status in statuses:  # already in position order
             self._first_in_category.setdefault(status.category, status)
-        self._default = default
+        self._default = self._first_in_category.get(StatusCategory.BACKLOG.value, default)
 
     def find(self, row: ImportRow) -> tuple[WorkflowStatus, str | None, bool]:
         """(status, warning, exact). `exact` is False when the name had to be translated."""

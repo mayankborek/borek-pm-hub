@@ -747,7 +747,7 @@ async def test_status_matching(
         "Testing/PM Review": "Testing",
         "Selected for Development": "To do",
         "Waiting for QA": "In progress",
-        "Mystery": "To do",
+        "Mystery": "Backlog",
     }
     assert [w["external_key"] for w in body["warnings"]] == ["PT-4", "PT-5"]  # only real fallbacks
     names = {status.id: status.name for status in await session.scalars(select(WorkflowStatus))}
@@ -757,10 +757,10 @@ async def test_status_matching(
         "PT-2": "Testing",
         "PT-3": "To do",
         "PT-4": "In progress",
-        "PT-5": "To do",
+        "PT-5": "Backlog",  # unknown status: Backlog (CR 3)
         "PT-6": "Blocked",
         "PT-7": "Done",
-        "PT-8": "To do",
+        "PT-8": "Backlog",  # no status: Backlog (CR 3)
     }
     assert tasks["PT-6"].blocked_reason == "Imported from Jira"
     assert tasks["PT-6"].blocked_at is not None

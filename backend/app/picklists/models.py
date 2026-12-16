@@ -16,6 +16,9 @@ class PicklistKey(StrEnum):
 
     PROJECT_CATEGORY = "project_category"
     COMMUNICATION_ROLE = "communication_role"  # stakeholders: how they are kept informed
+    PRE_PROJECT_TYPE = "pre_project_type"  # Pre-Projects (CR 1)
+    PRE_PROJECT_SIZE = "pre_project_size"
+    PRE_PROJECT_STATUS = "pre_project_status"
 
 
 class PicklistValue(IdMixin, TimestampMixin, Base):

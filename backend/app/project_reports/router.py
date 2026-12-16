@@ -48,8 +48,22 @@ async def _project(
     return await authorize(session, user, project_id, action, writable=writable)
 
 
+KICKERS = {
+    "tasks": "Task report",
+    "milestones": "Milestone report",
+    "change_requests": "Change request report",
+    "project_status": "Project status report",
+    "other": "Project report",
+}
+
+
 async def _pdf_response(
-    session: AsyncSession, report: ProjectReport, project: Project, audience: str
+    session: AsyncSession,
+    report: ProjectReport,
+    project: Project,
+    audience: str,
+    *,
+    for_client: bool = False,
 ) -> Response:
     preparer = await session.get(User, report.prepared_by)
     data = build_pdf(
@@ -62,7 +76,17 @@ async def _pdf_response(
         generated_on=report.generated_at.date(),
         audience=audience,
         summary=report.summary,
-        content=ReportContent.model_validate(report.content),
+        content=(
+            await service.client_view(
+                session,
+                project,
+                ReportKind(report.kind),
+                ReportContent.model_validate(report.content),
+            )
+            if for_client
+            else ReportContent.model_validate(report.content)
+        ),
+        kicker=KICKERS.get(report.kind, "Project report"),
     )
     name = f"{project.code}-{report.kind}-report-{report.generated_at.date().isoformat()}.pdf"
     return Response(
@@ -212,4 +236,4 @@ async def client_pdf(
     require(user, Action.CLIENT_PORTAL)
     project = await client_service.get_project(session, user, project_id)
     report, _ = await service.client_report(session, project, report_id)
-    return await _pdf_response(session, report, project, "Client")
+    return await _pdf_response(session, report, project, "Client", for_client=True)

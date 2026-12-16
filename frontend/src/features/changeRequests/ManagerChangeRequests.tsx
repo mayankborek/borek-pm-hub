@@ -11,11 +11,12 @@ export function ManagerChangeRequestsPage() {
 
 export function ManagerChangeRequestPage() {
   const { projectId = '' } = useParams();
-  return <ChangeRequestView projectId={projectId} listPath={paths.managerChangeRequests(projectId)} />;
+  // Read and comment only, like the Account Manager: assessing and deciding stay with the project lead.
+  return <ChangeRequestView projectId={projectId} listPath={paths.managerAllChangeRequests} canDecide={false} standalone />;
 }
 
 /** Account Manager › one change request (FE-61): read it and talk to the client; assessing and deciding stay with the PM. */
 export function AmChangeRequestPage() {
   const { projectId = '' } = useParams();
-  return <ChangeRequestView projectId={projectId} listPath={paths.amAllChangeRequests} canDecide={false} />;
+  return <ChangeRequestView projectId={projectId} listPath={paths.amAllChangeRequests} canDecide={false} standalone />;
 }

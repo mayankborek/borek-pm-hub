@@ -20,7 +20,7 @@ from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
 from app.tasks.models import Task
 from app.users.models import User
-from tests.conftest import make_project, make_task, make_user
+from tests.conftest import make_project, make_task, make_user, name_contact
 from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
@@ -76,6 +76,7 @@ async def world(session: AsyncSession) -> World:
     w.project.name = "Website Development"
     w.project.project_type = "external"
     w.project.client_organisation_id = w.org.id
+    await name_contact(session, w.project, w.contact)
     w.internal = await make_project(session, w.pm.id, code="INT")
     session.add(ProjectMember(project_id=w.project.id, user_id=w.dev.id))
     await session.flush()
@@ -228,10 +229,12 @@ async def test_remove_takes_a_member_off_the_project_and_deactivates_a_client_co
     client: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
     base = f"/projects/{world.project.id}/people"
+    other = await make_user(session, GlobalRole.CLIENT)  # a project keeps one named contact
+    other.organisation_id = world.org.id
+    await name_contact(session, world.project, other)
 
     await ok(client, world.pm, "DELETE", f"{base}/{world.dev.id}")
     await ok(client, world.pm, "DELETE", f"{base}/{world.contact.id}")
-
     member = await session.scalar(
         select(ProjectMember).where(
             ProjectMember.project_id == world.project.id, ProjectMember.user_id == world.dev.id
@@ -349,7 +352,13 @@ async def test_a_task_report_counts_the_tasks_of_the_period(
         "Breco",
     )
     kpis = {k["key"]: k["value"] for k in out["content"]["kpis"]}
-    assert kpis == {"total": "3", "completed": "1", "remaining": "2", "completion": "33%"}
+    assert kpis == {
+        "total": "3",
+        "completed": "1",
+        "remaining": "2",
+        "overdue": "1",
+        "completion": "33%",
+    }
     counts = {d["label"]: d["count"] for d in out["content"]["distribution"]}
     assert (counts["Done"], counts["Code review"], counts["Blocked"], counts["To do"]) == (
         1,
@@ -358,10 +367,10 @@ async def test_a_task_report_counts_the_tasks_of_the_period(
         0,
     )
     table = out["content"]["tables"][0]
-    assert table["columns"] == ["Task", "Status", "Assignee", "Due"]
+    assert table["columns"] == ["Task", "Status", "Assignee", "Priority", "Due"]
     rows = {r[0].split(" · ")[1]: r for r in table["rows"]}
     assert set(rows) == {"Tokens", "Visual", "API credentials"}
-    assert rows["Visual"][1:] == ["Code review", "Mia Chen", "2026-11-12"]
+    assert rows["Visual"][1:] == ["Code review", "Mia Chen", "Medium", "2026-11-12"]
     assert rows["API credentials"][2] == "Unassigned"
 
 
@@ -419,9 +428,10 @@ async def test_milestone_and_change_request_reports(
     assert [r[0] for r in m_rows] == ["M-01 · Delivery review"]
     assert m_rows[0][2:4] == ["2026-10-30", "2026-11-02"]  # baseline -> forecast
     c_rows = requests["content"]["tables"][0]["rows"]
-    assert [(r[0], r[1], r[2]) for r in c_rows] == [
+    assert [(r[0], r[1], r[5]) for r in c_rows] == [
         ("CR-02 · Extend delivery review", "Pending", "+3 days")
     ]
+    assert c_rows[0][2] == world.contact.name  # submitted by
 
 
 async def test_project_status_reports_are_overall_or_weekly(
@@ -449,8 +459,15 @@ async def test_project_status_reports_are_overall_or_weekly(
     )
 
     assert (overall["title"], overall["period_start"]) == ("Project status report", None)
-    facts = {f["key"]: f["value"] for f in overall["content"]["facts"]}
-    assert (facts["health"], facts["pm"]) == ("Not reported yet", "Alex Morgan")
+    # The same six sections, in the same order, as the Project Health report.
+    assert [s["key"] for s in overall["content"]["sections"]] == [
+        "overall",
+        "schedule",
+        "scope",
+        "delivery",
+        "risks",
+        "client",
+    ]
     assert weekly["title"] == "Weekly project status report"
     assert (weekly["period_start"], weekly["period_end"]) == ("2026-11-09", "2026-11-15")
     assert "completed_in_period" in {k["key"] for k in weekly["content"]["kpis"]}
@@ -591,3 +608,143 @@ async def test_reports_download_as_pdf_and_archived_ones_disappear(
         assert pdf.content.startswith(b"%PDF")
     assert "WEB-tasks-report-" in staff_pdf.headers["content-disposition"]
     assert gone.status_code == 404 and client_gone["items"] == []
+
+
+async def test_task_reports_can_be_narrowed_by_status_assignee_and_sprint(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    p, pm = world.project, world.pm.id
+    await make_task(session, p, pm, status="Done", title="Tokens", assignee_id=world.dev.id)
+    await make_task(session, p, pm, status="Blocked", title="API credentials")
+    await make_task(session, p, pm, status="Done", title="Docs")
+    await session.flush()
+    today = date.today()
+    period = {
+        "period_start": (today - timedelta(days=7)).isoformat(),
+        "period_end": today.isoformat(),
+    }
+
+    def titles(out: dict[str, Any]) -> set[str]:
+        return {r[0].split(" · ")[1] for r in out["content"]["tables"][0]["rows"]}
+
+    everything = await ok(client, world.pm, "POST", reports(world), {"kind": "tasks", **period})
+    mine = await ok(
+        client,
+        world.pm,
+        "POST",
+        reports(world),
+        {"kind": "tasks", **period, "filters": {"assignee_ids": [str(world.dev.id)]}},
+    )
+    nobody = await ok(
+        client,
+        world.pm,
+        "POST",
+        reports(world),
+        {"kind": "tasks", **period, "filters": {"unassigned": True}},
+    )
+
+    assert titles(everything) == {"Tokens", "API credentials", "Docs"}
+    assert titles(mine) == {"Tokens"}
+    assert titles(nobody) == {"API credentials", "Docs"}
+    assert mine["filters"] == {**mine["filters"], "assignee_ids": [str(world.dev.id)]}
+    assert [f["label"] for f in mine["content"]["facts"]] == ["Assignee"]  # says what it shows
+    saved = await ok(client, world.pm, "GET", f"{reports(world)}/{mine['id']}")
+    assert saved["filters"]["assignee_ids"] == [str(world.dev.id)]
+
+
+async def test_filters_only_apply_to_their_own_report_type(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    refused = await call(
+        client,
+        world.pm,
+        "POST",
+        reports(world),
+        {
+            "kind": "milestones",
+            "period_start": "2026-11-01",
+            "period_end": "2026-11-30",
+            "filters": {"sprint_id": str(world.project.id)},
+        },
+    )
+    bad_status = await call(
+        client,
+        world.pm,
+        "POST",
+        reports(world),
+        {
+            "kind": "change_requests",
+            "period_start": "2026-11-01",
+            "period_end": "2026-11-30",
+            "filters": {"request_statuses": ["maybe"]},
+        },
+    )
+
+    assert refused.status_code == 422
+    assert bad_status.status_code == 422
+
+
+async def test_milestone_report_filters_by_reached_ahead_late_with_task_completion(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    p = world.project
+    today = date.today()
+    session.add_all(
+        [
+            Milestone(
+                project_id=p.id,
+                code="M-01",
+                name="Reached",
+                due_date=today - timedelta(days=3),
+                created_by=world.pm.id,
+                completed_at=at(today - timedelta(days=2)),
+                completed_by=world.pm.id,
+            ),
+            Milestone(
+                project_id=p.id,
+                code="M-02",
+                name="Late one",
+                due_date=today - timedelta(days=1),
+                created_by=world.pm.id,
+            ),
+            Milestone(
+                project_id=p.id,
+                code="M-03",
+                name="Ahead one",
+                due_date=today + timedelta(days=2),
+                created_by=world.pm.id,
+            ),
+        ]
+    )
+    await session.flush()
+    period = {
+        "kind": "milestones",
+        "period_start": (today - timedelta(days=10)).isoformat(),
+        "period_end": (today + timedelta(days=10)).isoformat(),
+    }
+
+    def names(out: dict[str, Any]) -> list[str]:
+        return [r[0].split(" · ")[1] for r in out["content"]["tables"][0]["rows"]]
+
+    every = await ok(client, world.pm, "POST", reports(world), period)
+    late = await ok(
+        client,
+        world.pm,
+        "POST",
+        reports(world),
+        {**period, "filters": {"milestone_states": ["late"]}},
+    )
+    reached_or_ahead = await ok(
+        client,
+        world.pm,
+        "POST",
+        reports(world),
+        {**period, "filters": {"milestone_states": ["reached", "ahead"]}},
+    )
+
+    assert names(every) == ["Reached", "Late one", "Ahead one"]
+    assert names(late) == ["Late one"]
+    assert names(reached_or_ahead) == ["Reached", "Ahead one"]
+    columns = every["content"]["tables"][0]["columns"]
+    assert columns[-2:] == ["Linked tasks", "Completion"]
+    assert every["content"]["tables"][0]["rows"][0][-1] == "100%"  # reached = 100%

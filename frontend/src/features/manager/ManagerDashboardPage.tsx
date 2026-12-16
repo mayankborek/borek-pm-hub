@@ -44,7 +44,7 @@ export function ManagerDashboardPage() {
         </div>
         <div className="cx-card cx-stat">
           <div className="cx-l">{t('Upcoming milestones')}</div>
-          <Icon name="ban" className="cx-ico cx-stat-ico cx-orange" strokeWidth={1.5} />
+          <Icon name="flag" className="cx-ico cx-stat-ico cx-orange" strokeWidth={1.5} />
           <div className="cx-n">{kpis.upcoming_milestones}</div>
           <div className="cx-s">{t('Next {n} days', { n: WINDOW_DAYS })}</div>
         </div>
@@ -56,6 +56,29 @@ export function ManagerDashboardPage() {
         </div>
       </section>
 
+      <section className="cx-lower cx-actions">
+        <article className="cx-card cx-lcard">
+          <div className="cx-hd"><h3>{t('Upcoming milestones')}</h3></div>
+          {upcoming.slice(0, 3).map((m) => (
+            <div className="cx-ms" key={m.id}>
+              <span className="cx-d">{dayMonth(lang, m.due_date)}</span>
+              <div><div className="cx-t">{m.name}</div><div className="cx-s"><Link to={paths.managerProject(m.project.id)}>{m.project.name}</Link></div></div>
+            </div>
+          ))}
+          {!upcoming.length && <div className="cx-s">{t('Nothing to show yet')}</div>}
+        </article>
+        <article className="cx-card cx-lcard">
+          <div className="cx-hd"><h3>{t('Recent updates')}</h3></div>
+          {updates.slice(0, 3).map((u) => (
+            <div className="cx-upd" key={`${u.kind}-${u.entity_id}-${u.occurred_at}`}>
+              <div className="cx-t">{t(eventHeadline(u))}</div>
+              <div className="cx-s"><Link to={paths.managerProject(u.project.id)}>{u.project.name}</Link> · {u.title}</div>
+            </div>
+          ))}
+          {!updates.length && <div className="cx-s">{t('Nothing to show yet')}</div>}
+        </article>
+      </section>
+
       <div className="cx-sec">
         <h2>{t('My projects')}</h2>
         <Link to={paths.managerProjects}>{t('View all projects')}</Link>
@@ -63,7 +86,8 @@ export function ManagerDashboardPage() {
       <section className="cx-proj-grid">
         {projects.map((p) => {
           const health = p.rag ? RAG_HEALTH[p.rag] : 'none';
-          const progress = p.progress?.percent ?? null;
+          const overall = p.overall_progress;
+          const published = p.progress?.percent ?? null;
           return (
             <article className="cx-card cx-pcard" key={p.id}>
               <div className="cx-hd">
@@ -77,10 +101,11 @@ export function ManagerDashboardPage() {
                 <span className="cx-tag">{t(p.status === 'planned' ? 'Planned' : p.status === 'on_hold' ? 'On hold' : 'Active')}</span>
                 <span className={`cx-tag cx-${p.rag ? health : 'none'}`}>{t(HEALTH_LABEL[health])}</span>
               </div>
-              <div className="cx-prow"><span>{t('Published progress')}</span><b>{progress ?? '–'}{progress !== null && '%'}</b></div>
-              <div className="cx-bar" role="progressbar" aria-valuenow={progress ?? undefined} aria-valuemin={0} aria-valuemax={100}>
-                <i style={{ width: `${progress ?? 0}%` }} />
+              <div className="cx-prow"><span>{t('Overall progress')}</span><b>{overall ?? '–'}{overall !== null && '%'}</b></div>
+              <div className="cx-bar" role="progressbar" aria-valuenow={overall ?? undefined} aria-valuemin={0} aria-valuemax={100}>
+                <i style={{ width: `${overall ?? 0}%` }} />
               </div>
+              <div className="cx-prow"><span>{t('Published progress')}</span><b>{published ?? '–'}{published !== null && '%'}</b></div>
               <p className="cx-note">{p.next_milestone ? t('Next milestone: {name}', { name: p.next_milestone.name }) : t('Nothing planned')}</p>
               <p className="cx-due">{t('Due {date}', { date: longDate(lang, p.target_end_date) })}</p>
             </article>
@@ -88,26 +113,6 @@ export function ManagerDashboardPage() {
         })}
       </section>
 
-      <section className="cx-lower">
-        <article className="cx-card cx-lcard">
-          <div className="cx-hd"><h3>{t('Upcoming milestones')}</h3></div>
-          {upcoming.slice(0, 3).map((m) => (
-            <div className="cx-ms" key={m.id}>
-              <span className="cx-d">{dayMonth(lang, m.due_date)}</span>
-              <div><div className="cx-t">{m.name}</div><div className="cx-s"><Link to={paths.managerProject(m.project.id)}>{m.project.name}</Link></div></div>
-            </div>
-          ))}
-        </article>
-        <article className="cx-card cx-lcard">
-          <div className="cx-hd"><h3>{t('Recent updates')}</h3></div>
-          {updates.slice(0, 3).map((u) => (
-            <div className="cx-upd" key={`${u.kind}-${u.entity_id}-${u.occurred_at}`}>
-              <div className="cx-t">{t(eventHeadline(u))}</div>
-              <div className="cx-s"><Link to={paths.managerProject(u.project.id)}>{u.project.name}</Link> · {u.title}</div>
-            </div>
-          ))}
-        </article>
-      </section>
     </div>
   );
 }

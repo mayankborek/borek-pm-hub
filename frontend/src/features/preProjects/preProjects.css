@@ -1,0 +1,69 @@
+/* Pre-Projects and the Project Offer (CR 1, CR 2). Colours and sizes come from the design tokens only. */
+.pp { display: flex; flex-direction: column; gap: 20px; padding: 32px; box-sizing: border-box; max-width: 1280px; }
+.pp .input { max-width: none; }
+.pp .toolbar { margin-bottom: 0; }
+.pp .toolbar .input { width: auto; min-width: 280px; }
+.pp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.pp-head .page-title { overflow-wrap: anywhere; }
+.pp-eyebrow { margin: 0 0 4px; color: var(--muted); font-size: var(--fs-12); letter-spacing: .04em; text-transform: uppercase; font-weight: 700; }
+.pp-muted { color: var(--muted); font-size: var(--fs-13); margin: 0; }
+.pp-back { font-size: var(--fs-13); color: var(--link); text-decoration: none; }
+.pp-table th, .pp-table td { padding: 12px 16px; }
+.pp-table td { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-table .pp-first a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.pp-table .pp-first a:hover { color: var(--link); text-decoration: underline; }
+.pp-table .pp-first small { display: block; color: var(--muted); font-size: var(--fs-11); }
+.pp-badge { display: inline-block; padding: 3px 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: var(--fs-12); font-weight: 600; white-space: nowrap; }
+.pp-offer-draft { color: var(--muted); }
+.pp-offer-sent { color: var(--link); }
+.pp-offer-accepted { color: var(--ok); }
+.pp-offer-declined { color: var(--err); }
+.pp-pager { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
+.pp-readonly, .pp-note { margin: 0; padding: 10px 14px; background: var(--surface-2); border-left: 3px solid var(--muted); font-size: var(--fs-13); }
+.pp-card { background: var(--surface); border: 1px solid var(--line); padding: 20px 24px; display: grid; gap: 14px; }
+.pp-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pp-card-head h3 { margin: 0; font-size: var(--fs-11); letter-spacing: .06em; text-transform: uppercase; }
+.pp-dl { margin: 0; display: grid; gap: 0; }
+.pp-dl > div { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-13); }
+.pp-dl > div:last-child { border-bottom: 0; }
+.pp-dl dt { color: var(--muted); font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+.pp-dl dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.pp-header { background: var(--surface); border: 1px solid var(--line); padding: 12px 24px; }
+.pp-form label, .pp-modal label, .pp-list form { display: grid; gap: 4px; font-size: var(--fs-12); color: var(--muted); font-weight: 600; }
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.pp-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.pp-actions.pp-left { justify-content: flex-start; }
+.pp-link { background: none; border: 0; padding: 0; color: var(--link); cursor: pointer; font: inherit; font-size: var(--fs-13); }
+.pp-link:hover { text-decoration: underline; }
+.pp-versions h4 { margin: 0 0 6px; font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.pp-versions ul { list-style: none; margin: 0; padding: 0; }
+.pp-versions li { display: grid; grid-template-columns: 48px 1fr auto auto; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-13); align-items: center; }
+.pp-versions li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-modal-bg { position: fixed; inset: 0; background: rgba(13, 18, 64, .45); display: grid; place-items: start center; padding: 40px 16px; overflow-y: auto; z-index: 50; }
+.pp-modal { background: var(--surface); width: min(860px, 100%); padding: 24px; display: grid; gap: 14px; border: 1px solid var(--line); }
+.pp-modal h2 { margin: 0; font-size: var(--fs-18, 18px); }
+.pp-plan { display: grid; gap: 14px; }
+.pp-plan fieldset { border: 1px solid var(--line); padding: 10px 12px; display: grid; gap: 8px; margin: 0; }
+.pp-plan legend { padding: 0 6px; color: var(--muted); font-size: var(--fs-12); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.pp-row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px; align-items: center; }
+.pp-row-ms { grid-template-columns: 2fr 1.2fr 1fr 1.5fr auto; }
+@media (max-width: 720px) { .pp-row, .pp-row-ms { grid-template-columns: 1fr; } .pp-dl > div { grid-template-columns: 1fr; } .pp-versions li { grid-template-columns: 40px 1fr; } }
+.pp-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.pp-list h4 { margin: 0 0 8px; font-size: var(--fs-13); }
+.pp-list ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.pp-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-13); }
+.pp-list li.pp-off span { color: var(--muted); text-decoration: line-through; }
+.pp-list form { grid-template-columns: 1fr auto; align-items: end; }
+.pp-embedded { padding: 0; }
+.pp-error { margin: 0; color: var(--err); font-size: var(--fs-13); }
+.pp-doclist { list-style: none; margin: 0; padding: 0; }
+.pp-doclist li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-13); align-items: center; }
+.pp-doclist li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Narrow screens: controls never exceed their container (BF-AT-16). */
+.pp input, .pp select, .pp textarea, .pp .input { max-width: 100%; box-sizing: border-box; }
+.pp { min-width: 0; }
+@media (max-width: 800px) { .pp table { display: block; overflow-x: auto; } }
+.pp .pp-filters { flex-wrap: wrap; min-width: 0; }
+.pp .pp-filters .input, .pp .pp-filters select { min-width: 0; width: 100%; }
+@media (min-width: 801px) { .pp .pp-filters .input, .pp .pp-filters select { width: auto; min-width: 200px; } }

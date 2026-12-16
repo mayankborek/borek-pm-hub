@@ -123,6 +123,22 @@ ROLE_PERMISSIONS: tuple[RolePermission, ...] = (
         ("project:status",),
         _cells("on", "on", "none", "none", "none", "none"),
     ),
+    # Pre-Projects (CR 1): the Administrator decides which roles have the tab and who edits.
+    # Which records each role sees is fixed (Manager all, PM and AM their own).
+    RolePermission(
+        "pre_projects",
+        "Pre-Projects tab",
+        "Pre-Projects",
+        ("preproject:view",),
+        _cells("on", "on", "on", "none", "none", "none"),
+    ),
+    RolePermission(
+        "edit_pre_projects",
+        "Edit Pre-Projects and their offer",
+        "Pre-Projects",
+        ("preproject:edit",),
+        _cells("on", "on", "none", "none", "none", "none"),
+    ),
 )
 ROLE_PERMISSION_KEYS = {p.key: p for p in ROLE_PERMISSIONS}
 
@@ -280,7 +296,7 @@ PROJECT_CONTROLS: tuple[ProjectControl, ...] = (
         "change_requests",
         "discuss_change_requests",
         "Discuss change requests",
-        "change_request:submit",
+        "change_request:comment",
     ),
     _c(
         "change_requests",

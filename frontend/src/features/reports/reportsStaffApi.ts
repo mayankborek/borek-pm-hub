@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, applyAuth } from '@/shared/api/client';
+import { api, ApiError, applyAuth, retryUnlessClientError } from '@/shared/api/client';
 import { env } from '@/shared/config/env';
 
 /** Staff side of generated reports (/projects/{id}/reports): a snapshot of project data for a type and a period. */
@@ -23,10 +23,32 @@ export interface ReportBrief {
   created_at: string;
 }
 
+/** One of the six cards of a Project status report (the Project Health report's sections, in order). */
+export interface ReportSection {
+  key: string;
+  title: string;
+  colour: string | null;
+  status: string | null;
+  facts: { label: string; value: string; colour: string | null }[];
+  table: { columns: string[]; rows: string[][] } | null;
+  note: string | null;
+}
+
+/** What a report was narrowed to; empty lists mean "no filter". */
+export interface ReportFilters {
+  status_ids?: string[];
+  assignee_ids?: string[];
+  unassigned?: boolean;
+  sprint_id?: string | null;
+  milestone_states?: ('reached' | 'ahead' | 'late')[];
+  request_statuses?: string[];
+}
+
 export interface ReportContent {
   kpis: { key: string; label: string; value: string }[];
   distribution: { label: string; category: string | null; count: number }[];
   facts: { key: string; label: string; value: string }[];
+  sections: ReportSection[];
   tables: { key: string; heading: string; columns: string[]; rows: string[][]; total_rows: number }[];
 }
 
@@ -35,6 +57,7 @@ export interface StaffReport extends ReportBrief {
   project_code: string;
   client_name: string | null;
   summary: string | null;
+  filters: ReportFilters;
   content: ReportContent;
 }
 
@@ -46,6 +69,7 @@ export interface ReportSettings {
   period_end?: string | null;
   title?: string | null;
   summary?: string | null;
+  filters?: ReportFilters;
 }
 
 const base = (projectId: string) => `/projects/${projectId}/reports`;
@@ -57,10 +81,19 @@ export const useStaffReports = (projectId: string) =>
     queryFn: () => api<{ items: ReportBrief[]; total: number }>(`${base(projectId)}?page_size=100`),
   });
 
+/** Sprints of the project, for the Task report filter. */
+export const useReportSprints = (projectId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['staff-reports', projectId, 'sprints'],
+    enabled,
+    queryFn: () => api<{ items: { id: string; number: number; name: string }[] }>(`/projects/${projectId}/sprints?page_size=100`),
+  });
+
 export const useStaffReport = (projectId: string, reportId: string | undefined) =>
   useQuery({
     queryKey: key(projectId, reportId ?? ''),
     enabled: !!reportId,
+    retry: retryUnlessClientError,
     queryFn: () => api<StaffReport>(`${base(projectId)}/${reportId}`),
   });
 

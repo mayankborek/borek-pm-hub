@@ -27,7 +27,7 @@ export function AmOverviewPage() {
 
   const metrics = [
     { label: t('Open tasks'), value: stats.open, note: t('{n} due this week', { n: stats.due }) },
-    { label: t('Progress'), value: `${stats.percent}%`, note: t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
+    { label: t('Overall progress'), value: stats.overall === null ? '–' : `${stats.overall}%`, note: stats.overall === null ? t('No progress to show yet') : t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
     { label: t('Completed'), value: stats.done, note: t('Completed tasks') },
     { label: t('Team members'), value: statsQuery.data.team_members, note: t('Assigned to this project') },
   ];

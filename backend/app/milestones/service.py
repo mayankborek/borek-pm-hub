@@ -9,7 +9,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -79,6 +79,9 @@ async def _commit(session: AsyncSession, what: str) -> None:
     except StaleDataError:
         await session.rollback()
         raise _version_conflict(what) from None
+
+
+MAX_TREND_WEEKS = 104  # two years of weekly points are plenty for the trend bar
 
 
 # --- computed values ----------------------------------------------------------------------------
@@ -172,12 +175,10 @@ def milestone_progress(milestone: Milestone, counts: TaskCounts) -> int | None:
     return round(100 * counts.done / counts.total) if counts.total else None
 
 
-async def milestones_out(
-    session: AsyncSession, milestones: list[Milestone], *, for_client: bool = False
-) -> list[MilestoneOut]:
-    """With `for_client`, linked tasks are ignored: state and progress follow only what the PM
-    does (done, at risk, dates, approved changes), never developers' task changes."""
-    counts = {} if for_client else await _task_counts(session, [m.id for m in milestones])
+async def milestones_out(session: AsyncSession, milestones: list[Milestone]) -> list[MilestoneOut]:
+    """State and progress follow the dates, the "done" mark and the linked tasks. The client's
+    roadmap uses this too (CR 9): the same numbers as the PM sees, without the tasks themselves."""
+    counts = await _task_counts(session, [m.id for m in milestones])
     phase_ids = {m.phase_id for m in milestones if m.phase_id}
     phases = (
         {
@@ -232,11 +233,8 @@ async def milestones_out(
     return out
 
 
-def phase_out(
-    phase: ProjectPhase, milestones: list[MilestoneOut], *, for_client: bool = False
-) -> PhaseOut:
-    """`milestones`: the phase's active milestones, already worked out. With `for_client` the
-    completed share is only known once the phase is completed (100), else null."""
+def phase_out(phase: ProjectPhase, milestones: list[MilestoneOut]) -> PhaseOut:
+    """`milestones`: the phase's active milestones, already worked out."""
     on = today()
     total = len(milestones)
     done = sum(1 for m in milestones if m.done)
@@ -255,8 +253,6 @@ def phase_out(
     progress: int | None
     if status is PhaseStatus.COMPLETED:
         progress = 100
-    elif for_client:
-        progress = None
     elif tasks_total:
         progress = round(100 * tasks_done / tasks_total)
     else:
@@ -330,13 +326,9 @@ class Roadmap:
     milestones: list[MilestoneOut]  # all, by due date
 
 
-async def build_roadmap(
-    session: AsyncSession, project_id: uuid.UUID, *, for_client: bool = False
-) -> Roadmap:
+async def build_roadmap(session: AsyncSession, project_id: uuid.UUID) -> Roadmap:
     phases = await active_phases(session, project_id)
-    milestones = await milestones_out(
-        session, await active_milestones(session, [project_id]), for_client=for_client
-    )
+    milestones = await milestones_out(session, await active_milestones(session, [project_id]))
     active_ids = {p.id for p in phases}
     by_phase: dict[uuid.UUID, list[MilestoneOut]] = defaultdict(list)
     unphased = []
@@ -346,12 +338,134 @@ async def build_roadmap(
         else:
             unphased.append(m)
     return Roadmap(
-        phases=[
-            (p, phase_out(p, by_phase[p.id], for_client=for_client), by_phase[p.id]) for p in phases
-        ],
+        phases=[(p, phase_out(p, by_phase[p.id]), by_phase[p.id]) for p in phases],
         unphased=unphased,
         milestones=milestones,
     )
+
+
+# --- project progress (one rule for the PM's views, the portfolio and the client, CR 8) ---------
+
+
+@dataclass(frozen=True)
+class ProgressPoint:
+    week_end: date
+    percent: int
+
+
+def overall_progress(milestones: Iterable[MilestoneOut]) -> int | None:
+    """Rina 09.12: the project's progress is its milestones' progress. Each milestone counts the
+    same: 100 once reached, else its share of linked tasks done (0 without tasks). Null = no
+    milestones."""
+    shares = [100 if m.done else (m.progress or 0) for m in milestones]
+    return round(sum(shares) / len(shares)) if shares else None
+
+
+def progress_with_tasks(
+    milestones: Iterable[MilestoneOut], tasks_total: int, tasks_done: int
+) -> int | None:
+    """The one Overall project progress everywhere (Overview, dashboards, portfolio, Project
+    Health and its PDF, status reports, client portal): the milestones' progress; without
+    milestones the share of tasks done; null when there is neither."""
+    found = overall_progress(milestones)
+    if found is not None:
+        return found
+    return 100 * tasks_done // tasks_total if tasks_total else None
+
+
+async def task_totals(
+    session: AsyncSession, project_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[int, int]]:
+    """Per project: (active tasks, tasks in a done status). Projects without tasks are absent."""
+    if not project_ids:
+        return {}
+    rows = await session.execute(
+        select(
+            Task.project_id,
+            func.count(Task.id),
+            func.count(Task.id).filter(WorkflowStatus.category == StatusCategory.DONE.value),
+        )
+        .join(WorkflowStatus, WorkflowStatus.id == Task.status_id)
+        .where(Task.project_id.in_(project_ids), Task.archived_at.is_(None))
+        .group_by(Task.project_id)
+    )
+    return {pid: (total, done) for pid, total, done in rows.all()}
+
+
+async def _project_task_dates(
+    session: AsyncSession, project_id: uuid.UUID
+) -> tuple[int, list[date]]:
+    """Tasks of the project: how many in all, and the day each finished task finished."""
+    rows = await session.execute(
+        select(WorkflowStatus.category, Task.completed_at, Task.created_at)
+        .join(WorkflowStatus, WorkflowStatus.id == Task.status_id)
+        .where(Task.project_id == project_id, Task.archived_at.is_(None))
+    )
+    total = 0
+    finished: list[date] = []
+    for category, completed_at, created_at in rows.all():
+        total += 1
+        if category == StatusCategory.DONE.value:
+            finished.append((completed_at or created_at).date())
+    return total, finished
+
+
+async def project_progress(session: AsyncSession, project_id: uuid.UUID) -> int | None:
+    """Overall project progress: the milestones' progress (`overall_progress`); without
+    milestones, the share of tasks done; null when there is neither. Hidden milestones count in
+    the number, only the number leaves."""
+    items = await milestones_out(session, await active_milestones(session, [project_id]))
+    total, done = (await task_totals(session, [project_id])).get(project_id, (0, 0))
+    return progress_with_tasks(items, total, done)
+
+
+async def progress_trend(session: AsyncSession, project: Project) -> list[ProgressPoint]:
+    """One point per week since the project start (the last point is today): what
+    `project_progress` would have said at the end of that week."""
+    on = today()
+    start = project.start_date or project.created_at.date()
+    if start > on:
+        return []
+    milestones = await active_milestones(session, [project.id])
+    shares: list[tuple[date | None, int, list[date]]] = []  # reached on, linked tasks, finish days
+    if milestones:
+        linked = await session.execute(
+            select(Task.milestone_id, WorkflowStatus.category, Task.completed_at, Task.created_at)
+            .join(WorkflowStatus, WorkflowStatus.id == Task.status_id)
+            .where(Task.milestone_id.in_([m.id for m in milestones]), Task.archived_at.is_(None))
+        )
+        tasks: dict[uuid.UUID, list[tuple[bool, date]]] = defaultdict(list)
+        for milestone_id, category, completed_at, created_at in linked.all():
+            done = category == StatusCategory.DONE.value
+            tasks[milestone_id].append((done, (completed_at or created_at).date()))
+        for m in milestones:
+            mine = tasks.get(m.id, [])
+            shares.append(
+                (
+                    m.completed_at.date() if m.completed_at else None,
+                    len(mine),
+                    [d for done, d in mine if done],
+                )
+            )
+    else:
+        total, finished = await _project_task_dates(session, project.id)
+        if not total:
+            return []
+        shares = [(None, total, finished)]
+    points: list[ProgressPoint] = []
+    end = start + timedelta(days=6)
+    while True:
+        week_end = min(end, on)
+        parts = [
+            100
+            if reached is not None and reached <= week_end
+            else (100 * sum(1 for d in days if d <= week_end) // count if count else 0)
+            for reached, count, days in shares
+        ]
+        points.append(ProgressPoint(week_end, round(sum(parts) / len(parts))))
+        if end >= on:
+            return points[-MAX_TREND_WEEKS:]
+        end += timedelta(days=7)
 
 
 def date_range(project: Project, dates: list[date]) -> tuple[date | None, date | None]:
@@ -375,6 +489,9 @@ async def roadmap_out(session: AsyncSession, project: Project) -> RoadmapOut:
         today=today(),
         range_start=start,
         range_end=end,
+        overall_progress=progress_with_tasks(
+            roadmap.milestones, *(await task_totals(session, [project.id])).get(project.id, (0, 0))
+        ),
         phases=[
             RoadmapPhaseOut(**out.model_dump(), milestones=ms) for _, out, ms in roadmap.phases
         ],
@@ -425,7 +542,12 @@ async def milestone_detail(session: AsyncSession, milestone: Milestone) -> Miles
 
 
 async def create_phase(
-    session: AsyncSession, actor: User, project_id: uuid.UUID, data: PhaseCreate
+    session: AsyncSession,
+    actor: User,
+    project_id: uuid.UUID,
+    data: PhaseCreate,
+    *,
+    commit: bool = True,
 ) -> ProjectPhase:
     last = await session.scalar(
         select(func.max(ProjectPhase.position)).where(
@@ -449,8 +571,9 @@ async def create_phase(
         project_id=project_id,
         after={"name": phase.name},
     )
-    await session.commit()
-    await session.refresh(phase)
+    if commit:
+        await session.commit()
+        await session.refresh(phase)
     return phase
 
 
@@ -589,7 +712,12 @@ async def _next_code(session: AsyncSession, project_id: uuid.UUID) -> str:
 
 
 async def create_milestone(
-    session: AsyncSession, actor: User, project_id: uuid.UUID, data: MilestoneCreate
+    session: AsyncSession,
+    actor: User,
+    project_id: uuid.UUID,
+    data: MilestoneCreate,
+    *,
+    commit: bool = True,
 ) -> Milestone:
     if data.phase_id:
         await _check_phase(session, project_id, data.phase_id)
@@ -616,8 +744,9 @@ async def create_milestone(
     await notifications.milestone_changed(
         session, actor, milestone, was_visible=False, old_due=milestone.due_date, was_done=False
     )
-    await session.commit()
-    await session.refresh(milestone)
+    if commit:
+        await session.commit()
+        await session.refresh(milestone)
     return milestone
 
 

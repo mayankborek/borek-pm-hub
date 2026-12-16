@@ -77,3 +77,8 @@ button.ms-mark:focus-visible { outline: 2px solid var(--link); outline-offset: 4
 .ms-progress-bar { position: relative; height: 10px; margin-top: 8px; border-radius: 5px; background: var(--line); }
 .ms-progress-bar i { display: block; height: 100%; border-radius: 5px; background: var(--link); }
 .ms-progress-bar b { position: absolute; top: -4px; width: 2px; height: 18px; margin-left: -1px; background: var(--err); }
+
+/* Read-only milestone details on the client's Milestones tab */
+.ms-info { display: grid; gap: 10px; margin: 0; }
+.ms-info dt { font-size: var(--fs-11); color: var(--muted); }
+.ms-info dd { margin: 2px 0 0; font-size: var(--fs-13); white-space: pre-wrap; overflow-wrap: anywhere; }

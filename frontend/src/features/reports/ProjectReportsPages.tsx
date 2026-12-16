@@ -1,20 +1,24 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { paths } from '@/app/routes';
-import { describeApiError } from '@/shared/api/client';
+import { useStaffPaths } from '@/app/staffPaths';
+import { ApiError, describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import { useProjectContext } from '@/features/projects/ProjectLayout';
+import { useProjectMembers, useProjectStatuses } from '@/features/tasks/tasksApi';
+import { ReportSections } from './ReportSections';
 import {
   downloadStaffReportPdf,
   useCreateReport,
+  useReportSprints,
   useShareReport,
   useStaffReport,
   useStaffReports,
   useUpdateReport,
   type Audience,
   type PeriodKind,
+  type ReportFilters,
   type ReportBrief,
   type ReportKind,
   type ReportSettings,
@@ -66,6 +70,7 @@ function StateBadge({ report }: { report: ReportBrief }) {
 
 /** Reports tab: the report library with a Generate dialog. Reports stay with the team until shared. */
 export function ProjectReportsPage() {
+  const sp = useStaffPaths();
   const project = useProjectContext();
   const { t } = usePrefs();
   const list = useStaffReports(project.id);
@@ -124,7 +129,7 @@ export function ProjectReportsPage() {
               <span>{periodText(r, t('Overall'))}</span>
               <span>{long(r.created_at)}</span>
               <span><StateBadge report={r} /></span>
-              <Link className="rep-open" to={paths.projectReport(project.id, r.id)}>{t('Open report')} →</Link>
+              <Link className="rep-open" to={sp.projectReport(project.id, r.id)}>{t('Open report')} →</Link>
             </div>
           ))}
           <div className="rep-libf">
@@ -146,7 +151,11 @@ interface Form {
   start: string;
   end: string;
   summary: string;
+  filters: ReportFilters;
 }
+
+const MILESTONE_STATES = [['reached', 'Reached'], ['ahead', 'Ahead'], ['late', 'Late']] as const;
+const REQUEST_STATUSES = [['pending', 'Pending'], ['in_review', 'In review'], ['approved', 'Accepted'], ['declined', 'Declined']] as const;
 
 const toForm = (r?: StaffReport): Form => ({
   kind: r?.kind ?? 'tasks',
@@ -155,6 +164,7 @@ const toForm = (r?: StaffReport): Form => ({
   start: r?.period_start ?? today().slice(0, 8) + '01',
   end: r?.period_end ?? today(),
   summary: r?.summary ?? '',
+  filters: r?.filters ?? {},
 });
 
 const toSettings = (f: Form): ReportSettings => ({
@@ -164,10 +174,91 @@ const toSettings = (f: Form): ReportSettings => ({
   period_end: f.period_kind === 'custom' ? f.end : null,
   title: f.title.trim() || null,
   summary: f.summary.trim() || null,
+  filters: f.kind === 'tasks' || f.kind === 'milestones' || f.kind === 'change_requests' ? cleanFilters(f.kind, f.filters) : {},
 });
+
+/** Only the filters of the chosen type, and only the ones that narrow anything. */
+function cleanFilters(kind: ReportKind, x: ReportFilters): ReportFilters {
+  const out: ReportFilters = {};
+  if (kind === 'tasks') {
+    if (x.status_ids?.length) out.status_ids = x.status_ids;
+    if (x.assignee_ids?.length) out.assignee_ids = x.assignee_ids;
+    if (x.unassigned) out.unassigned = true;
+    if (x.sprint_id) out.sprint_id = x.sprint_id;
+  } else if (kind === 'milestones') {
+    if (x.milestone_states?.length) out.milestone_states = x.milestone_states;
+  } else if (x.request_statuses?.length) out.request_statuses = x.request_statuses;
+  return out;
+}
+
+const toggled = <T,>(list: T[] | undefined, v: T) => ((list ?? []).includes(v) ? (list ?? []).filter((x) => x !== v) : [...(list ?? []), v]);
+
+/** Narrow the report: Task (status, assignee, sprint), Milestone (reached / ahead / late), Change request (status). */
+function FilterFields({ projectId, f, set }: { projectId: string; f: Form; set: <K extends keyof Form>(k: K, v: Form[K]) => void }) {
+  const { t } = usePrefs();
+  const tasks = f.kind === 'tasks';
+  const statuses = useProjectStatuses(tasks ? projectId : undefined).data ?? [];
+  const members = useProjectMembers(tasks ? projectId : undefined).data ?? [];
+  const sprints = useReportSprints(projectId, tasks).data?.items ?? [];
+  const patch = (p: Partial<ReportFilters>) => set('filters', { ...f.filters, ...p });
+  if (f.kind !== 'tasks' && f.kind !== 'milestones' && f.kind !== 'change_requests') return null;
+  return (
+    <fieldset className="rep-filters-box">
+      <legend>{t('Filters (optional)')}</legend>
+      {tasks && (
+        <>
+          <div>
+            <span className="rep-filter-label">{t('Status')}</span>
+            <div className="rep-checks">
+              {statuses.map((s) => (
+                <label key={s.id}><input type="checkbox" checked={f.filters.status_ids?.includes(s.id) ?? false} onChange={() => patch({ status_ids: toggled(f.filters.status_ids, s.id) })} />{s.name}</label>
+              ))}
+            </div>
+          </div>
+          <div>
+            <span className="rep-filter-label">{t('Assignee')}</span>
+            <div className="rep-checks">
+              {members.map((m) => (
+                <label key={m.user_id}><input type="checkbox" checked={f.filters.assignee_ids?.includes(m.user_id) ?? false} onChange={() => patch({ assignee_ids: toggled(f.filters.assignee_ids, m.user_id) })} />{m.name}</label>
+              ))}
+              <label><input type="checkbox" checked={f.filters.unassigned ?? false} onChange={() => patch({ unassigned: !f.filters.unassigned })} />{t('Unassigned')}</label>
+            </div>
+          </div>
+          <label>{t('Sprint')}
+            <select value={f.filters.sprint_id ?? ''} onChange={(e) => patch({ sprint_id: e.target.value || null })}>
+              <option value="">{t('All sprints')}</option>
+              {sprints.map((s) => <option key={s.id} value={s.id}>{s.name || `Sprint ${s.number}`}</option>)}
+            </select>
+          </label>
+        </>
+      )}
+      {f.kind === 'milestones' && (
+        <div>
+          <span className="rep-filter-label">{t('Status')}</span>
+          <div className="rep-checks">
+            {MILESTONE_STATES.map(([v, label]) => (
+              <label key={v}><input type="checkbox" checked={f.filters.milestone_states?.includes(v) ?? false} onChange={() => patch({ milestone_states: toggled(f.filters.milestone_states, v) })} />{t(label)}</label>
+            ))}
+          </div>
+        </div>
+      )}
+      {f.kind === 'change_requests' && (
+        <div>
+          <span className="rep-filter-label">{t('Status')}</span>
+          <div className="rep-checks">
+            {REQUEST_STATUSES.map(([v, label]) => (
+              <label key={v}><input type="checkbox" checked={f.filters.request_statuses?.includes(v) ?? false} onChange={() => patch({ request_statuses: toggled(f.filters.request_statuses, v) })} />{t(label)}</label>
+            ))}
+          </div>
+        </div>
+      )}
+    </fieldset>
+  );
+}
 
 /** Generate report (and Edit report, which generates the data again): type, name, reporting period, optional summary. */
 function ReportDialog({ projectId, report, onClose, onSaved }: { projectId: string; report?: StaffReport; onClose: () => void; onSaved?: () => void }) {
+  const sp = useStaffPaths();
   const { t } = usePrefs();
   const toast = useToast();
   const navigate = useNavigate();
@@ -179,7 +270,7 @@ function ReportDialog({ projectId, report, onClose, onSaved }: { projectId: stri
   const pending = create.isPending || update.isPending;
 
   const setKind = (kind: ReportKind) =>
-    setF((x) => ({ ...x, kind, period_kind: kind === 'tasks' || kind === 'milestones' || kind === 'change_requests' ? 'custom' : 'overall' }));
+    setF((x) => ({ ...x, kind, filters: {}, period_kind: kind === 'tasks' || kind === 'milestones' || kind === 'change_requests' ? 'custom' : 'overall' }));
   const periods: PeriodKind[] = f.kind === 'project_status' ? ['overall', 'weekly'] : f.kind === 'other' ? ['overall'] : ['custom'];
   const valid = (f.kind !== 'other' || (f.title.trim() && f.summary.trim())) && (f.period_kind === 'overall' || (f.start && (f.period_kind === 'weekly' || (f.end && f.end >= f.start))));
 
@@ -187,7 +278,7 @@ function ReportDialog({ projectId, report, onClose, onSaved }: { projectId: stri
     e.preventDefault();
     const onError = (err: unknown) => toast.error(describeApiError(err, t(report ? 'The report could not be saved.' : 'The report could not be created.')));
     if (report) update.mutate(toSettings(f), { onSuccess: () => { toast.success(t('Report saved')); onSaved?.(); onClose(); }, onError });
-    else create.mutate(toSettings(f), { onSuccess: (r) => navigate(paths.projectReport(projectId, r.id)), onError });
+    else create.mutate(toSettings(f), { onSuccess: (r) => navigate(sp.projectReport(projectId, r.id)), onError });
   };
 
   return (
@@ -231,6 +322,7 @@ function ReportDialog({ projectId, report, onClose, onSaved }: { projectId: stri
             </div>
           )}
         </div>
+        <FilterFields projectId={projectId} f={f} set={set} />
         <label>{f.kind === 'other' ? t('Summary') : t('Summary (optional)')}
           <textarea rows={3} value={f.summary} onChange={(e) => set('summary', e.target.value)} placeholder={t('Add a short note for this report...')} />
         </label>
@@ -286,6 +378,7 @@ const STATUS_CLASS: Record<string, string> = { Done: 'g', Completed: 'g', Blocke
 
 /** One report as the team and the client will read it, with Download / Send / Edit for the PM. */
 export function ProjectReportPage() {
+  const sp = useStaffPaths();
   const { reportId } = useParams();
   const project = useProjectContext();
   const { t } = usePrefs();
@@ -295,8 +388,14 @@ export function ProjectReportPage() {
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  if (query.isError) return <ErrorState title="We couldn’t load this report" onRetry={() => void query.refetch()} />;
-  if (!query.data) return <LoadingState title="Loading report" />;
+  if (query.isError) {
+    const status = query.error instanceof ApiError ? query.error.status : 0;
+    const back = <Link className="btn secondary" to={sp.projectReports(project.id)}>{t('Back to reports')}</Link>;
+    if (status === 403) return <EmptyState title="Access denied" text="You do not have access to this report." action={back} />;
+    if (status === 404 || status === 422) return <EmptyState title="Report not found" text="This report does not exist or is no longer available." action={back} />;
+    return <ErrorState title="We couldn’t load this report" onRetry={() => void query.refetch()} />;
+  }
+  if (!query.data) return query.fetchStatus === 'fetching' ? <LoadingState title="Loading report" /> : <EmptyState title="Report not found" action={<Link className="btn secondary" to={sp.projectReports(project.id)}>{t('Back to reports')}</Link>} />;
   const r = query.data;
   const c = r.content;
   const total = c.distribution.reduce((n, d) => n + d.count, 0);
@@ -310,7 +409,7 @@ export function ProjectReportPage() {
 
   return (
     <section className="rep" aria-label={t('Report preview')}>
-      <Link className="rep-back" to={paths.projectReports(project.id)}>← {t('All reports')}</Link>
+      <Link className="rep-back" to={sp.projectReports(project.id)}>← {t('All reports')}</Link>
       <div className="rep-head">
         <h2>{t('Report preview')}</h2>
         <div className="rep-acts">
@@ -359,6 +458,8 @@ export function ProjectReportPage() {
 
         {r.summary && (<><h4>{t('Summary')}</h4><p>{r.summary}</p></>)}
 
+        <ReportSections sections={c.sections ?? []} />
+
         {c.tables.map((tb) => (
           <div key={tb.key} className="rep-table">
             <h4>{t(tb.heading)}</h4>
@@ -382,7 +483,7 @@ export function ProjectReportPage() {
             </p>
           </div>
         ))}
-        {!r.summary && c.kpis.length === 0 && c.tables.length === 0 && <p>{t('This report has no content.')}</p>}
+        {!r.summary && c.kpis.length === 0 && c.tables.length === 0 && (c.sections ?? []).length === 0 && <p>{t('This report has no content.')}</p>}
 
         <div className="rep-foot">
           <span>Borek Flow · {project.name}</span>

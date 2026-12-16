@@ -75,6 +75,10 @@ class ProjectReport(IdMixin, TimestampMixin, Base):
     period_end: Mapped[date | None] = mapped_column(Date)
     # The "expert summary": the PM's own analysis (required for kind other, optional otherwise).
     summary: Mapped[str | None] = mapped_column(Text)
+    # What the PM narrowed the data to (status, assignee, sprint ...; see schemas.ReportFilters).
+    filters: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
     # The figures and tables as generated (see schemas.ReportContent). Never recomputed.
     content: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")

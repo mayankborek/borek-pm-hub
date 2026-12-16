@@ -1,7 +1,11 @@
 """Make sure one administrator, one PM and one developer account exist, with passwords, for
 the password sign-in (AUTH_MODE=local or entra).
 
-Safe to run on every start: it only creates what is missing and never changes other data.
+Safe to run on every start: it only creates what is missing. An account that already exists
+(found by its email) is never touched: not its password, role, name or id. Without
+--reset-passwords nothing existing is written at all. A fixed id that another person already
+holds is not reused (the new account gets a fresh id), and one account that cannot be created is
+reported and skipped, so it can never stop the API from starting.
 Passwords come from the environment (never from the code); a missing or short password skips
 that account.
 
@@ -18,7 +22,7 @@ that account.
 With AUTH_MODE=entra the administrator may have no password: set only BOOTSTRAP_ADMIN_EMAIL to
 your Borek Microsoft email; the account is linked on your first Microsoft sign-in. Accounts
 that are linked to Microsoft never get a password from this script.
-  --reset-passwords   also set the password of accounts that already exist
+  --reset-passwords   (explicit, never automatic) set the password of accounts that exist
 
 The administrator is the first account of a real installation: it creates everyone else through
 the admin screens. If that email already belongs to someone else, their role is left alone.
@@ -34,6 +38,7 @@ from collections.abc import Mapping
 
 from dotenv import dotenv_values
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.security import MIN_PASSWORD_LENGTH, hash_password
@@ -98,49 +103,87 @@ async def ensure_accounts(
         if not email:
             report.append(f"skipped {email_var}: not set")
             continue
-        user = await session.scalar(select(User).where(func.lower(User.email) == email))
-        if len(password) < MIN_PASSWORD_LENGTH:
-            if microsoft and email_var == "BOOTSTRAP_ADMIN_EMAIL" and not password:
-                if user is None:  # signs in with Microsoft; linked on the first sign-in
-                    session.add(
-                        User(
-                            id=user_id,
-                            name=env.get("BOOTSTRAP_ADMIN_NAME", name).strip() or name,
-                            email=email,
-                            global_role=role.value,
-                        )
+        try:
+            async with session.begin_nested():
+                report.extend(
+                    await _ensure_one(
+                        session,
+                        env,
+                        reset_passwords,
+                        microsoft,
+                        user_id,
+                        name,
+                        role,
+                        email_var,
+                        email,
+                        password,
+                        password_var,
                     )
-                    report.append(f"created {email} ({role.value}), signs in with Microsoft")
-                else:
-                    report.append(f"kept {email}")
-                continue
-            report.append(f"skipped {email}: set {password_var} ({MIN_PASSWORD_LENGTH}+ chars)")
-            continue
-        if user is not None and user.external_id is not None:
-            report.append(f"kept {email}: signs in with Microsoft, no password")
-            continue
-        if user is None:
-            session.add(
-                User(
-                    id=user_id,
-                    name=env.get(email_var.replace("_EMAIL", "_NAME"), name).strip() or name,
-                    email=email,
-                    global_role=role.value,
-                    password_hash=hash_password(password),
                 )
-            )
-            report.append(f"created {email} ({role.value})")
-        elif reset_passwords or user.password_hash is None:
-            user.password_hash = hash_password(password)
-            user.failed_login_count = 0
-            user.locked_until = None
-            user.token_version += 1  # a new password ends the sessions made with the old one
-            report.append(f"password set for {email}")
-        else:
-            report.append(f"kept {email}")
-        if user is not None and user.global_role != role.value:
-            report.append(f"note: {email} has the role {user.global_role}, not {role.value}")
+        except IntegrityError:
+            report.append(f"skipped {email}: could not be created (conflicts with existing data)")
     await session.flush()
+    return report
+
+
+async def _ensure_one(
+    session: AsyncSession,
+    env: Mapping[str, str],
+    reset_passwords: bool,
+    microsoft: bool,
+    user_id: uuid.UUID,
+    name: str,
+    role: GlobalRole,
+    email_var: str,
+    email: str,
+    password: str,
+    password_var: str,
+) -> list[str]:
+    report: list[str] = []
+    user = await session.scalar(select(User).where(func.lower(User.email) == email))
+    if user is None and await session.get(User, user_id) is not None:
+        user_id = uuid.uuid4()  # the fixed id belongs to someone else: never reuse it
+    if len(password) < MIN_PASSWORD_LENGTH:
+        if microsoft and email_var == "BOOTSTRAP_ADMIN_EMAIL" and not password:
+            if user is None:  # signs in with Microsoft; linked on the first sign-in
+                session.add(
+                    User(
+                        id=user_id,
+                        name=env.get("BOOTSTRAP_ADMIN_NAME", name).strip() or name,
+                        email=email,
+                        global_role=role.value,
+                    )
+                )
+                report.append(f"created {email} ({role.value}), signs in with Microsoft")
+            else:
+                report.append(f"kept {email}")
+            return report
+        report.append(f"skipped {email}: set {password_var} ({MIN_PASSWORD_LENGTH}+ chars)")
+        return report
+    if user is not None and user.external_id is not None:
+        report.append(f"kept {email}: signs in with Microsoft, no password")
+        return report
+    if user is None:
+        session.add(
+            User(
+                id=user_id,
+                name=env.get(email_var.replace("_EMAIL", "_NAME"), name).strip() or name,
+                email=email,
+                global_role=role.value,
+                password_hash=hash_password(password),
+            )
+        )
+        report.append(f"created {email} ({role.value})")
+    elif reset_passwords:
+        user.password_hash = hash_password(password)
+        user.failed_login_count = 0
+        user.locked_until = None
+        user.token_version += 1  # a new password ends the sessions made with the old one
+        report.append(f"password set for {email}")
+    else:
+        report.append(f"kept {email}")
+    if user is not None and user.global_role != role.value:
+        report.append(f"note: {email} has the role {user.global_role}, not {role.value}")
     return report
 
 

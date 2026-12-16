@@ -14,7 +14,7 @@ from app.common.enums import GlobalRole, ProjectRole
 from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
-from tests.conftest import make_project, make_user
+from tests.conftest import make_project, make_user, name_contact
 from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
@@ -81,6 +81,7 @@ async def world(session: AsyncSession) -> World:
         project.client_organisation_id = org.id
         project.status = "active"
     w.web.target_end_date = TODAY + timedelta(days=20)
+    await name_contact(session, w.web, w.contact)
     session.add(
         ProjectMember(project_id=w.web.id, user_id=w.dev.id, project_role=ProjectRole.DEVELOPER)
     )

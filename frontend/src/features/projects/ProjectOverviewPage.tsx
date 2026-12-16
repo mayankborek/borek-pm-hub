@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
+import { useTaskStats } from '@/features/projects/taskStatsApi';
 import { emptyFilter, useProjectMembers, useProjectStatuses, useProjectTasks } from '@/features/tasks/tasksApi';
 import type { StatusCategory, Task, TaskPriority } from '@/features/tasks/tasksApi';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
@@ -59,6 +60,7 @@ export function ProjectOverviewPage() {
   const { data: members } = useProjectMembers(project.id);
   const [showDone, setShowDone] = useState(false);
   const next = nextMilestone(useRoadmap(project.id).data);
+  const overall = useTaskStats(project.id).data?.overall_progress;
 
   const stats = useMemo(() => {
     const tasks = data?.items ?? [];
@@ -99,7 +101,7 @@ export function ProjectOverviewPage() {
 
   const metrics = [
     { label: t('Open tasks'), value: stats.open, note: t('{n} due this week', { n: stats.due }) },
-    { label: t('Progress'), value: `${stats.percent}%`, note: t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
+    { label: t('Overall progress'), value: overall == null ? '–' : `${overall}%`, note: overall === null ? t('No progress to show yet') : t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
     { label: t('Completed'), value: stats.done, note: t('Completed tasks') },
     { label: t('Team members'), value: members?.length ?? '—', note: t('Assigned to this project') },
   ];

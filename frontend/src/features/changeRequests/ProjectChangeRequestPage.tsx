@@ -16,7 +16,7 @@ export function ProjectChangeRequestPage() {
 }
 
 /** One request for a project; `listPath` is the "All requests" link, so the Manager's shell can reuse it. */
-export function ChangeRequestView({ projectId, listPath, canDecide = true }: { projectId: string; listPath: string; canDecide?: boolean }) {
+export function ChangeRequestView({ projectId, listPath, canDecide = true, standalone = false }: { projectId: string; listPath: string; canDecide?: boolean; standalone?: boolean }) {
   const { requestId } = useParams();
   const { t } = usePrefs();
   const list = useStaffChangeRequests(projectId);
@@ -27,7 +27,7 @@ export function ChangeRequestView({ projectId, listPath, canDecide = true }: { p
   if (!cr) return <ErrorState title="Change request not found" text="It may have been removed." />;
   const s = STATUS[cr.status];
 
-  return (
+  const review = (
     <section className="crq-review" aria-label={t('Change Request review')}>
       <Link className="crq-back" to={listPath}>← {t('All requests')}</Link>
       <h2>{cr.title}</h2>
@@ -35,4 +35,6 @@ export function ChangeRequestView({ projectId, listPath, canDecide = true }: { p
       <RequestDetail cr={cr} projectId={projectId} canDecide={canDecide} />
     </section>
   );
+  // Manager and Account Manager: the request opens on its own, without the project's tabs.
+  return standalone ? <div className="ph">{review}</div> : review;
 }

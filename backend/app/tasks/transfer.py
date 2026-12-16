@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 
-from app.tasks.schemas import MAX_LABELS, TaskOut
+from app.tasks.schemas import TaskOut
 
 BOM = "﻿"  # Excel needs it to show umlauts in a UTF-8 file
 SEPARATOR = ";"  # German Excel opens comma files in one column (decision D8)
@@ -41,6 +41,9 @@ EXPORT_COLUMNS = (
 )
 
 
+LABEL_SEPARATOR = ", "  # one Labels column; the importer reads several Labels columns too
+
+
 def protect_cell(value: str) -> str:
     """Make a text cell safe to open in a spreadsheet."""
     return f"'{value}" if value and value[0] in _FORMULA_START else value
@@ -51,19 +54,10 @@ def unprotect_cell(value: str) -> str:
     return value[1:] if value[:1] == "'" and value[1:2] in _FORMULA_START else value
 
 
-def _label_columns(tasks: Sequence[TaskOut]) -> int:
-    """Jira writes one `Labels` column per label, so a file can have several with one name."""
-    return max(1, min(MAX_LABELS, max((len(task.labels) for task in tasks), default=0)))
-
-
 def build_table(tasks: Sequence[TaskOut]) -> list[list[str]]:
     """Header row plus one row per task, every cell made safe for spreadsheets. The same table
     goes into the CSV and the XLSX file, so both import the same way."""
-    label_columns = _label_columns(tasks)
-    header = list(EXPORT_COLUMNS)
-    labels_at = header.index("Labels")
-    header[labels_at : labels_at + 1] = ["Labels"] * label_columns
-    table = [header]
+    table = [list(EXPORT_COLUMNS)]
     for task in tasks:
         row = [
             task.key,
@@ -75,7 +69,7 @@ def build_table(tasks: Sequence[TaskOut]) -> list[list[str]]:
             task.priority.value,
             task.assignee.name if task.assignee else "",
             task.assignee.email if task.assignee else "",
-            *(task.labels + [""] * label_columns)[:label_columns],
+            LABEL_SEPARATOR.join(task.labels),
             task.start_date.isoformat() if task.start_date else "",
             task.due_date.isoformat() if task.due_date else "",
             str(task.estimate_value) if task.estimate_value is not None else "",

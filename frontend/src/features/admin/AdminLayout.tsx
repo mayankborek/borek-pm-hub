@@ -11,12 +11,14 @@ import './admin.css';
 const NAV = [
   { to: paths.adminUsers, label: 'Users', match: ['/admin/users', '/admin/organisations'] },
   { to: paths.adminAccess, label: 'Access', match: ['/admin/access'] },
+  { to: paths.adminPreProjects, label: 'Pre-Projects', match: ['/admin/pre-projects'] },
 ];
 
 const titleFor = (pathname: string): string => {
   if (pathname.startsWith('/admin/organisations/new')) return 'New client organisation';
   if (pathname.startsWith('/admin/organisations/')) return 'Edit organisation';
   if (pathname.startsWith('/admin/organisations')) return 'Client organisations';
+  if (pathname.startsWith('/admin/pre-projects')) return 'Pre-Projects';
   if (pathname.startsWith('/admin/access/people')) return 'Manage access';
   if (pathname.startsWith('/admin/access')) return 'Access';
   if (pathname.startsWith('/admin/profile')) return 'Profile';
@@ -54,7 +56,7 @@ export function AdminLayout() {
 
         <div className="bf-main">
           <header className="bf-top">
-            <h1 className="bf-title">{t(title ?? titleFor(pathname))}</h1>
+            <h1 className="bf-title" title={t(title ?? titleFor(pathname))}>{t(title ?? titleFor(pathname))}</h1>
             <div className="bf-right">
               <div className="bf-anchor" ref={bell.ref}>
                 <button type="button" className="bf-bell" aria-label={t('Notifications')} aria-haspopup="menu" aria-expanded={bell.open} onClick={() => { profile.setOpen(false); bell.setOpen((o) => !o); }}>
