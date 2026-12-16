@@ -15,13 +15,13 @@ from typing import Any
 import asyncpg
 import pytest
 import pytest_asyncio
-from alembic.config import Config
 from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from alembic import command
+from alembic.config import Config
 from app.common.enums import GlobalRole, ProjectRole
 from app.core.config import get_settings
 from app.projects.models import Project, ProjectClientContact, ProjectMember

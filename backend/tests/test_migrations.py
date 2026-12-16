@@ -1,10 +1,10 @@
 import asyncio
 
 import asyncpg
-from alembic.script import ScriptDirectory
 from sqlalchemy.engine import make_url
 
 from alembic import command
+from alembic.script import ScriptDirectory
 from tests.conftest import alembic_config
 
 
