@@ -31,6 +31,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
   const [view, setView] = useState<View>('default');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [lang, setLang] = useState<Lang>(initialLang);
@@ -90,13 +91,13 @@ export function LoginPage() {
       setView('error');
       return;
     }
-    void run(() => signInWithPassword(email, password));
+    void run(() => signInWithPassword(email, password, remember));
   };
 
   const onMicrosoft = async () => {
     setView('signing-in');
     try {
-      await startMicrosoftSignIn(); // leaves the page; the answer is handled when Microsoft sends the browser back
+      await startMicrosoftSignIn(remember); // leaves the page; the answer is handled when Microsoft sends the browser back
     } catch {
       setView('unavailable');
     }
@@ -184,7 +185,7 @@ export function LoginPage() {
                 {busy ? t.signingIn : t.login}
               </button>
               <label className="check">
-                <input type="checkbox" disabled={busy} /> {t.keepSignedIn}
+                <input type="checkbox" checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} /> {t.keepSignedIn}
               </label>
               {showForgot && (
                 <p className="help forgot">

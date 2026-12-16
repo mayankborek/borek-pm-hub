@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { paths } from '@/app/routes';
 import { useStaffPaths } from '@/app/staffPaths';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ApiError, describeApiError } from '@/shared/api/client';
@@ -155,11 +156,13 @@ export function TaskDetailPage() {
     milestone_id: task.milestone_id,
   };
   // Mirrors the backend: only a PM edits task details; a developer changes the status of their own tasks.
-  const isPm = user?.role === 'pm' || user?.role === 'manager';
+  // A Manager reads and comments only: the server answers 403 to every task change, so no edit control is offered.
+  const isManager = user?.role === 'manager';
+  const isPm = user?.role === 'pm';
   // Delete is a per-project switch an administrator can give a developer; only the server knows it, so the menu is offered and a refusal is shown.
   const canDelete = isPm || user?.role === 'developer';
   // A developer may also move the dates of a task they created for themselves.
-  const canSchedule = isPm || (task.assignee?.id === user?.id && task.reporter.id === user?.id);
+  const canSchedule = isPm || (!isManager && task.assignee?.id === user?.id && task.reporter.id === user?.id);
   // What differs from the saved task, for a given set of edits.
   const diff = (edits: TaskPatch) => {
     const out: TaskPatch = {};
@@ -251,7 +254,7 @@ export function TaskDetailPage() {
     });
   };
   // Status and priority are the developer's to change only on tasks assigned to them.
-  const canStatus = isPm || task.assignee?.id === user?.id;
+  const canStatus = isPm || (!isManager && task.assignee?.id === user?.id);
   const canPriority = canStatus;
   // Choosing a value saves it straight away.
   const edit = (patch: TaskPatch) => {
@@ -268,7 +271,7 @@ export function TaskDetailPage() {
   };
   const conflict = failed?.error instanceof ApiError && failed.error.status === 409;
   // Return to wherever the user came from; fall back to the list/board when the page was opened directly.
-  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(isPm ? sp.projectList(task.project_id) : sp.projectBoard(task.project_id)));
+  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(isManager ? paths.managerMyTasks : isPm ? sp.projectList(task.project_id) : sp.projectBoard(task.project_id)));
 
   const fileList = attachments.data ?? [];
 
@@ -747,9 +750,11 @@ export function TaskDetailPage() {
           <section className="tdx-card tdx-related">
             <div className="tdx-head">
               <h3>{t('Related tasks')}</h3>
-              <button type="button" className="tdx-link" onClick={() => setDrawer(true)}>
-                {t('Relate task')}
-              </button>
+              {!isManager && (
+                <button type="button" className="tdx-link" onClick={() => setDrawer(true)}>
+                  {t('Relate task')}
+                </button>
+              )}
             </div>
             {links.isError && <p className="td-error" role="alert">{t('Related tasks could not be loaded.')}</p>}
             {!links.isError && !links.isPending && related.length === 0 && <p className="tdx-empty">{t('No related tasks yet.')}</p>}
@@ -761,15 +766,17 @@ export function TaskDetailPage() {
                 <span>
                   {t(LINK_LABEL[r.kind] ?? r.label)} · {t(r.task.status.name)}
                 </span>
-                <button
-                  type="button"
-                  className="tdx-link"
-                  aria-label={t('Remove link to {key}', { key: r.task.key })}
-                  disabled={removeLink.isPending}
-                  onClick={() => removeLink.mutate(r.id, { onError: (e) => toast.error(describeApiError(e, t('Could not remove the link.'))) })}
-                >
-                  {t('Remove')}
-                </button>
+                {!isManager && (
+                  <button
+                    type="button"
+                    className="tdx-link"
+                    aria-label={t('Remove link to {key}', { key: r.task.key })}
+                    disabled={removeLink.isPending}
+                    onClick={() => removeLink.mutate(r.id, { onError: (e) => toast.error(describeApiError(e, t('Could not remove the link.'))) })}
+                  >
+                    {t('Remove')}
+                  </button>
+                )}
               </div>
             ))}
           </section>

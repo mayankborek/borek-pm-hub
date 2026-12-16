@@ -61,6 +61,12 @@ class LoginIn(BaseModel):
 
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=200)
+    remember_me: bool = Field(
+        default=False,
+        description='"Keep me signed in on this device": the token lasts 7 days '
+        "(REMEMBER_ME_DAYS) instead of 8 hours. The frontend keeps it where it survives closing "
+        "the browser only when this is ticked.",
+    )
 
     @field_validator("email")
     @classmethod

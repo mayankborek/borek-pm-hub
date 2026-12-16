@@ -112,6 +112,7 @@ async def test_a_new_link_is_emailed_too_and_says_emailed_with_graph(
 
     assert response.status_code == 200, response.text
     assert response.json()["invite"]["emailed"] is True
+    assert response.json()["invite"]["url"] is None  # emailed: only the person gets it (S2)
     assert [e.to for e in outbox] == ["pat@test.example"]
 
 

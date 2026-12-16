@@ -1,87 +1,78 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQueries } from '@tanstack/react-query';
 import { paths } from '@/app/routes';
-import { api } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Pill } from '@/shared/ui/Pill';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { CrStatus } from '@/features/client/changeRequestsApi';
-import { useProjects } from '@/features/projects/projectsApi';
 import { STATUS } from './ProjectChangeRequestsPage';
-import type { StaffCr, StaffCrList } from './changeRequestsStaffApi';
+import { useAllChangeRequests, type CrSize, type PortfolioCr } from './changeRequestsStaffApi';
 import '@/features/accountManager/am.css';
 import '@/features/portfolioHealth/portfolioHealth.css';
 
 const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'approved', 'declined'];
+const SIZES: CrSize[] = ['major', 'medium', 'minor'];
+const SIZE_LABEL: Record<CrSize, string> = { major: 'Major', medium: 'Medium', minor: 'Minor' };
+const PAGE_SIZE = 50;
 const day = (stamp: string | null) => (stamp ? stamp.slice(0, 10) : '–');
 
-interface Row extends StaffCr {
-  projectName: string;
-  projectCode: string;
-}
-
 /**
- * Read-only roll-up of every change request across the projects the signed-in Manager or Account Manager
- * can see. It reads the same per-project endpoint the project tabs use (same query key), so nothing is
- * copied and each row shows the latest status.
+ * Read-only roll-up of every change request the signed-in Manager or Account Manager can see. One call to
+ * GET /change-requests: the server applies the access rules, the filters and the paging, and sends the
+ * per-status counts and the number still waiting (those two ignore the filters).
  */
 export function AllChangeRequestsPage() {
   const { t } = usePrefs();
   const { user } = useAuth();
-  const projects = useProjects();
   const [filter, setFilter] = useState<CrStatus | 'all'>('all');
+  const [size, setSize] = useState<CrSize | ''>('');
   const [q, setQ] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
-  const items = projects.data?.items ?? [];
-  const lists = useQueries({
-    queries: items.map((p) => ({
-      queryKey: ['staff-cr', p.id],
-      queryFn: () => api<StaffCrList>(`/projects/${p.id}/change-requests`),
-      refetchInterval: 30_000,
-    })),
-  });
+  // Wait for a pause in typing before asking the server.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setSearch(q.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(id);
+  }, [q]);
 
-  const rows = useMemo<Row[]>(
-    () =>
-      lists
-        .flatMap((l, i) => (l.data?.items ?? []).map((cr) => ({ ...cr, projectName: items[i].name, projectCode: items[i].code })))
-        .sort((a, b) => b.created_at.localeCompare(a.created_at)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lists.map((l) => l.dataUpdatedAt).join(), items],
-  );
+  const list = useAllChangeRequests({ status: filter === 'all' ? undefined : filter, size: size || undefined, q: search, page, page_size: PAGE_SIZE });
 
   if (!user) return null;
-  if (projects.isError) return <ErrorState title="We couldn’t load the change requests" onRetry={() => void projects.refetch()} />;
-  if (!projects.data || (items.length > 0 && lists.every((l) => l.isPending))) return <LoadingState title="Loading change requests" />;
+  if (list.isError) return <ErrorState title="We couldn’t load the change requests" onRetry={() => void list.refetch()} />;
+  if (!list.data) return <LoadingState title="Loading change requests" />;
 
-  const failed = lists.filter((l) => l.isError).length;
-  const needle = q.trim().toLowerCase();
-  const matches = rows.filter(
-    (r) => !needle || [r.code, r.title, r.projectName, r.projectCode].some((s) => s.toLowerCase().includes(needle)),
-  );
-  const count = (f: CrStatus | 'all') => matches.filter((r) => f === 'all' || r.status === f).length;
-  const shown = matches.filter((r) => filter === 'all' || r.status === filter);
+  const { items: shown, total, counts, waiting } = list.data;
+  const everything = counts.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const filtered = filter !== 'all' || size !== '' || search !== '';
 
-  const requestPath = (r: Row) =>
-    user.role === 'manager' ? paths.managerChangeRequest(r.project_id, r.id) : paths.amChangeRequest(r.project_id, r.id);
+  const requestPath = (r: PortfolioCr) =>
+    user.role === 'manager' ? paths.managerChangeRequest(r.project.id, r.id) : paths.amChangeRequest(r.project.id, r.id);
 
   return (
     <div className="ph">
       <section className="ph-card" aria-label={t('Change Requests')}>
         <h3>
-          {t('Change Requests')} <small>{t('{n} requests in total', { n: rows.length })}</small>
+          {t('Change Requests')} <small>{t('{n} requests in total', { n: everything })} · {t('{n} waiting', { n: waiting })}</small>
         </h3>
 
         <div className="ph-bar">
           <div className="ph-tabs" role="tablist" aria-label={t('Filter by status')}>
             {FILTERS.map((f) => (
-              <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'on' : undefined} onClick={() => setFilter(f)}>
-                {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{count(f)}</span>
+              <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'on' : undefined} onClick={() => { setFilter(f); setPage(1); }}>
+                {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{f === 'all' ? everything : counts[f] ?? 0}</span>
               </button>
             ))}
           </div>
+          <select className="input" value={size} aria-label={t('Filter by size')} onChange={(e) => { setSize(e.target.value as CrSize | ''); setPage(1); }}>
+            <option value="">{t('All sizes')}</option>
+            {SIZES.map((z) => <option key={z} value={z}>{t(SIZE_LABEL[z])}</option>)}
+          </select>
           <input
             type="search"
             className="input ph-search"
@@ -92,12 +83,10 @@ export function AllChangeRequestsPage() {
           />
         </div>
 
-        {failed > 0 && <p className="small ph-sub" role="alert" style={{ padding: '0 20px 16px' }}>{t('Some projects could not be loaded.')}</p>}
-
         {shown.length === 0 ? (
           <EmptyState
-            title={rows.length === 0 ? 'No change requests yet' : 'Nothing with this status'}
-            text={rows.length === 0 ? undefined : 'Choose another status to see more.'}
+            title={filtered ? 'No change requests match' : 'No change requests yet'}
+            text={filtered ? 'Change the filters to see more.' : undefined}
           />
         ) : (
           <div className="ph-scroll">
@@ -106,6 +95,7 @@ export function AllChangeRequestsPage() {
               <tr>
                 <th>{t('Request')}</th>
                 <th>{t('Project')}</th>
+                <th>{t('Size')}</th>
                 <th>{t('Status')}</th>
                 <th>{t('Submitted by')}</th>
                 <th>{t('Submitted')}</th>
@@ -118,7 +108,8 @@ export function AllChangeRequestsPage() {
                   <td>
                     <Link className="ph-name" to={requestPath(r)}>{r.code} · {r.title}</Link>
                   </td>
-                  <td>{r.projectCode} · {r.projectName}</td>
+                  <td>{r.project.code} · {r.project.name}</td>
+                  <td>{r.size ? t(SIZE_LABEL[r.size]) : '–'}</td>
                   <td><Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill></td>
                   <td>{r.submitted_by.name}</td>
                   <td>{day(r.created_at)}</td>
@@ -127,6 +118,14 @@ export function AllChangeRequestsPage() {
               ))}
             </tbody>
           </table>
+          </div>
+        )}
+
+        {pages > 1 && (
+          <div className="ph-bar">
+            <button type="button" className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('Previous')}</button>
+            <span className="small">{t('Page {n} of {total}', { n: page, total: pages })}</span>
+            <button type="button" className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t('Next')}</button>
           </div>
         )}
       </section>

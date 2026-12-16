@@ -58,26 +58,54 @@ export const setApiUser = (id: string | null) => {
   }
 };
 
-// AUTH_MODE=local: the bearer token from POST /auth/login, kept for the browser session.
+// AUTH_MODE=local: the bearer token from POST /auth/login. Kept for the browser session (sessionStorage), or
+// on this device (localStorage) when the person ticked "Keep me signed in on this device".
 const TOKEN_KEY = 'borek.token';
 let apiToken: string | null = null;
+/** True when the sign-in lives in localStorage, so it outlasts the tab and the browser. */
+let remembered = false;
 try {
-  apiToken = sessionStorage.getItem(TOKEN_KEY);
+  apiToken = localStorage.getItem(TOKEN_KEY);
+  remembered = apiToken !== null;
+  apiToken ??= sessionStorage.getItem(TOKEN_KEY);
 } catch {
   /* storage unavailable: the session just won't survive a reload */
+}
+const keepStore = () => (remembered ? localStorage : sessionStorage);
+/** Writes `key` where the current sign-in lives and removes it from the other store. */
+function putKept(key: string, value: string) {
+  try {
+    (remembered ? sessionStorage : localStorage).removeItem(key);
+    keepStore().setItem(key, value);
+  } catch {
+    /* ignore */
+  }
+}
+function dropKept(key: string) {
+  try {
+    sessionStorage.removeItem(key);
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
 }
 export const hasApiToken = () => apiToken !== null;
 /** True when a stored credential exists that still has to be checked with the server. */
 export const hasStoredCredentials = () => apiToken !== null || devUserId !== null;
-export const setApiToken = (token: string | null) => {
+/** `remember` chooses where a new sign-in is kept; leave it out to keep the current choice (a token refresh). */
+export const setApiToken = (token: string | null, remember: boolean = remembered) => {
   apiToken = token;
-  if (!token) setTokenRefresher(null);
-  try {
-    if (token) sessionStorage.setItem(TOKEN_KEY, token);
-    else sessionStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* ignore */
+  if (!token) {
+    setTokenRefresher(null);
+    remembered = false;
+    dropKept(TOKEN_KEY);
+    return;
   }
+  const moved = remember !== remembered;
+  remembered = remember;
+  putKept(TOKEN_KEY, token);
+  // A refresher already running keeps its flag with the token.
+  if (moved && refresher) putKept(SSO_KEY, '1');
 };
 
 // Microsoft access tokens last about an hour. While a Microsoft session is active, `refresher` returns a
@@ -129,11 +157,7 @@ function refreshToken(): Promise<void> {
           if (isExpired(apiToken)) endSession();
         } else if (token) {
           apiToken = token;
-          try {
-            sessionStorage.setItem(TOKEN_KEY, token);
-          } catch {
-            /* ignore */
-          }
+          putKept(TOKEN_KEY, token);
         } else {
           endSession(); // Microsoft needs the person to sign in again
         }
@@ -152,19 +176,15 @@ function refreshToken(): Promise<void> {
 export function setTokenRefresher(fn: (() => Promise<string | null>) | null) {
   refresher = fn;
   clearInterval(refreshTimer);
-  try {
-    if (fn) sessionStorage.setItem(SSO_KEY, '1');
-    else sessionStorage.removeItem(SSO_KEY);
-  } catch {
-    /* ignore */
-  }
+  if (fn) putKept(SSO_KEY, '1');
+  else dropKept(SSO_KEY);
   if (fn) refreshTimer = setInterval(() => void refreshToken(), 4 * 60 * 1000);
 }
 
 /** True when this browser session was started with Microsoft (a reload resumes it). */
 export function hasMicrosoftSession(): boolean {
   try {
-    return apiToken !== null && sessionStorage.getItem(SSO_KEY) !== null;
+    return apiToken !== null && (sessionStorage.getItem(SSO_KEY) !== null || localStorage.getItem(SSO_KEY) !== null);
   } catch {
     return false;
   }

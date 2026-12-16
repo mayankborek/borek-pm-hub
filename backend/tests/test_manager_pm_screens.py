@@ -86,6 +86,15 @@ class _Values(dict[str, str]):
         return ""
 
 
+def _paused(c: Case) -> bool:
+    """Task changes are paused for Managers (Mayank 14.12.2026, MANAGER_PAUSED_ACTIONS)."""
+    return (
+        c.path.startswith(("/tasks", "/projects/{project_id}/tasks"))
+        and c.expected["manager"] == "403"
+        and c.expected["pm_lead"] == "ok"
+    )
+
+
 def _matrix_cases() -> list[Case]:
     return cases(MatrixWorld(None, {}, _Values()))  # type: ignore[arg-type]
 
@@ -96,6 +105,7 @@ def test_a_manager_gets_the_project_leads_answer_on_every_task_board_and_report_
         for c in _matrix_cases()
         if c.path.startswith(SCREEN_PREFIXES)
         and (c.method, c.path) not in KNOWN_DIFFERENCES
+        and not _paused(c)
         and c.expected["manager"] != c.expected["pm_lead"]
     ]
     assert wrong == []
@@ -115,7 +125,7 @@ def test_every_difference_between_manager_and_lead_is_listed_and_still_real() ->
     live = {
         (c.method, c.path)
         for c in _matrix_cases()
-        if c.expected["manager"] != c.expected["pm_lead"]
+        if c.expected["manager"] != c.expected["pm_lead"] and not _paused(c)
     }
     assert live == KNOWN_DIFFERENCES
 
@@ -132,10 +142,7 @@ def test_the_other_roles_keep_what_they_had_on_the_screen_routes() -> None:
     deleting = next(
         c for c in _matrix_cases() if (c.method, c.path) == ("DELETE", "/tasks/{task_id}")
     )
-    assert {a for a, answer in deleting.expected.items() if answer == "ok"} == {
-        "manager",
-        "pm_lead",
-    }
+    assert {a for a, answer in deleting.expected.items() if answer == "ok"} == {"pm_lead"}
     # Reports: the project's people who write status reports, nobody new.
     listing = next(
         c
@@ -372,15 +379,18 @@ async def report_flow(
     return steps
 
 
-async def test_a_manager_runs_the_whole_task_and_board_flow_like_a_pm(
+async def test_a_manager_reads_the_task_screens_but_task_changes_are_paused(
     client: httpx.AsyncClient, flow: Flow
 ) -> None:
-    as_manager = await task_flow(client, flow.manager, flow.manager_project.id, flow.dev)
+    """Managers do not change tasks for now (Mayank 14.12.2026): reading works, writing is 403."""
     as_pm = await task_flow(client, flow.pm, flow.pm_project.id, flow.dev)
-
-    assert as_manager == as_pm
-    assert [x for x in as_manager if x[1] >= 300] == []
-    assert len(as_manager) > 40  # the flow really ran
+    assert [x for x in as_pm if x[1] >= 300] == []
+    assert len(as_pm) > 40  # the flow really ran
+    project = f"/projects/{flow.manager_project.id}"
+    for path in (f"{project}/tasks", f"{project}/statuses", f"{project}/task-stats"):
+        assert (await call(client, flow.manager, "GET", path)).status_code == 200
+    created = await call(client, flow.manager, "POST", f"{project}/tasks", json={"title": "No"})
+    assert created.status_code == 403
 
 
 async def test_a_manager_runs_the_whole_reports_flow_like_a_pm(
@@ -398,34 +408,11 @@ async def test_the_manager_work_is_recorded_under_their_name(
     client: httpx.AsyncClient, flow: Flow
 ) -> None:
     project = f"/projects/{flow.manager_project.id}"
-    created = await call(client, flow.manager, "POST", f"{project}/tasks", json={"title": "Mine"})
-    assert created.status_code == 201
-    assert created.json()["reporter"]["id"] == str(flow.manager.id)
     report = await call(
         client, flow.manager, "POST", f"{project}/reports", json={"kind": "project_status"}
     )
     assert report.status_code == 201
     assert report.json()["prepared_by"]["id"] == str(flow.manager.id)
-
-
-async def test_a_task_changed_by_a_manager_is_seen_by_the_pm_and_the_developer(
-    client: httpx.AsyncClient, flow: Flow
-) -> None:
-    project = f"/projects/{flow.manager_project.id}"
-    created = (
-        await call(client, flow.manager, "POST", f"{project}/tasks", json={"title": "Shared"})
-    ).json()
-    moved = await call(
-        client,
-        flow.manager,
-        "PATCH",
-        f"/tasks/{created['id']}",
-        json={"version": created["version"], "priority": "highest", "title": "Shared v2"},
-    )
-    assert moved.status_code == 200
-    for viewer in (flow.pm, flow.dev):
-        seen = (await call(client, viewer, "GET", f"/tasks/{created['id']}")).json()
-        assert (seen["title"], seen["priority"]) == ("Shared v2", "highest")
 
 
 # --- nothing changed for the others ---------------------------------------------------------------

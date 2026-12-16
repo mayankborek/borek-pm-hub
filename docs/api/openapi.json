@@ -432,7 +432,15 @@
       "AdminUserCreatedOut": {
         "properties": {
           "invite": {
-            "$ref": "#/components/schemas/InviteOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InviteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a staff account while Microsoft sign-in is on: the person signs in with Microsoft (same email), no password link is made."
           },
           "user": {
             "$ref": "#/components/schemas/AdminUserOut"
@@ -5760,7 +5768,7 @@
       "InviteOut": {
         "properties": {
           "emailed": {
-            "description": "True when the link was also emailed to the person (MAIL_MODE=graph).",
+            "description": "True when the link was emailed to the person (MAIL_MODE=graph); then `url` is null.",
             "title": "Emailed",
             "type": "boolean"
           },
@@ -5770,9 +5778,16 @@
             "type": "string"
           },
           "url": {
-            "description": "Hand this to the person. It is shown only once.",
-            "title": "Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link, only when it could not be emailed (`emailed` false, MAIL_MODE=log): hand it to the person yourself; shown only once. Null when it was emailed: only the person gets it, so nobody else can open it first.",
+            "title": "Url"
           }
         },
         "required": [
@@ -6116,6 +6131,12 @@
             "minLength": 1,
             "title": "Password",
             "type": "string"
+          },
+          "remember_me": {
+            "default": false,
+            "description": "\"Keep me signed in on this device\": the token lasts 7 days (REMEMBER_ME_DAYS) instead of 8 hours. The frontend keeps it where it survives closing the browser only when this is ticked.",
+            "title": "Remember Me",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6328,7 +6349,7 @@
       "MemberInviteOut": {
         "properties": {
           "emailed": {
-            "description": "True when the link was also emailed to the person (MAIL_MODE=graph).",
+            "description": "True when the link was emailed to the person (MAIL_MODE=graph); then `url` is null.",
             "title": "Emailed",
             "type": "boolean"
           },
@@ -6338,9 +6359,16 @@
             "type": "string"
           },
           "url": {
-            "description": "Hand this to the person. It is shown only once.",
-            "title": "Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link, only when it could not be emailed (`emailed` false, MAIL_MODE=log): hand it to the person yourself; shown only once. Null when it was emailed: only the person gets it, so nobody else can open it first.",
+            "title": "Url"
           }
         },
         "required": [
@@ -11086,7 +11114,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only when `new_client.contact` was sent: hand `invite.url` to the person (shown once, no email is sent yet)."
+            "description": "Only when `new_client.contact` was sent: the contact's invite link is emailed to them (`invite.emailed`), or returned once in `invite.url` to hand over when no email can be sent."
           },
           "client_organisation": {
             "anyOf": [
@@ -11919,7 +11947,15 @@
       "ProjectInviteOut": {
         "properties": {
           "invite": {
-            "$ref": "#/components/schemas/MemberInviteOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberInviteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a new team member while Microsoft sign-in is on: they sign in with Microsoft (same email), no password link is made."
           },
           "kind": {
             "enum": [
@@ -20569,7 +20605,7 @@
         ]
       },
       "post": {
-        "description": "Creates the account without a password and returns its invite link (shown only once).",
+        "description": "Creates the account without a password. Its invite link is emailed to the person, or\nreturned once in `invite.url` when no email can be sent. Staff while Microsoft sign-in is on\nget no link (`invite` null): they sign in with Microsoft.",
         "operationId": "create_user_api_v1_admin_users_post",
         "requestBody": {
           "content": {
@@ -20791,7 +20827,7 @@
     },
     "/api/v1/admin/users/{user_id}/invite": {
       "post": {
-        "description": "A new link, for a person who lost theirs or forgot their password. The older link stops\nworking. The link is shown only once.",
+        "description": "A new link, for a person who lost theirs or forgot their password. The older link stops\nworking. Emailed, or shown once when no email can be sent. 409 `USE_MICROSOFT_SIGN_IN` for\nstaff while Microsoft sign-in is on and for accounts linked to Microsoft.",
         "operationId": "create_invite_api_v1_admin_users__user_id__invite_post",
         "parameters": [
           {
@@ -28397,7 +28433,7 @@
     },
     "/api/v1/projects/{project_id}/people/invite": {
       "post": {
-        "description": "Project leads and Managers: invite a new person. `team` = a new developer / PM joins\nthis project; `client` = a new contact of the project's client (external projects). Returns\nthe invite link once (no email yet); it works for 30 days. 409 EMAIL_TAKEN when the email\nalready has an account (add existing people with POST /members).",
+        "description": "Project leads and Managers: invite a new person. `team` = a new developer / PM joins\nthis project; `client` = a new contact of the project's client (external projects). The\ninvite link (30 days) is emailed to the person, or returned once in `invite.url` when no\nemail can be sent. A team member while Microsoft sign-in is on gets no link (`invite` null):\nthey sign in with Microsoft. 409 EMAIL_TAKEN when the email already has an account (add\nexisting people with POST /members).",
         "operationId": "invite_person_api_v1_projects__project_id__people_invite_post",
         "parameters": [
           {
@@ -28550,7 +28586,7 @@
         ]
       },
       "post": {
-        "description": "Resend: a new link for a team member or client contact who has not joined yet (409\nALREADY_JOINED otherwise). Older unused links stop working.",
+        "description": "Resend: a new link for a team member or client contact who has not joined yet (409\nALREADY_JOINED otherwise). Older unused links stop working. 409 USE_MICROSOFT_SIGN_IN for a\nteam member while Microsoft sign-in is on (they sign in with Microsoft).",
         "operationId": "resend_invite_api_v1_projects__project_id__people__user_id__invite_post",
         "parameters": [
           {

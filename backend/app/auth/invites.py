@@ -1,8 +1,13 @@
 """Invite links: a one-use link that lets a person set their own password.
 
-The administrator creates the account (no password yet) and passes the link on. The person opens
-it, chooses a password and the link is used up. The same link resets a forgotten password.
-Only a hash of the token is stored; the token itself is shown once, in the API response.
+The administrator creates the account (no password yet) and the link goes to the person. The
+person opens it, chooses a password and the link is used up. The same link resets a forgotten
+password. Only a hash of the token is stored; the token itself is emailed, or shown once in the
+API response when this installation cannot send email.
+
+Security review S2 (Mayank 14.12.2026): an inviter must not be able to open the link first and
+use the account. So the link is not returned once it was emailed (app.auth.emails), and with
+Microsoft sign-in on, staff accounts get no password link from anyone else at all.
 """
 
 import hashlib
@@ -13,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.permissions import is_client
 from app.auth.providers.entra import use_microsoft_sign_in
 from app.auth.security import hash_password
 from app.core.config import Settings
@@ -30,6 +36,15 @@ def invite_url(token: str, settings: Settings) -> str:
     return f"{settings.invite_base_url}/set-password#token={token}"
 
 
+def may_get_invite_link(user: User, settings: Settings) -> bool:
+    """Whether another person (administrator, PM) may make a password link for this account.
+    With Microsoft sign-in on, staff sign in with Microsoft only: a password link would let the
+    inviter set the password first and use the account until the person signs in with Microsoft.
+    Clients always use email + password. "Forgot password" (sent to the person's own mailbox) is
+    not affected."""
+    return is_client(user) or not settings.microsoft_sign_in
+
+
 async def issue_invite(
     session: AsyncSession,
     user: User,
@@ -42,6 +57,8 @@ async def issue_invite(
     `valid_for` is short."""
     if user.external_id is not None:
         raise use_microsoft_sign_in()  # signs in with Microsoft: never a password here
+    if created_by is not None and not may_get_invite_link(user, settings):
+        raise use_microsoft_sign_in()  # staff with Microsoft sign-in on (S2)
     now = datetime.now(UTC)
     await session.execute(
         update(UserInvite)
@@ -87,33 +104,40 @@ def expired_invite() -> AppError:
 
 
 async def _open_invite(
-    session: AsyncSession, invite: UserInvite | None, now: datetime
+    session: AsyncSession, invite: UserInvite | None, now: datetime, settings: Settings
 ) -> tuple[UserInvite, User]:
     if invite is None or invite.used_at is not None or invite.revoked_at is not None:
         raise invalid_invite()
     user = await session.get(User, invite.user_id)
     if user is None or not user.is_active or user.external_id is not None:
         raise invalid_invite()
+    if invite.created_by is not None and not may_get_invite_link(user, settings):
+        # A staff link someone else made before Microsoft sign-in was on (S2): no longer valid.
+        raise invalid_invite()
     if invite.expires_at <= now:
         raise expired_invite()
     return invite, user
 
 
-async def usable_invite(session: AsyncSession, token: str) -> tuple[UserInvite, User]:
+async def usable_invite(
+    session: AsyncSession, token: str, settings: Settings
+) -> tuple[UserInvite, User]:
     """The open link and its active account, or `invalid_invite` / `expired_invite`. Reads only."""
     invite = await session.scalar(
         select(UserInvite).where(UserInvite.token_hash == hash_token(token))
     )
-    return await _open_invite(session, invite, datetime.now(UTC))
+    return await _open_invite(session, invite, datetime.now(UTC), settings)
 
 
-async def accept_invite(session: AsyncSession, token: str, password: str) -> User:
+async def accept_invite(
+    session: AsyncSession, token: str, password: str, settings: Settings
+) -> User:
     """Set the password of the person the link belongs to and use the link up. Commits."""
     invite = await session.scalar(
         select(UserInvite).where(UserInvite.token_hash == hash_token(token)).with_for_update()
     )
     now = datetime.now(UTC)
-    invite, user = await _open_invite(session, invite, now)
+    invite, user = await _open_invite(session, invite, now, settings)
     user.password_hash = hash_password(password)
     user.failed_login_count = 0
     user.locked_until = None

@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useTaskStats } from '@/features/projects/taskStatsApi';
-import { emptyFilter, useProjectMembers, useProjectStatuses, useProjectTasks } from '@/features/tasks/tasksApi';
-import type { StatusCategory, Task, TaskPriority } from '@/features/tasks/tasksApi';
+import { useProjectMembers } from '@/features/tasks/tasksApi';
+import type { StatusCategory, TaskPriority } from '@/features/tasks/tasksApi';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { nextMilestone, useRoadmap } from '@/features/milestones/milestonesApi';
 import { useProjectContext } from './ProjectLayout';
 import { formatDate } from './projectUi';
+import { overviewFigures, useTaskStats } from './taskStatsApi';
 import highestIcon from './assets/priority-highest.svg';
 import highIcon from './assets/priority-high.svg';
 import mediumIcon from './assets/priority-medium.svg';
@@ -39,64 +39,36 @@ const BAR_AREA = 184;
 
 const colorOf = (name: string, category: StatusCategory) => NAME_COLOR[name.toLowerCase()] ?? CATEGORY_COLOR[category];
 
-function dueThisWeek(tasks: Task[]) {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
-  return tasks.filter((t) => {
-    if (!t.due_date || t.status.category === 'done') return false;
-    const d = new Date(`${t.due_date}T00:00:00`);
-    return d >= start && d < end;
-  }).length;
-}
-
 export function ProjectOverviewPage() {
   const { t } = usePrefs();
   const project = useProjectContext();
   const isPm = useAuth().user?.role === 'pm';
-  const { data, isPending, isError, refetch } = useProjectTasks(project.id, emptyFilter);
-  const { data: statuses } = useProjectStatuses(project.id);
+  const { data, isPending, isError, refetch } = useTaskStats(project.id);
   const { data: members } = useProjectMembers(project.id);
   const [showDone, setShowDone] = useState(false);
   const next = nextMilestone(useRoadmap(project.id).data);
   const overall = useTaskStats(project.id).data?.overall_progress;
 
+  // Every figure comes from the server's counts, so projects with more than 200 tasks stay exact.
   const stats = useMemo(() => {
-    const tasks = data?.items ?? [];
-    const total = data?.total ?? tasks.length;
-    const done = tasks.filter((t) => t.status.category === 'done').length;
-
-    // Workflow order from the project's statuses; any status seen on a task but missing from that list is appended.
-    const slices = new Map<string, { name: string; color: string; count: number }>();
+    if (!data) return null;
+    const f = overviewFigures(data);
     // Backlog tasks are not part of the status overview.
-    (statuses ?? [])
-      .filter((s) => s.category !== 'backlog')
-      .forEach((s) => slices.set(s.name, { name: s.name, color: colorOf(s.name, s.category), count: 0 }));
-    tasks.filter((t) => t.status.category !== 'backlog').forEach((t) => {
-      const s = slices.get(t.status.name) ?? { name: t.status.name, color: colorOf(t.status.name, t.status.category), count: 0 };
-      s.count += 1;
-      slices.set(t.status.name, s);
-    });
-
-    const blocked = tasks.filter((t) => t.status.category === 'blocked').length;
-    const byPriority = PRIORITIES.map((p) => ({ ...p, count: tasks.filter((t) => t.priority === p.key).length }));
+    const slices = data.by_status
+      .filter((b) => b.status.category !== 'backlog')
+      .map((b) => ({ name: b.status.name, color: colorOf(b.status.name, b.status.category as StatusCategory), count: b.count }));
+    const byPriority = PRIORITIES.map((p) => ({ ...p, count: f.byPriority.find((x) => x.key === p.key)?.count ?? 0 }));
     return {
-      total,
-      done,
-      open: total - done,
-      percent: total ? Math.round((done / total) * 100) : 0,
-      due: dueThisWeek(tasks),
-      slices: [...slices.values()],
-      statusTotal: [...slices.values()].reduce((n, s) => n + s.count, 0),
+      ...f,
+      slices,
+      statusTotal: slices.reduce((n, s) => n + s.count, 0),
       byPriority,
-      blocked,
       maxPriority: Math.max(5, ...byPriority.map((p) => p.count)),
     };
-  }, [data, statuses]);
+  }, [data]);
 
   if (isPending) return <LoadingState title="Loading overview" text="Fetching this project’s tasks." />;
-  if (isError)
+  if (isError || !stats)
     return <ErrorState title="We couldn’t load the overview" text="Check your connection and try again." onRetry={() => void refetch()} />;
 
   const metrics = [

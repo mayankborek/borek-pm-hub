@@ -8,6 +8,7 @@ import pytest
 
 from app.auth.permissions import (
     ADMIN_ONLY,
+    MANAGER_PAUSED_ACTIONS,
     NOT_FOR_LEADS,
     Action,
     Resource,
@@ -57,15 +58,50 @@ _STAFF_ACTIONS = [a for a in Action if a not in ADMIN_ONLY and a is not Action.C
 def test_manager_can_do_everything_except_administration_in_any_project(action: Action) -> None:
     # My tasks is off for Managers by default (role matrix, Administrator handoff appendix A);
     # the status board is the lead PM's own assessment (BE-03): Managers read it only; change
-    # requests are read and comment only (CR 7): no raising, no impact, no decision.
+    # requests are read and comment only (CR 7): no raising, no impact, no decision. Task
+    # changes are paused for Managers (Mayank 14.12.2026).
     not_for_managers = (
         Action.MY_TASKS,
         Action.STATUS_BOARD_EDIT,
         Action.CHANGE_REQUEST_SUBMIT,
         Action.CHANGE_REQUEST_DECIDE,
+        *MANAGER_PAUSED_ACTIONS,
     )
     expected = action not in not_for_managers
     assert can(make(GlobalRole.MANAGER), action, OUTSIDER) is expected
+
+
+@pytest.mark.parametrize("action", sorted(MANAGER_PAUSED_ACTIONS, key=lambda a: a.value))
+@pytest.mark.parametrize("resource", [OUTSIDER, MEMBER, LEAD], ids=["outsider", "member", "lead"])
+def test_manager_task_changes_are_paused_even_as_lead_and_with_a_switch_on(
+    action: Action, resource: Resource
+) -> None:
+    switched_on = Resource(
+        project_id=PROJECT_ID,
+        is_member=resource.is_member,
+        is_project_lead=resource.is_project_lead,
+        overrides=((action.value, True),),
+    )
+    manager = make(GlobalRole.MANAGER)
+    assert not can(manager, action, resource)
+    assert not can(manager, action, switched_on)
+
+
+def test_manager_pause_is_only_task_changes() -> None:
+    # Reading, comments, sprints, milestones and board columns stay with the Manager; other roles
+    # keep their task rights.
+    manager = make(GlobalRole.MANAGER)
+    for action in (
+        Action.TASK_VIEW,
+        Action.TASK_COMMENT,
+        Action.SPRINT_MANAGE,
+        Action.MILESTONE_MANAGE,
+        Action.STATUS_MANAGE,
+    ):
+        assert can(manager, action, OUTSIDER), action
+    assert all(a.value.startswith("task:") for a in MANAGER_PAUSED_ACTIONS)
+    for action in MANAGER_PAUSED_ACTIONS:
+        assert can(make(GlobalRole.PM), action, LEAD), action
 
 
 @pytest.mark.parametrize(

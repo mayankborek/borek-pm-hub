@@ -181,8 +181,16 @@ async def login(
     user.failed_login_count = 0
     user.locked_until = None
     await session.commit()
-    token, expires_in = create_access_token(user.id, settings, user.token_version)
-    security_event("login_succeeded", request, level=logging.INFO, user_id=user.id)
+    token, expires_in = create_access_token(
+        user.id, settings, user.token_version, remember_me=body.remember_me
+    )
+    security_event(
+        "login_succeeded",
+        request,
+        level=logging.INFO,
+        user_id=user.id,
+        remember_me=body.remember_me,
+    )
     return LoginOut(access_token=token, expires_in=expires_in, user=_to_user_out(user))
 
 
@@ -245,7 +253,7 @@ async def accept_invite_link(
     if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
     _check_rate_limit(request, settings)
-    user = await accept_invite(session, body.token, body.password)
+    user = await accept_invite(session, body.token, body.password, settings)
     return AcceptInviteOut(email=user.email)
 
 
@@ -264,7 +272,7 @@ async def invite_info(
     if not settings.password_sign_in:
         raise AppError(404, "NOT_FOUND", "Not found.")
     _check_rate_limit(request, settings)
-    invite, user = await usable_invite(session, body.token)
+    invite, user = await usable_invite(session, body.token, settings)
     inviter = await session.get(User, invite.created_by) if invite.created_by else None
     organisation = (
         await session.get(Organisation, user.organisation_id) if user.organisation_id else None
