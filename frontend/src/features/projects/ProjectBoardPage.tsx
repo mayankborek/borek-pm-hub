@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { paths } from '@/app/routes';
+import { useStaffPaths } from '@/app/staffPaths';
+import { usesPmScreens } from '@/features/auth/roles';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
@@ -42,6 +43,7 @@ interface Column {
 
 /** Board tab: one column per project status (Backlog-category tasks stay in the Backlog tab). */
 export function ProjectBoardPage() {
+  const sp = useStaffPaths();
   const { t: tr } = usePrefs();
   const project = useProjectContext();
   const { filter, applied, setFilter, clear } = useUrlFilter();
@@ -53,7 +55,7 @@ export function ProjectBoardPage() {
   const [dragTask, setDragTask] = useState<Task | null>(null);
   const [blocking, setBlocking] = useState<{ task: Task; col: Column } | null>(null);
   const { user } = useAuth();
-  const isPm = user?.role === 'pm';
+  const isPm = usesPmScreens(user?.role);
   const moveTask = useMoveTask();
   // Mirrors the backend: a PM moves any card, a developer only the tasks assigned to them.
   const canMove = (t: Task) => isPm || t.assignee?.id === user?.id;
@@ -226,7 +228,7 @@ export function ProjectBoardPage() {
                     <li key={t.id}>
                       <Link
                         className={`kcard${t.blocked_category ? ` bc-${t.blocked_category}` : ''}`}
-                        to={paths.task(t.id)}
+                        to={sp.task(t.id)}
                         aria-label={`${t.key} · ${t.title}`}
                         draggable={canMove(t)}
                         onDragStart={(e) => {

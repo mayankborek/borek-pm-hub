@@ -1,130 +1,151 @@
-import { Link } from 'react-router-dom';
-import { usePortalPaths } from './portalPaths';
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { longDate, paddedDate, shortDate } from './format';
+import { ErrorState, LoadingState } from '@/shared/ui/States';
+import { RoadmapChart } from '@/features/milestones/MilestonesPage';
+import type { Milestone, Roadmap, RoadmapPhase } from '@/features/milestones/milestonesApi';
+import '@/features/milestones/milestones.css';
+import { longDate, shortDate } from './format';
 import { useProjectContext } from './ClientProjectLayout';
-import { MILESTONE_BADGE, MILESTONE_STATUS } from './labels';
-import { Kpi, MilestoneCard } from './ui';
+import { MILESTONE_BADGE } from './labels';
+import { Kpi } from './ui';
 
+/** What GET /client/projects/{id}/roadmap returns: the PM's roadmap without owners, tasks, effort or notes. */
+interface ApiMilestone {
+  id: string;
+  code: string;
+  name: string;
+  due_date: string;
+  state: Milestone['state'];
+  progress: number | null;
+  phase_name: string | null;
+  deliverable: string | null;
+  completion_criteria: string | null;
+  completed_on: string | null;
+  original_due_date: string | null;
+  requested_date: string | null;
+}
+interface ApiPhase extends Omit<RoadmapPhase, 'milestones'> {
+  milestones: ApiMilestone[];
+}
+interface ApiRoadmap {
+  today: string;
+  range_start: string | null;
+  range_end: string | null;
+  overall_progress: number | null;
+  phases: ApiPhase[];
+  unphased_milestones: ApiMilestone[];
+}
+
+/** The same shape the PM's roadmap uses, so the PM's components draw it. Edit-only fields are neutral. */
+const asMilestone = (m: ApiMilestone, phaseId: string | null): Milestone => ({
+  id: m.id,
+  phase_id: phaseId,
+  code: m.code,
+  name: m.name,
+  due_date: m.due_date,
+  state: m.state,
+  done: m.state === 'done',
+  progress: m.progress,
+  owner: null,
+  at_risk: m.state === 'at_risk',
+  client_visible: true,
+  deliverable: m.deliverable,
+  version: 0,
+});
+
+/** Milestones tab: the PM's roadmap view, read only. A change the PM makes shows here on the next page load. */
 export function ClientMilestonesPage() {
-  const pp = usePortalPaths();
-  const { project, today } = useProjectContext();
+  const { project } = useProjectContext();
   const { t, lang } = usePrefs();
+  const [open, setOpen] = useState<string | null>(null);
+  const roadmap = useQuery({
+    queryKey: ['client', 'roadmap', project.id],
+    queryFn: () => api<ApiRoadmap>(`/client/projects/${project.id}/roadmap`),
+    refetchOnMount: 'always',
+  });
 
-  const milestones = [...project.milestones].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  const manager = project.publishedBy;
-  const startIso = project.startDate ?? today;
-  const dueIso = project.dueDate ?? today;
+  if (roadmap.isPending) return <LoadingState title={t('Loading roadmap')} text={t('Fetching phases and milestones.')} />;
+  if (roadmap.isError) return <ErrorState title={t('We couldn’t load the roadmap')} text={t('Check your connection and try again.')} onRetry={() => void roadmap.refetch()} />;
 
-  const DAY = 86_400_000;
-  const day = (iso: string) => Date.parse(iso + 'T00:00:00Z') / DAY;
-  const start = Math.min(day(startIso), day(today), ...milestones.map((m) => day(m.dueDate)));
-  const end = Math.max(day(dueIso), day(today), ...milestones.map((m) => day(m.requestedDate ?? m.dueDate)));
-  const span = Math.max(end - start, 1);
-  const pct = (iso: string) => `${((day(iso) - start) / span) * 100}%`;
-  const todayShare = (day(today) - start) / span;
-  const todayEdge = todayShare > 0.85 ? 'cp-end' : todayShare < 0.1 ? 'cp-begin' : undefined;
-  const ticks = Array.from({ length: 5 }, (_, i) => new Date((start + (span * i) / 4) * DAY).toISOString().slice(0, 10));
-  const range = `${shortDate(lang, new Date(start * DAY).toISOString().slice(0, 10))}–${longDate(lang, new Date(end * DAY).toISOString().slice(0, 10))}`;
-
+  const api_ = roadmap.data;
+  const r: Roadmap = {
+    today: api_.today,
+    range_start: api_.range_start,
+    range_end: api_.range_end,
+    overall_progress: api_.overall_progress,
+    phases: api_.phases.map((p) => ({ ...p, milestones: p.milestones.map((m) => asMilestone(m, p.id)) })),
+    unphased_milestones: api_.unphased_milestones.map((m) => asMilestone(m, null)),
+  };
+  const all = [...api_.phases.flatMap((p) => p.milestones), ...api_.unphased_milestones];
+  const shown = all.find((m) => m.id === open);
   const openCrs = project.changeRequests.filter((c) => c.status === 'pending' || c.status === 'in_review');
   const awaiting = project.changeRequests.filter((c) => c.status === 'in_review').length;
-  const cardMeta = (m: (typeof milestones)[number]) => {
-    const n = m.progress ?? 0;
-    if (m.state === 'revised' && m.requestedDate) {
-      return t('Published revision: {from} → {to} · {n}%', { from: shortDate(lang, m.dueDate), to: longDate(lang, m.requestedDate), n });
-    }
-    return t('Baseline {from} · Proposed {to} · {n}%', { from: longDate(lang, m.dueDate), to: longDate(lang, m.requestedDate ?? m.dueDate), n });
-  };
+  const range = r.range_start && r.range_end ? ` · ${shortDate(lang, r.range_start)}–${longDate(lang, r.range_end)}` : '';
 
   return (
     <>
-    <section className="cp-card cp-rm" aria-label={t('Project roadmap')}>
-      <h2>{t('Project roadmap')}</h2>
-      <p>{t('Project phases and delivery milestones · {range}', { range })}</p>
-      <div className="cp-gantt">
-        <div className="cp-g-axis">
-          {ticks.map((d, i) => (
-            <span key={d} className={`cp-t${i}`} style={{ left: pct(d), transform: i === 0 ? 'none' : i === ticks.length - 1 ? 'translateX(-100%)' : undefined }}>{shortDate(lang, d)}</span>
-          ))}
-        </div>
-        {!milestones.length && <p className="cp-small" style={{ margin: '24px 0' }}>{t('No phases or milestones yet.')}</p>}
-        <div className="cp-g-body">
-          <div className="cp-g-ov">
-            {ticks.map((d) => <i key={d} className="cp-g-grid" style={{ left: pct(d) }} />)}
-            <div className="cp-g-today" style={{ left: pct(today) }}><em className={todayEdge}>{t('Today · {date}', { date: shortDate(lang, today) })}</em></div>
+      <section className="ms" aria-label={t('Project roadmap')}>
+        <header className="ms-head">
+          <div>
+            <h2>{t('Project roadmap')}</h2>
+            <p>{t('Project phases and delivery milestones')}{range}</p>
           </div>
-          {milestones.map((m, i) => {
-            const status = MILESTONE_STATUS[m.state];
-            const from = i === 0 ? startIso : milestones[i - 1].dueDate;
-            const reached = m.state === 'done';
-            const left = day(from) - start;
-            const width = Math.max(day(m.dueDate) - day(from), 1);
-            const showCr = !!m.changeRequestRef && (m.state === 'late' || m.state === 'revised' || m.state === 'in_progress');
-            const bad = m.state === 'late' || m.state === 'revised';
-            return (
-              <div className="cp-g-row" key={m.id}>
-                <div className="cp-g-label">
-                  <b>{m.name}</b>
-                  <span className={bad ? 'cp-bad' : undefined}>{shortDate(lang, m.dueDate)} · {t(status.label)}</span>
-                  {m.requestedDate && <span>{t('New date requested: {date}', { date: longDate(lang, m.requestedDate) })}</span>}
-                  {showCr && <Link to={pp.changeRequests(project.id)}>{t('See the change request ({ref})', { ref: m.changeRequestRef ?? '' })}</Link>}
-                </div>
-                <div className="cp-g-track">
-                  <div className="cp-g-bar" style={{ left: `${(left / span) * 100}%`, width: `${(width / span) * 100}%` }}>
-                    <i style={{ width: `${m.progress ?? 0}%` }} />
-                  </div>
-                  <span className={`cp-g-dia${reached ? ' cp-on' : ''}`} style={{ left: pct(m.dueDate) }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <div className="cp-g-legend">
-          <span><i className="cp-sq" />{t('Completed share')}</span>
-          <span><i className="cp-sq cp-rest" />{t('Remaining work')}</span>
-          <span><i className="cp-dm cp-on" />{t('Milestone reached')}</span>
-          <span><i className="cp-dm" />{t('Milestone ahead')}</span>
-          <span><i className="cp-tl" />{t('Today')}</span>
-        </div>
-        <p className="cp-g-foot">{t('Phase bars show duration. Diamonds mark milestone due dates.')}</p>
-      </div>
-      <p className="cp-small" style={{ marginTop: 12 }}>
-        {manager
-          ? t('Where your project stands, in date order · shared by {name}, {role}', { name: manager.name, role: t(manager.role) })
-          : t('Where your project stands, in date order')}
-      </p>
-    </section>
-
-    {!!milestones.length && (
-      <section aria-label={t('Milestones')}>
-        <div className="cp-mcards">
-          {milestones.map((m) => (
-            <MilestoneCard
-              key={m.id}
-              code={m.code}
-              name={m.name}
-              tone={MILESTONE_BADGE[m.state].tone}
-              badge={t(MILESTONE_BADGE[m.state].label)}
-              meta={cardMeta(m)}
-              progress={m.progress ?? 0}
-            />
-          ))}
-        </div>
-        <div className="cp-mcards">
-          <Kpi
-            label={t('Open change requests')}
-            value={openCrs.length}
-            hint={t('{n} awaiting a published decision', { n: awaiting })}
-          />
-        </div>
-        {project.publishedOn && manager && (
-          <p className="cp-small" style={{ marginTop: 12 }}>
-            {t('Published {date} · {name}, {role}', { date: paddedDate(lang, project.publishedOn), name: manager.name, role: t(manager.role) })}
-          </p>
-        )}
+        </header>
+        <RoadmapChart
+          r={r}
+          onOpen={setOpen}
+          openLabel="Open milestone {name}"
+          note={t('Phase bars show duration. Diamonds mark milestone due dates.')}
+        />
       </section>
-    )}
+      <div className="cp-mcards">
+        <Kpi label={t('Open change requests')} value={openCrs.length} hint={t('{n} awaiting a published decision', { n: awaiting })} />
+      </div>
+      {shown && <MilestoneInfo milestone={shown} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+/** One milestone, read only: title, phase, dates, status, deliverable and completion criteria. */
+function MilestoneInfo({ milestone: m, onClose }: { milestone: ApiMilestone; onClose: () => void }) {
+  const { t, lang } = usePrefs();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const rows: [string, string][] = [
+    [t('Reference'), m.code],
+    [t('Phase'), m.phase_name ?? t('Not in a phase')],
+    [t('Status'), t(MILESTONE_BADGE[m.state].label)],
+    [t('Due date'), longDate(lang, m.due_date)],
+    ...(m.original_due_date ? [[t('Original date'), longDate(lang, m.original_due_date)] as [string, string]] : []),
+    ...(m.requested_date ? [[t('New date requested'), longDate(lang, m.requested_date)] as [string, string]] : []),
+    ...(m.completed_on ? [[t('Reached on'), longDate(lang, m.completed_on)] as [string, string]] : []),
+    [t('Completed share'), m.progress === null ? '–' : `${m.progress}%`],
+    [t('Deliverable'), m.deliverable ?? '–'],
+    [t('Completion criteria'), m.completion_criteria ?? '–'],
+  ];
+  return (
+    <div className="ms-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ms-dialog" role="dialog" aria-modal="true" aria-labelledby="ms-info">
+        <header>
+          <h3 id="ms-info">{m.name}</h3>
+          <button type="button" aria-label={t('Close')} onClick={onClose}>×</button>
+        </header>
+        <dl className="ms-info">
+          {rows.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <footer><button type="button" className="btn secondary" onClick={onClose}>{t('Close')}</button></footer>
+      </div>
+    </div>
   );
 }

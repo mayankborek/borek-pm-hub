@@ -16,7 +16,7 @@ from app.organisations.models import Organisation
 from app.projects.models import Project, ProjectMember
 from app.tasks.models import Task
 from app.users.models import User
-from tests.conftest import make_project, make_task, make_user
+from tests.conftest import make_project, make_task, make_user, name_contact
 from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
@@ -60,6 +60,7 @@ async def world(session: AsyncSession) -> World:
     session.add(
         ProjectMember(project_id=w.project.id, user_id=w.dev.id, project_role=ProjectRole.DEVELOPER)
     )
+    await name_contact(session, w.project, w.contact)
     await session.flush()
     return w
 
@@ -525,6 +526,7 @@ async def test_client_roadmap_shows_only_visible_phases_and_milestones(
         "end_date",
         "status",
         "progress",
+        "is_late",
         "milestones",
     }
     assert [m["name"] for m in roadmap["phases"][0]["milestones"]] == ["Design approved"]
@@ -537,6 +539,9 @@ async def test_client_roadmap_shows_only_visible_phases_and_milestones(
         "due_date",
         "state",
         "progress",
+        "phase_name",
+        "deliverable",
+        "completion_criteria",
         "completed_on",
         "original_due_date",
         "requested_date",
@@ -594,10 +599,10 @@ async def test_progress_is_not_available_rather_than_zero(
     assert empty_phase["progress"] is None
 
 
-async def test_client_roadmap_ignores_task_progress(
+async def test_client_roadmap_uses_the_same_numbers_as_the_pm(
     client: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
-    """Developers' task changes stay internal: no task-based % or state for the client."""
+    """CR 9: the same state and % as the PM sees; the tasks behind them are never sent."""
     m = await milestone(client, world, "Ship", 20, client_visible=True)
     await link(
         session, await make_task(session, world.project, world.pm.id, status="Done"), m["id"]
@@ -613,5 +618,6 @@ async def test_client_roadmap_ignores_task_progress(
 
     assert (internal["state"], internal["progress"]) == ("in_progress", 50)
     client_m = shown["unphased_milestones"][0]
-    assert (client_m["state"], client_m["progress"]) == ("planned", None)
-    assert shown["phases"][0]["progress"] is None
+    assert (client_m["state"], client_m["progress"]) == ("in_progress", 50)
+    assert "tasks" not in str(shown) and "Done" not in str(shown)
+    assert shown["phases"][0]["progress"] == 0  # nothing reached yet, as the PM sees it

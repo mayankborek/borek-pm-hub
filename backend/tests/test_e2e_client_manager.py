@@ -16,7 +16,7 @@ from app.common.enums import GlobalRole, ProjectRole
 from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
-from tests.conftest import make_project, make_task, make_user
+from tests.conftest import make_project, make_task, make_user, name_contact
 from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
@@ -66,6 +66,8 @@ async def world(session: AsyncSession) -> World:
     for project, org in ((w.project, acme), (w.globex, globex)):
         project.project_type = "external"
         project.client_organisation_id = org.id
+    await name_contact(session, w.project, w.contact)
+    await name_contact(session, w.globex, w.stranger)
     session.add_all(
         [
             ProjectMember(
@@ -161,7 +163,8 @@ async def test_client_workflow_from_first_sign_in_to_a_decided_change_request(
     # Dashboard and overview show the same published values.
     portal = await ok(client, c, "GET", "/client/portal")
     card = portal["projects"][0]
-    assert (card["health"], card["progress"]) == ("on_track", 40)
+    # health from the report; progress is the project's own (one open task, no milestones: 0%)
+    assert (card["health"], card["progress"]) == ("on_track", 0)
     assert portal["kpis"]["awaiting_input"] == 1 and portal["kpis"]["shared_reports"] == 1
     assert [m["name"] for m in portal["upcoming_milestones"]] == ["Design approved"]
     overview = await ok(client, c, "GET", f"/client/projects/{world.project.id}")
@@ -306,6 +309,8 @@ async def test_manager_workflow_portfolio_overview_team_and_reports(
         due_date=TODAY - timedelta(days=1),
     )
     await make_task(session, world.project, world.pm.id)  # unassigned
+    for project in (world.project, world.globex, world.internal):
+        project.status = "active"  # Active projects counts status 'active' only (BF-AT-10)
     await session.commit()
 
     dashboard = await ok(client, m, "GET", "/manager/dashboard")

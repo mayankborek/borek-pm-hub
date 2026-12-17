@@ -17,7 +17,7 @@ from app.notifications.events import milestones_running_late
 from app.organisations.models import Organisation
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
-from tests.conftest import make_project, make_user, status_by_name
+from tests.conftest import make_project, make_user, name_contact, status_by_name
 from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
@@ -78,6 +78,7 @@ async def world(session: AsyncSession) -> World:
     w.project.project_type = "external"
     w.project.client_organisation_id = org.id
     w.project.status = "active"
+    await name_contact(session, w.project, w.contact)
     session.add(
         ProjectMember(project_id=w.project.id, user_id=w.dev.id, project_role=ProjectRole.DEVELOPER)
     )

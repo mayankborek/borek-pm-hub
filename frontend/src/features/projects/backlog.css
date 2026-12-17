@@ -156,3 +156,6 @@
 .dv-app .bl2 .sheet.backlog .pager { margin-top: 9px; height: 44px; }
 .dv-app .bl2 .pager button.arrow { font-size: 16px; }
 .dv-app .bl2 .pager button[aria-current] { background: none; }
+
+.bl2 .bl-toolbar { display: flex; justify-content: flex-end; }
+.bl2 .bl-toolbar .btn.secondary { width: auto; min-width: 148px; padding: 0 16px; }

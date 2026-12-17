@@ -38,6 +38,7 @@ export interface PortfolioProject {
   target_end_date: string | null;
   client_organisation: { id: string; name: string } | null;
   rag: 'green' | 'amber' | 'red' | null;
+  overall_progress: number | null;
   progress: { percent: number } | null;
   next_milestone: { name: string } | null;
 }

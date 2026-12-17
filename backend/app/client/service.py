@@ -1,8 +1,8 @@
 """Client portal data. One rule decides what a client sees (`_visible`): the external, not archived
-projects of the client's own organisation. Only what the PM publishes reaches the client: project
-progress comes from published status reports and milestone progress is never task-based here, so
-developers' day-to-day task changes stay internal. Tasks, effort, activity, drafts and money
-never leave this module."""
+projects of the client's own organisation (decision 16.12.2026: organisation-wide, no per-project
+assignment). Reports and milestones reach the client only when the PM publishes or marks them
+visible. Progress numbers use the same calculations as the PM's views (CR 8, 9), but only the
+numbers are sent: tasks, assignees, effort, notes, drafts and money never leave this module."""
 
 import uuid
 from collections import Counter
@@ -41,6 +41,7 @@ from app.client.schemas import (
     ClientUpdateOut,
     LatestUpdate,
     NextMilestone,
+    ProgressPointOut,
     PublishedBy,
 )
 from app.common.enums import (
@@ -87,6 +88,9 @@ def _visible(user: User) -> ColumnElement[bool]:
     )
 
 
+client_visible_projects = _visible
+
+
 def _published() -> ColumnElement[bool]:
     return and_(
         StatusReport.state == ReportState.PUBLISHED.value, StatusReport.archived_at.is_(None)
@@ -128,10 +132,11 @@ async def _visible_milestones(
 ) -> list[MilestoneOut]:
     """Milestones marked visible to the client, by due date."""
     shown = [m for m in await roadmap.active_milestones(session, project_ids) if m.client_visible]
-    return await roadmap.milestones_out(session, shown, for_client=True)
+    return await roadmap.milestones_out(session, shown)
 
 
-def _client_milestone(m: MilestoneOut) -> ClientMilestoneOut:
+def _client_milestone(m: MilestoneOut, phase_name: str | None = None) -> ClientMilestoneOut:
+    """No owner, notes, linked tasks or effort: only what the client may read."""
     return ClientMilestoneOut(
         id=m.id,
         code=m.code,
@@ -139,6 +144,9 @@ def _client_milestone(m: MilestoneOut) -> ClientMilestoneOut:
         due_date=m.due_date,
         state=m.state,
         progress=m.progress,
+        phase_name=phase_name,
+        deliverable=m.deliverable,
+        completion_criteria=m.completion_criteria,
         completed_on=m.completed_at.date() if m.completed_at else None,
         original_due_date=m.original_due_date,
         requested_date=m.requested_date,
@@ -271,6 +279,8 @@ async def _projects_out(
     awaiting = await requirements.awaiting_answer_by_project(session, [p.id for p in projects])
     out = []
     for p in projects:
+        progress = await roadmap.project_progress(session, p.id)
+        last_milestone = max((m.due_date for m in milestones if m.project_id == p.id), default=None)
         latest = newest.get(p.id)
         publisher = publishers.get(latest.published_by) if latest and latest.published_by else None
         shared = with_progress.get(p.id)
@@ -286,7 +296,8 @@ async def _projects_out(
                 start_date=p.start_date,
                 due_date=p.target_end_date,
                 health=HEALTH_OF_RAG[latest.rag] if latest else None,
-                progress=shared.progress_percent if shared else None,
+                progress=progress,
+                target_date=last_milestone or p.target_end_date,
                 progress_published_on=shared.report_date if shared else None,
                 published_on=latest.report_date if latest else None,
                 published_by=(
@@ -345,7 +356,7 @@ async def portal(session: AsyncSession, user: User) -> ClientPortalOut:
         ),
         projects=items,
         kpis=ClientKpis(
-            active_projects=sum(1 for p in projects if p.status not in CLOSED_PROJECT_STATUSES),
+            active_projects=sum(1 for p in projects if p.status == ProjectStatus.ACTIVE.value),
             awaiting_input=await requirements.awaiting_answer_count(
                 session, [p.id for p in projects]
             ),
@@ -453,6 +464,10 @@ async def project_detail(
         contacts=await contacts(session, project),
         reports=[_brief(r) for r in reports],
         milestones=[_client_milestone(m) for m in milestones],
+        progress_trend=[
+            ProgressPointOut(week_end=pt.week_end, percent=pt.percent)
+            for pt in await roadmap.progress_trend(session, project)
+        ],
         activity=await _events(session, reports, {project.id: project.name}),
         change_requests=[
             ClientChangeRequestBrief(
@@ -470,7 +485,7 @@ async def project_roadmap(
     phase is shown outside any phase. A phase's status and completed share count all of its
     milestones (a summary; hidden milestones themselves never appear)."""
     project = await get_project(session, user, project_id)
-    full = await roadmap.build_roadmap(session, project.id, for_client=True)
+    full = await roadmap.build_roadmap(session, project.id)
     phases = [(phase, out) for phase, out, _ in full.phases if phase.client_visible]
     shown_phase_ids = {phase.id for phase, _ in phases}
     visible = [m for m in full.milestones if m.client_visible]
@@ -483,6 +498,7 @@ async def project_roadmap(
         today=roadmap.today(),
         range_start=start,
         range_end=end,
+        overall_progress=await roadmap.project_progress(session, project.id),
         phases=[
             ClientPhaseOut(
                 id=out.id,
@@ -491,7 +507,10 @@ async def project_roadmap(
                 end_date=out.end_date,
                 status=out.status,
                 progress=out.progress,
-                milestones=[_client_milestone(m) for m in visible if m.phase_id == phase.id],
+                is_late=out.is_late,
+                milestones=[
+                    _client_milestone(m, out.name) for m in visible if m.phase_id == phase.id
+                ],
             )
             for phase, out in phases
         ],

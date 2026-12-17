@@ -22,6 +22,9 @@ from app.picklists.router import router as picklists_router
 from app.portfolio.router import router as portfolio_router
 from app.portfolio_health.router import portfolio_router as portfolio_health_list_router
 from app.portfolio_health.router import router as portfolio_health_router
+from app.preprojects.router import offers_router as offers_router
+from app.preprojects.router import project_offer_router as project_offer_router
+from app.preprojects.router import router as pre_projects_router
 from app.project_reports.router import router as project_reports_router
 from app.projects.router import router as projects_router
 from app.registers.router import router as registers_router
@@ -36,6 +39,9 @@ from app.users.router import router as users_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
+api_router.include_router(pre_projects_router)
+api_router.include_router(offers_router)
+api_router.include_router(project_offer_router)
 api_router.include_router(projects_router)
 api_router.include_router(tasks_router)
 api_router.include_router(details_router)

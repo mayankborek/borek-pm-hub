@@ -77,7 +77,7 @@ export function ManagerOverviewPage() {
     <div className="mo">
       <section className="mo-stats">
         <article className="mo-card mo-stat"><p>{t('Open tasks')}</p><strong>{stats.open}</strong><p>{t('{n} due this week', { n: stats.due })}</p></article>
-        <article className="mo-card mo-stat"><p>{t('Progress')}</p><strong>{stats.percent}%</strong><p>{t('{done} of {total} tasks complete', { done: stats.done, total: stats.total })}</p></article>
+        <article className="mo-card mo-stat"><p>{t('Overall progress')}</p><strong>{stats.overall === null ? '–' : `${stats.overall}%`}</strong><p>{stats.overall === null ? t('No progress to show yet') : t('{done} of {total} tasks complete', { done: stats.done, total: stats.total })}</p></article>
         <article className="mo-card mo-stat"><p className="mo-done">{t('Completed')}</p><strong>{stats.done}</strong><p>{t('Completed tasks')}</p></article>
         <article className="mo-card mo-stat"><p>{t('Team members')}</p><strong>{teamSize}</strong></article>
       </section>

@@ -216,6 +216,10 @@ export async function publicApi<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** React Query `retry` that never repeats a 4xx (403/404 will not change): the page shows the answer at once. */
+export const retryUnlessClientError = (count: number, err: unknown) =>
+  !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 1;
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');

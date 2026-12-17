@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { paths } from '@/app/routes';
+import { useStaffPaths } from '@/app/staffPaths';
+import { usesPmScreens } from '@/features/auth/roles';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { QuickCreateTask } from '@/features/tasks/QuickCreateTask';
@@ -8,8 +9,10 @@ import { Avatar, PRIORITY_LABEL, TaskFilters } from '@/features/tasks/TaskParts'
 import { Avatar as DevAvatar } from '@/features/developer/devUi';
 import { PRIORITY_OPTIONS } from '@/features/tasks/PrioritySelect';
 import { isFiltered, useUrlFilter } from '@/features/tasks/useUrlFilter';
-import { useMoveTask, useProjectMembers, useProjectStatuses, useProjectTasks, type AssignableUser, type Task } from '@/features/tasks/tasksApi';
+import { useDeleteTask, useMoveTask, useProjectMembers, useProjectStatuses, useProjectTasks, type AssignableUser, type Task } from '@/features/tasks/tasksApi';
 import { describeApiError } from '@/shared/api/client';
+import { EXPORT_FORMATS, exportFilter, exportTasks, type ExportFormat } from '@/features/tasks/jiraApi';
+import { JiraImportDialog } from '@/features/tasks/JiraImportDialog';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useToast } from '@/shared/ui/Toast';
 import { MemberPicker, initialsOf } from './MemberPicker';
@@ -22,6 +25,7 @@ const PER_PAGE = 10;
 
 /** One task table of the Backlog tab (borek-flow-backlog.html): Task, Status, Due date, Priority, Assignee. */
 function TaskTable({ tasks, label, actions = [], empty }: { tasks: Task[]; label: string; actions?: { text: string; onClick: (t: Task) => void; busy?: string; disabled?: boolean }[]; empty?: string }) {
+  const sp = useStaffPaths();
   const { t: tr } = usePrefs();
   return (
     <div className="scroll">
@@ -48,7 +52,7 @@ function TaskTable({ tasks, label, actions = [], empty }: { tasks: Task[]; label
             const pri = PRIORITY_OPTIONS.find((o) => o.value === k.priority) ?? PRIORITY_OPTIONS[2];
             return (
               <tr key={k.id}>
-                <th scope="row"><Link to={paths.task(k.id)}>{k.key} · {k.title}</Link></th>
+                <th scope="row"><Link to={sp.task(k.id)}>{k.key} · {k.title}</Link></th>
                 <td className={`cat-${k.status.category} st-${k.status.name.toLowerCase().replace(/\s+/g, '-')}`}>{tr(k.status.name)}</td>
                 <td>{k.due_date ? <time dateTime={k.due_date}>{formatDate(k.due_date, !!empty)}</time> : '—'}</td>
                 <td className={`pr-${k.priority}`}><span className="pri"><img src={pri.icon} alt="" width={16} height={16} />{tr(PRIORITY_LABEL[k.priority])}</span></td>
@@ -97,7 +101,7 @@ export function ProjectListPage() {
   const [creating, setCreating] = useState(false);
   const [page, setPage] = useState(1);
   const { user } = useAuth();
-  const isPm = user?.role === 'pm';
+  const isPm = usesPmScreens(user?.role);
   const dev = !isPm;
   const [backlogPage, setBacklogPage] = useState(1);
   const url = useUrlFilter();
@@ -113,6 +117,10 @@ export function ProjectListPage() {
   const { t: tr } = usePrefs();
   const toast = useToast();
   const moveTask = useMoveTask();
+  const deleteTask = useDeleteTask();
+  const [importing, setImporting] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const pages = Math.max(1, Math.ceil(board.length / PER_PAGE));
   const current = Math.min(page, pages);
@@ -143,6 +151,21 @@ export function ProjectListPage() {
   const moveToBoard = (task: Task) =>
     moveTo(task, target, '{key} moved to the Board.', 'This project has no Board status to move the task to.', 'Could not move the task to the Board.');
   const busy = moveTask.isPending ? moveTask.variables?.task.id : undefined;
+  const removeTask = (task: Task) => {
+    if (!window.confirm(tr('Delete {key} · {title}?', { key: task.key, title: task.title }))) return;
+    deleteTask.mutate(task.id, {
+      onSuccess: () => toast.success(tr('{key} deleted.', { key: task.key })),
+      onError: (e) => toast.error(describeApiError(e, tr('Could not delete the task.'))),
+    });
+  };
+  // Exports what the two sheets show: this project's tasks with the filters that are on.
+  const runExport = (format: ExportFormat) => {
+    setMenu(false);
+    setExporting(true);
+    exportTasks({ project_id: project.id, filter: exportFilter(applied), format })
+      .catch((e) => toast.error(describeApiError(e, tr('Could not export tasks.'))))
+      .finally(() => setExporting(false));
+  };
 
   if (isPending) return <LoadingState title="Loading tasks" text="Fetching this project’s tasks." />;
   if (isError) return <ErrorState title="We couldn’t load tasks" text="Check your connection and try again." onRetry={() => void refetch()} />;
@@ -154,6 +177,35 @@ export function ProjectListPage() {
 
   return (
     <div className="task-list-page bl2">
+      {isPm && (
+        <div className="bl-toolbar">
+          <div className="export-menu">
+            <button
+              type="button"
+              className="btn secondary"
+              aria-haspopup="menu"
+              aria-expanded={menu}
+              disabled={exporting}
+              onClick={() => setMenu((o) => !o)}
+              onKeyDown={(e) => e.key === 'Escape' && setMenu(false)}
+            >
+              {tr(exporting ? 'Exporting…' : 'Import / Export')} ▾
+            </button>
+            {menu && (
+              <ul className="export-list" role="menu">
+                <li role="none">
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setImporting(true); }}>{tr('Import from XLSX or CSV')}</button>
+                </li>
+                {EXPORT_FORMATS.map((f) => (
+                  <li key={f} role="none">
+                    <button type="button" role="menuitem" disabled={data.items.length === 0} onClick={() => runExport(f)}>{tr('Export as {format}', { format: f.toUpperCase() })}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
       <TaskFilters
         filter={mine(filter)}
         assigneeChip={dev && user && mine(filter).assigneeId === user.id ? (
@@ -174,7 +226,7 @@ export function ProjectListPage() {
         {board.length === 0 && !dev ? (
           <p className="sheet-empty">{tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')}</p>
         ) : (
-          <TaskTable tasks={shown} label={tr('Board')} empty={dev ? tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.') : undefined} actions={isPm ? [{ text: tr('Move to Backlog'), onClick: moveToBacklog, busy }] : []} />
+          <TaskTable tasks={shown} label={tr('Board')} empty={dev ? tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.') : undefined} actions={isPm ? [{ text: tr('Move to Backlog'), onClick: moveToBacklog, busy }, { text: tr('Delete'), onClick: removeTask }] : []} />
         )}
         <SheetPager label={tr('Pagination')} page={current} total={board.length} size={PER_PAGE} dev={dev} onPage={setPage} />
       </section>
@@ -183,13 +235,14 @@ export function ProjectListPage() {
         {backlog.length === 0 && !dev ? (
           <p className="sheet-empty">{tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.')}</p>
         ) : (
-          <TaskTable tasks={backlogShown} label={tr('Backlog')} empty={dev ? tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.') : undefined} actions={isPm ? [{ text: tr('Move to Board'), onClick: moveToBoard, busy }] : []} />
+          <TaskTable tasks={backlogShown} label={tr('Backlog')} empty={dev ? tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.') : undefined} actions={isPm ? [{ text: tr('Move to Board'), onClick: moveToBoard, busy }, { text: tr('Delete'), onClick: removeTask }] : []} />
         )}
         <button type="button" className="create-task" onClick={() => setCreating(true)}>
           <span aria-hidden="true">＋</span> {tr('Create task')}
         </button>
         {dev && <SheetPager label={tr('Backlog pages')} page={backlogCurrent} total={backlog.length} size={PER_PAGE} dev onPage={setBacklogPage} />}
       </section>
+      {importing && <JiraImportDialog projects={[project]} defaultProjectId={project.id} onClose={() => setImporting(false)} />}
       {creating && <QuickCreateTask projectId={project.id} statuses={statuses} onClose={() => setCreating(false)} />}
     </div>
   );

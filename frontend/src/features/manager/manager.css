@@ -95,3 +95,27 @@
 
 .mg-head .cp-section-title{margin-top:0;font-size:var(--fs-20);line-height:26px}
 .mg-head .cp-section-sub{margin-top:4px;font-size:var(--fs-13);line-height:18px}
+
+/* PM screens (Backlog, Board, Reports, tasks) inside the Manager shell: the project header above is the
+   shell's own, so the page keeps the PM layout without its side padding and takes the height left under it. */
+.mgr-pm .project-page { padding: 12px 0 24px; height: auto; min-height: 0; }
+.mgr-pm .project-page:has(.kanban) { height: calc(var(--page-h) - 170px); min-height: 480px; }
+
+/* The Manager shell restyles buttons and fields for its own screens; the PM screens keep the PM look. */
+.am.am-slate.am-client .shell.pm.mgr-pm :is(.btn, .input) { border-radius: var(--pm-r-ctl, 6px); }
+.am.am-slate.am-client .shell.pm.mgr-pm :is(.tdx-title, .textarea, .kpick-btn) { border-radius: 0; }
+.am.am-slate.am-client .shell.pm.mgr-pm .kcard { border-radius: 8px; }
+.am.am-slate.am-client .shell.pm.mgr-pm a.rep-open { color: var(--link); }
+.am.am-slate.am-client .shell.pm.mgr-pm .td-dialog select, .am.am-slate.am-client .shell.pm.mgr-pm select.select { color: inherit; }
+.am.am-slate.am-client .shell.pm.mgr-pm .btn { font: 500 var(--fs-14) Inter, sans-serif; }
+.am.am-slate.am-client .shell.pm.mgr-pm :is(.rep, .rep-modal) .btn:not(.secondary) { border: 0; background: var(--btn-primary); color: #fff; padding: 0 16px; }
+.am.am-slate.am-client .shell.pm.mgr-pm .rep .btn:not(.secondary) { padding: 0 20px; }
+.am.am-slate.am-client .shell.pm.mgr-pm .rep-modal .btn:not(.secondary) { border-radius: 8px; }
+.am.am-slate.am-client .shell.pm.mgr-pm .rep :is(input:not([type=checkbox]), select, textarea) { border-color: #8a90a5; }
+.am.am-slate.am-client .shell.pm.mgr-pm .rep-modal :is(input:not([type=checkbox]), select, textarea) { border-color: #8c95b6; }
+.am.am-slate.am-client .shell.pm.mgr-pm .rep-modal :is(input:not([type=checkbox]), select, textarea) { border-radius: 0; }
+.am.am-slate.am-client .shell.pm.mgr-pm .rep-modal select { width: 100%; max-width: none; appearance: auto; background: var(--surface); padding: 8px 10px; }
+/* The Manager shell resets every margin; dialogs of the PM screens still centre themselves. */
+.mgr-pm dialog { margin: auto; }
+/* The Manager shell sets a smaller base text; the PM screens size their own text from the PM base. */
+.mgr-pm { font-size: 1rem; line-height: normal; }

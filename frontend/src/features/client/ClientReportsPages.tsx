@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { ApiError } from '@/shared/api/client';
 import { useToast } from '@/shared/ui/Toast';
 import { HEALTH_LABEL } from './labels';
 import { downloadReportPdf, downloadSharedReportPdf, useClientReport, useClientSharedReport, useClientSharedReports, type SharedReportDetail } from './reportsApi';
@@ -10,6 +11,7 @@ import { longDate, paddedDate, pct } from './format';
 import { Icon } from './icons';
 import { useProjectContext } from './ClientProjectLayout';
 import { EmptyCard } from './ui';
+import { ReportSections } from '@/features/reports/ReportSections';
 import './clientScreens.css';
 
 const backIcon = (
@@ -171,6 +173,7 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
             <div className="cp-val" style={{ marginTop: 12, whiteSpace: 'pre-line' }}>{report.summary}</div>
           </div>
         )}
+        <ReportSections sections={c.sections ?? []} />
         {c.tables.map((tb) => (
           <div key={tb.key} style={{ overflowX: 'auto' }}>
             <div className="cp-lbl">{t(tb.heading)}</div>
@@ -204,15 +207,14 @@ export function ClientReportPage() {
   const shared = useClientSharedReport(project.id, report ? undefined : reportId);
 
   if (!report && shared.data) return <SharedReportView projectId={project.id} report={shared.data} />;
-  if (!report && shared.isPending && shared.fetchStatus !== 'idle') return <p className="cp-empty">{t('Loading…')}</p>;
+  if (!report && shared.isPending && shared.fetchStatus === 'fetching') return <p className="cp-empty" role="status">{t('Loading…')}</p>;
   if (!report) {
-    return (
-      <EmptyCard
-        title="Report not found"
-        text="This report does not exist or has not been shared with you."
-        action={<Link to={pp.reports(project.id)}>{t('Back')}</Link>}
-      />
-    );
+    // Stop loading on any failure: 403 reads as Access denied, 404 (and an unusable id) as Not found, anything else as a failed load. No retry loop.
+    const status = shared.error instanceof ApiError ? shared.error.status : 0;
+    const back = <Link to={pp.reports(project.id)}>{t('Back to reports')}</Link>;
+    if (status === 403) return <EmptyCard title="Access denied" text="You do not have access to this report." action={back} />;
+    if (status === 0 && shared.isError) return <EmptyCard title="Could not load this report" text="The report could not be loaded. Please try again later." action={back} />;
+    return <EmptyCard title="Report not found" text="This report does not exist or has not been shared with you." action={back} />;
   }
 
   return (

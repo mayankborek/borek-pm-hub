@@ -85,7 +85,7 @@
 .shell.pm .project-head .page-header { min-height: 0; }
 .shell.pm .project-head .page-title { margin: 2px 0 0; font-size: var(--fs-20); font-weight: 600; letter-spacing: -.2px; line-height: 1.2; }
 .shell.pm .project-head .btn { height: 38px; }
-.shell.pm .tabs { gap: 16px; margin: 30px 0 28px; font-size: var(--fs-14); }
+.shell.pm .tabs { gap: 8px 16px; margin: 30px 0 28px; font-size: var(--fs-14); }
 .shell.pm .tab { padding: 0; border-bottom: 0; font-size: var(--fs-14); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .shell.pm .tab.active { color: var(--ink); font-weight: 700; border-bottom: 0; }
 .shell.pm .project-page > .ov,

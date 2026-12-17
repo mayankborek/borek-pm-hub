@@ -16,7 +16,7 @@ from app.notifications.service import delete_old, settings_for
 from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
-from tests.conftest import make_project, make_user, status_by_name
+from tests.conftest import make_project, make_user, name_contact, status_by_name
 from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
@@ -94,6 +94,7 @@ async def world(session: AsyncSession) -> World:
     w.project = await make_project(session, w.pm.id, "WEB")
     w.project.project_type = "external"
     w.project.client_organisation_id = acme.id
+    await name_contact(session, w.project, w.contact)
     for dev in (w.dev, w.dev2):
         session.add(
             ProjectMember(

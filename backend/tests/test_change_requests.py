@@ -13,7 +13,7 @@ from app.common.enums import GlobalRole, ProjectRole
 from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
-from tests.conftest import make_project, make_user
+from tests.conftest import make_project, make_user, name_contact
 from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
@@ -74,6 +74,7 @@ async def world(client: httpx.AsyncClient, session: AsyncSession) -> World:
     for project, org in ((w.project, acme), (w.other, globex)):
         project.project_type = "external"
         project.client_organisation_id = org.id
+    await name_contact(session, w.project, w.contact)
     session.add(
         ProjectMember(project_id=w.project.id, user_id=w.dev.id, project_role=ProjectRole.DEVELOPER)
     )
@@ -159,7 +160,7 @@ async def test_staff_raise_requests_with_codes_and_counts(
     client: httpx.AsyncClient, world: World
 ) -> None:
     first = await ok(client, world.pm, "POST", crs(world), {"title": "A", "description": "a"})
-    second = await ok(client, world.am, "POST", crs(world), {"title": "B", "description": "b"})
+    second = await ok(client, world.pm, "POST", crs(world), {"title": "B", "description": "b"})
 
     listed = await ok(client, world.am, "GET", crs(world))
 
@@ -396,6 +397,34 @@ async def test_who_may_do_what(client: httpx.AsyncClient, world: World) -> None:
     assert client_internal.status_code in (403, 404)
 
 
+async def test_manager_and_account_manager_read_and_comment_only(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    manager = await make_user(session, GlobalRole.MANAGER, email="mgr@borek.example")
+    raised = await raise_move(client, world, 19)
+    path = f"{crs(world)}/{raised['id']}"
+
+    for user in (manager, world.am):
+        assert (await call(client, user, "GET", crs(world))).status_code == 200
+        assert (await call(client, user, "GET", path)).status_code == 200
+        raise_new = await call(client, user, "POST", crs(world), {"title": "X", "description": "x"})
+        impact = await call(client, user, "PATCH", path, {"version": 1, "impact_scope": "x"})
+        review = await call(client, user, "POST", f"{path}/start-review", {"version": 1})
+        decision = await call(
+            client, user, "POST", f"{path}/decision", {"version": 1, "decision": "approved"}
+        )
+        comment = await call(client, user, "POST", f"{path}/comments", {"body": "Looks fine."})
+        assert raise_new.status_code == 403
+        assert impact.status_code == 403
+        assert review.status_code == 403
+        assert decision.status_code == 403
+        assert comment.status_code == 201
+
+    # the Account Manager of another client's project sees nothing of it
+    other = await call(client, world.am, "GET", f"/projects/{world.other.id}/change-requests")
+    assert other.status_code in (403, 404)
+
+
 # --- the client's view --------------------------------------------------------------------------
 
 
@@ -511,6 +540,7 @@ async def test_dashboard_kpis_upcoming_window_pm_and_events(
     raised = await raise_move(client, w, 19)
     await review(client, w, raised["id"])
     w.other.status = "completed"
+    w.project.status = "active"  # Active projects counts status 'active' only (BF-AT-10)
 
     portal = await ok(client, w.contact, "GET", "/client/portal")
     detail = await ok(client, w.contact, "GET", f"/client/projects/{w.project.id}")
@@ -618,15 +648,13 @@ async def test_the_team_adds_a_file_and_the_client_sees_and_downloads_it(
         headers={HEADER: str(world.am.id)},
         files={"file": ("costs.txt", b"1 day", "text/plain")},
     )
-    assert by_dev.status_code == 403
-    assert by_pm.status_code == by_am.status_code == 201, (by_pm.text, by_am.text)
+    # the Account Manager reads and comments only (CR 7): no files
+    assert by_dev.status_code == by_am.status_code == 403
+    assert by_pm.status_code == 201, by_pm.text
     assert by_pm.json()["uploaded_by"]["id"] == str(world.pm.id)
 
     seen = await ok(client, world.contact, "GET", portal)
-    assert [(a["name"], a["uploaded_by"]) for a in seen] == [
-        ("plan.txt", world.pm.name),
-        ("costs.txt", world.am.name),
-    ]
+    assert [(a["name"], a["uploaded_by"]) for a in seen] == [("plan.txt", world.pm.name)]
     assert set(seen[0]) == {"id", "name", "content_type", "size_bytes", "uploaded_by", "created_at"}
     download = await client.get(
         f"{API}{portal}/{by_pm.json()['id']}/download", headers={HEADER: str(world.contact.id)}

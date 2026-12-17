@@ -10,6 +10,8 @@ export interface TaskStats {
   completed: number;
   /** completed / total, rounded down; null when the project has no tasks. */
   progress_percent: number | null;
+  /** Overall project progress, the number the client sees too: milestones reached, else tasks done; null = nothing to measure. */
+  overall_progress: number | null;
   /** Open tasks due from today through Sunday of this week. */
   due_this_week: number;
   /** Open tasks past their due date (blocked ones included). */
@@ -33,6 +35,7 @@ export const overviewFigures = (s: TaskStats) => ({
   done: s.completed,
   open: s.open,
   percent: s.progress_percent ?? 0,
+  overall: s.overall_progress,
   due: s.due_this_week,
   blocked: s.blocked,
   slices: s.by_status.map((b) => ({ name: b.status.name, done: b.status.category === 'done', count: b.count })),

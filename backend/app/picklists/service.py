@@ -33,6 +33,9 @@ from app.users.models import User
 EDITABLE: dict[PicklistKey, str] = {
     PicklistKey.PROJECT_CATEGORY: "Project category",
     PicklistKey.COMMUNICATION_ROLE: "Stakeholder communication role",
+    PicklistKey.PRE_PROJECT_TYPE: "Pre-Project type",
+    PicklistKey.PRE_PROJECT_SIZE: "Pre-Project size tier",
+    PicklistKey.PRE_PROJECT_STATUS: "Pre-Project status",
 }
 PROTECTED: dict[str, tuple[str, type[StrEnum]]] = {
     "task_priority": ("Task priority", TaskPriority),

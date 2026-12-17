@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { paths } from '@/app/routes';
+import { useStaffPaths } from '@/app/staffPaths';
 import { formatDate } from '@/features/projects/projectUi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import type { StatusCategory, Task, TaskFilter, TaskPriority, TaskStatusOption, UserBrief } from './tasksApi';
@@ -84,6 +84,7 @@ export function TaskRow({
   onMoveToBoard?: () => void;
   moving?: boolean;
 }) {
+  const sp = useStaffPaths();
   const { t } = usePrefs();
   return (
     <div className={onDelete || onMoveToBoard ? 'task-row has-actions' : 'task-row'} role="row">
@@ -99,17 +100,17 @@ export function TaskRow({
         )}
         {showProject ? (
           <span className="task-title-line">
-            <Link to={paths.task(task.id)}>
+            <Link to={sp.task(task.id)}>
               {task.key} · {task.title}
             </Link>
             {/* A project opens on its Overview first; Backlog and Board are one tab away. */}
             {' · '}
-            <Link className="proj-link" to={paths.project(task.project_id)}>
+            <Link className="proj-link" to={sp.project(task.project_id)}>
               {task.project_name}
             </Link>
           </span>
         ) : (
-          <Link to={paths.task(task.id)}>
+          <Link to={sp.task(task.id)}>
             {task.key} · {task.title}
           </Link>
         )}

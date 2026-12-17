@@ -106,7 +106,7 @@ export function DeveloperLayout() {
 
       <div className={board ? 'bf-main dv-main white' : 'bf-main dv-main'}>
         <header className="bf-top">
-          <h1 className="bf-title">{t(titleFor(pathname))}</h1>
+          <h1 className="bf-title" title={t(titleFor(pathname))}>{t(titleFor(pathname))}</h1>
           <div className="bf-right">
             <NotificationsMenu />
             <div className="bf-anchor" ref={profile.ref}>
@@ -116,7 +116,7 @@ export function DeveloperLayout() {
               </button>
               {profile.open && (
                 <div className="bf-menu" role="menu" style={{ right: -25, top: 42, width: 224 }}>
-                  <Link to={paths.profile} role="menuitem" onClick={() => profile.setOpen(false)}>{t('Profile')}</Link>
+                  <Link to={paths.profile} role="menuitem" onClick={() => profile.setOpen(false)}>{t('Account settings')}</Link>
                   <button type="button" className="item" role="menuitem" style={{ color: 'var(--bf-blue)' }} onClick={() => void signOut().then(() => navigate(paths.login, { replace: true }))}>
                     {t('Log out')}
                   </button>

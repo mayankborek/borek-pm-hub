@@ -39,7 +39,7 @@
 .rep-edit { padding: 20px; border: 1px solid var(--line); background: var(--surface); max-width: 760px; }
 .rep label, .rep-modal label { display: grid; gap: 4px; font-size: var(--fs-13); font-weight: 600; }
 .rep-two { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.rep textarea, .rep input:not([type='checkbox']), .rep select, .rep-modal textarea, .rep-modal input, .rep-modal select {
+.rep textarea, .rep input:not([type='checkbox']), .rep select, .rep-modal textarea, .rep-modal input:not([type='checkbox']), .rep-modal select {
   width: 100%; padding: 8px 10px; border: 1px solid var(--field, var(--line)); background: var(--surface); color: var(--ink); font: 400 var(--fs-13)/1.4 Inter, system-ui, sans-serif;
 }
 .rep-mact { display: flex; justify-content: flex-end; align-items: center; gap: 24px; margin-top: 4px; }
@@ -125,7 +125,7 @@
 .rep-modal .rep-stack, .rep-modal .rep-pair { display: grid; gap: 14px; }
 .rep-modal .rep-pair { grid-template-columns: 1fr 1fr; }
 .rep-modal label { font-size: var(--fs-12); color: var(--navy); }
-.rep-modal textarea, .rep-modal input, .rep-modal select { min-height: 44px; border-color: #8c95b6; font-weight: 400; }
+.rep-modal textarea, .rep-modal input:not([type='checkbox']), .rep-modal select { min-height: 44px; border-color: #8c95b6; font-weight: 400; }
 .rep-modal textarea { min-height: 84px; }
 .rep-modal .rep-mact .btn { height: 44px; min-width: 176px; border-radius: 8px; }
 @media (max-width: 700px) { .rep-modal .rep-pair { grid-template-columns: 1fr; } .rep-modal { padding: 24px 20px; } }
@@ -139,3 +139,26 @@
 .rep-type b { font-size: var(--fs-13); color: var(--navy); }
 .rep-type small { font-size: var(--fs-12); color: var(--muted); }
 .rep-modal .rep-type:has(input:checked) { border-color: var(--navy); }
+
+/* Project status report: the Project Health report's sections, drawn as cards. */
+.rep-sec { margin-top: 20px; padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--line); }
+.rep-sec h4 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.rep-dl { margin: 0; }
+.rep-dl > div { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rep-dl > div:last-child { border-bottom: 0; }
+.rep-dl dt { color: var(--muted); font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+.rep-dl dd { margin: 0; overflow-wrap: anywhere; }
+.rep-tone { font-weight: 700; font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .04em; }
+.rep-tone.ok { color: var(--ok); }
+.rep-tone.warn { color: var(--warn, #b87800); }
+.rep-tone.err { color: var(--err); }
+.rep-tone.muted { color: var(--muted); }
+.rep-none { color: var(--muted); margin: 0; }
+.rep-sec .rep-tscroll { margin-top: 10px; }
+
+/* Report filters in the Generate / Edit dialog. */
+.rep-filters-box { border: 1px solid var(--line); padding: 10px 12px; margin: 0; display: grid; gap: 10px; }
+.rep-filters-box legend { padding: 0 6px; color: var(--muted); font-size: var(--fs-12); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.rep-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.rep-checks label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
+.rep-filter-label { color: var(--muted); font-size: var(--fs-12); margin-bottom: 4px; display: block; }

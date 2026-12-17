@@ -47,6 +47,7 @@ export function ProjectOverviewPage() {
   const { data: members } = useProjectMembers(project.id);
   const [showDone, setShowDone] = useState(false);
   const next = nextMilestone(useRoadmap(project.id).data);
+  const overall = useTaskStats(project.id).data?.overall_progress;
 
   // Every figure comes from the server's counts, so projects with more than 200 tasks stay exact.
   const stats = useMemo(() => {
@@ -72,7 +73,7 @@ export function ProjectOverviewPage() {
 
   const metrics = [
     { label: t('Open tasks'), value: stats.open, note: t('{n} due this week', { n: stats.due }) },
-    { label: t('Progress'), value: `${stats.percent}%`, note: t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
+    { label: t('Overall progress'), value: overall == null ? '–' : `${overall}%`, note: overall === null ? t('No progress to show yet') : t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
     { label: t('Completed'), value: stats.done, note: t('Completed tasks') },
     { label: t('Team members'), value: members?.length ?? '—', note: t('Assigned to this project') },
   ];

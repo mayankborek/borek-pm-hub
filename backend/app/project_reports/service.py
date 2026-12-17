@@ -18,18 +18,23 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.audit.service import record_audit
 from app.auth.permissions import is_account_manager, sees_all_projects
 from app.core.errors import AppError
+from app.milestones import service as roadmap
 from app.notifications.service import account_managers, client_contacts, managers, notify
 from app.organisations.models import Organisation
 from app.organisations.schemas import PersonBrief
+from app.portfolio_health.report_schemas import ReportSection
 from app.project_reports import content as builder
+from app.project_reports.content import milestone_kpis
 from app.project_reports.models import Audience, PeriodKind, ProjectReport, ReportKind
 from app.project_reports.schemas import (
     ClientReportBrief,
     ClientReportDetail,
     ReportBrief,
     ReportContent,
+    ReportFilters,
     ReportOut,
     ReportSettings,
+    Table,
 )
 from app.projects.membership import lead_rights_in
 from app.projects.models import Project
@@ -109,17 +114,24 @@ async def get_report(
 
 
 async def _apply(
-    session: AsyncSession, report: ProjectReport, project: Project, data: ReportSettings
+    session: AsyncSession,
+    actor: User,
+    report: ProjectReport,
+    project: Project,
+    data: ReportSettings,
 ) -> None:
     assert data.period_kind is not None
-    built = await builder.build(session, project, data.kind, data.period_start, data.period_end)
+    built = await builder.build(
+        session, actor, project, data.kind, data.period_start, data.period_end, data.filters
+    )
     report.kind = data.kind.value
     report.title = data.title or builder.default_title(data.kind, data.period_kind)
     report.period_kind = data.period_kind.value
     report.period_start = data.period_start
     report.period_end = data.period_end
     report.summary = data.summary
-    report.content = built.model_dump()
+    report.filters = data.filters.model_dump(mode="json", exclude_defaults=True)
+    report.content = built.model_dump(mode="json")
     report.generated_at = datetime.now(UTC)
 
 
@@ -127,7 +139,7 @@ async def generate(
     session: AsyncSession, actor: User, project: Project, data: ReportSettings
 ) -> ProjectReport:
     report = ProjectReport(project_id=project.id, prepared_by=actor.id)
-    await _apply(session, report, project, data)
+    await _apply(session, actor, report, project, data)
     session.add(report)
     await session.flush()
     record_audit(
@@ -162,7 +174,7 @@ async def edit(
             "REPORT_SHARED",
             "This report is shared. Stop sharing it before you change it, or generate a new one.",
         )
-    await _apply(session, report, project, data)
+    await _apply(session, actor, report, project, data)
     report.prepared_by = actor.id
     record_audit(
         session,
@@ -316,6 +328,7 @@ async def report_out(session: AsyncSession, report: ProjectReport, project: Proj
         project_code=project.code,
         client_name=await client_name(session, project),
         summary=report.summary,
+        filters=ReportFilters.model_validate(report.filters or {}),
         content=ReportContent.model_validate(report.content),
     )
 
@@ -327,6 +340,90 @@ def period_text(report: ProjectReport) -> str:
 
 
 # --- client portal ----------------------------------------------------------------------------
+
+# Sections of a Project status report that stay inside Borek: the risk register with its owners
+# and the client's own status and the management attention items.
+INTERNAL_SECTIONS = frozenset({"risks", "client"})
+
+
+def _client_section(section: ReportSection) -> ReportSection:
+    """One section as a client reads it. The health reason is an internal assessment, and the
+    schedule table lists every phase and milestone, including those not shared with the client:
+    the client keeps the figures (progress, planned, late) but not the names."""
+    if section.key == "overall":
+        return section.model_copy(
+            update={"facts": [f for f in section.facts if f.label != "Reason"]}
+        )
+    if section.key == "schedule":
+        # The late count includes milestones the client may not see: only the progress figures stay.
+        return section.model_copy(
+            update={
+                "table": None,
+                "facts": [f for f in section.facts if f.label != "Late milestones"],
+            }
+        )
+    return section
+
+
+def _milestone_code(row: list[str]) -> str:
+    return row[0].split(" · ", 1)[0]
+
+
+def _client_milestones(
+    content: ReportContent, visible_codes: set[str], visible_phases: set[str]
+) -> ReportContent:
+    """Rows of milestones the client may see today (the report is a snapshot, visibility is
+    read now). A milestone under a phase the client may not see moves to a neutral table, so
+    neither the phase nor its name reaches the client. The tiles are counted again."""
+    tables: list[Table] = []
+    neutral: list[list[str]] = []
+    columns: list[str] = []
+    for table in content.tables:
+        columns = columns or table.columns
+        kept = [r for r in table.rows if _milestone_code(r) in visible_codes]
+        phase_id = table.key.removeprefix("phase:") if table.key.startswith("phase:") else None
+        if phase_id is not None and phase_id in visible_phases:
+            tables.append(table.model_copy(update={"rows": kept, "total_rows": len(kept)}))
+        else:
+            neutral += kept
+    if neutral or not tables:
+        tables.append(
+            Table(
+                key="milestones",
+                heading="Milestones",
+                columns=columns or ["Milestone"],
+                rows=neutral,
+                total_rows=len(neutral),
+            )
+        )
+    every = [r for t in tables for r in t.rows]
+    kpis = milestone_kpis(every, columns) if columns else []
+    return content.model_copy(update={"tables": tables, "kpis": kpis})
+
+
+async def client_view(
+    session: AsyncSession, project: Project, kind: ReportKind, content: ReportContent
+) -> ReportContent:
+    """What a client may read of a report, worked out when it is read (never baked in when the
+    report was made): without internal sections, staff and task details, and with only the
+    milestones and phases that are client-visible now. The stored report stays whole."""
+    content = content.model_copy(
+        update={
+            "sections": [
+                _client_section(s) for s in content.sections if s.key not in INTERNAL_SECTIONS
+            ]
+        }
+    )
+    if kind == ReportKind.TASKS:
+        # Counts only: task titles, statuses, assignees and the filters that name people are
+        # internal. The tiles and the status distribution are aggregates.
+        return content.model_copy(update={"tables": [], "facts": []})
+    if kind == ReportKind.MILESTONES:
+        plan = await roadmap.build_roadmap(session, project.id)
+        codes = {m.code for m in plan.milestones if m.client_visible}
+        phases = {str(phase.id) for phase, _, _ in plan.phases if phase.client_visible}
+        return _client_milestones(content, codes, phases)
+    return content
 
 
 def _shared_with_client() -> Any:
@@ -385,6 +482,8 @@ async def client_report(
         project_name=project.name,
         client_name=await client_name(session, project),
         summary=report.summary,
-        content=ReportContent.model_validate(report.content),
+        content=await client_view(
+            session, project, ReportKind(report.kind), ReportContent.model_validate(report.content)
+        ),
         generated_at=report.generated_at,
     )

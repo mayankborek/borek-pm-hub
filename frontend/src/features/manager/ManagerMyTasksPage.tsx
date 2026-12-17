@@ -47,7 +47,7 @@ export function ManagerMyTasksPage() {
             <tbody>
               {rows.map((x) => (
                 <tr key={x.id}>
-                  <td><Link to={paths.task(x.id)} className="wk-title">{x.key} · {x.title} · {x.project_name}</Link></td>
+                  <td><Link to={paths.managerTask(x.id)} className="wk-title">{x.key} · {x.title} · {x.project_name}</Link></td>
                   <td>{x.status.name}</td>
                   <td className="muted">{x.due_date ? fmtDate(x.due_date) : '–'}</td>
                   <td><PriorityMark priority={x.priority} /></td>

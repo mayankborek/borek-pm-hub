@@ -285,3 +285,40 @@ async def test_bootstrap_does_not_change_the_role_of_an_existing_account(
     assert any("has the role pm, not admin" in line for line in report)
     await session.refresh(existing)
     assert existing.global_role == "pm"
+
+
+async def test_bootstrap_never_touches_existing_accounts(session: AsyncSession) -> None:
+    """Idempotent: an existing account keeps its password (or lack of one), role, name, id."""
+    no_password = await make_user(session, GlobalRole.DEVELOPER, email="qa.pm@borek.test")
+    no_password.password_hash = None
+    await session.flush()
+    before = (no_password.id, no_password.name, no_password.global_role, no_password.token_version)
+    env = {"BOOTSTRAP_PM_PASSWORD": "pm-password-123"}
+
+    report = await ensure_accounts(session, env)
+    await ensure_accounts(session, env)
+
+    await session.refresh(no_password)
+    assert report[1] == "kept qa.pm@borek.test"
+    assert no_password.password_hash is None
+    after = (no_password.id, no_password.name, no_password.global_role, no_password.token_version)
+    assert after == before
+
+
+async def test_bootstrap_survives_a_fixed_id_that_someone_else_holds(
+    session: AsyncSession,
+) -> None:
+    """A changed email must not crash the start: the id is taken, the new account gets its own."""
+    first = await ensure_accounts(session, {"BOOTSTRAP_PM_PASSWORD": "pm-password-123"})
+    pm = await session.scalar(select(User).where(User.email == "qa.pm@borek.test"))
+    assert pm is not None and first[1].startswith("created")
+
+    env = {"BOOTSTRAP_PM_EMAIL": "new.pm@borek.test", "BOOTSTRAP_PM_PASSWORD": "pm-password-123"}
+    report = await ensure_accounts(session, env)
+    again = await ensure_accounts(session, env)
+
+    assert report[1] == "created new.pm@borek.test (pm)" and again[1].startswith("kept")
+    new = await session.scalar(select(User).where(User.email == "new.pm@borek.test"))
+    assert new is not None and new.id != pm.id
+    await session.refresh(pm)
+    assert pm.email == "qa.pm@borek.test" and pm.password_hash is not None

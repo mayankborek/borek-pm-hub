@@ -117,8 +117,12 @@ export interface ClientProject {
   latestUpdate?: { text: string; date: string };
   /** From the newest published report; null until the first one is published. */
   health: ClientHealth | null;
-  /** Latest progress the PM published, not live task data; null = not published yet. */
+  /** Overall progress from the server: milestones reached, or tasks done when there are no milestones; null = nothing to measure. */
   progress: number | null;
+  /** Target completion: the last milestone's date, else the project end date (`dueDate`); null = not planned yet. */
+  targetDate?: string | null;
+  /** One point per week since the project start, oldest first. */
+  progressTrend?: { weekEnd: string; percent: number }[];
   publishedOn: string | null;
   publishedBy: { name: string; role: string } | null;
   /** The project lead's name; null = not assigned yet. */

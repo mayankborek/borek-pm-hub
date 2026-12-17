@@ -88,17 +88,7 @@ function DashboardBody({ data, details }: { data: PmDashboard; details: Project[
         ))}
       </section>
 
-      <div className="dash-sec">
-        <h2>{t('Projects at a glance')}</h2>
-        <Link to={paths.projects}>{t('View all projects')}</Link>
-      </div>
-      <section className="glance">
-        {shown.map((p) => (
-          <GlanceCard key={p.id} p={p} detail={byId.get(p.id)} />
-        ))}
-      </section>
-
-      <div className="dash-lower">
+      <div className="dash-lower dash-actions">
         <AttentionAreas data={data} today={today} />
         <section className="card next" aria-label={t('Your next actions')}>
           <h3>{t('Your next actions')}</h3>
@@ -120,6 +110,17 @@ function DashboardBody({ data, details }: { data: PmDashboard; details: Project[
           {urgent && <Link to={paths.task(urgent.id)}>{t('Open my task')}</Link>}
         </section>
       </div>
+
+      <div className="dash-sec">
+        <h2>{t('Projects at a glance')}</h2>
+        <Link to={paths.projects}>{t('View all projects')}</Link>
+      </div>
+      <section className="glance">
+        {shown.map((p) => (
+          <GlanceCard key={p.id} p={p} detail={byId.get(p.id)} />
+        ))}
+      </section>
+
     </>
   );
 }
@@ -190,7 +191,7 @@ function AttentionAreas({ data, today }: { data: PmDashboard; today: string }) {
           ))}
         </ul>
       )}
-      <Link to={paths.tasks}>{t('Review task list')}</Link>
+      <Link to={paths.projects}>{t('Review task list')}</Link>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '@/app/routes';
+import { useStaffPaths } from '@/app/staffPaths';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ApiError, describeApiError } from '@/shared/api/client';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
@@ -65,6 +66,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 /** Opens from the Task List (Figma "PM · Related Task · Added"). Each field saves as it changes via PATCH /tasks/{id}; a rejected save offers Retry or Keep previous. */
 export function TaskDetailPage() {
+  const sp = useStaffPaths();
   const { t } = usePrefs();
   const { taskId = '' } = useParams();
   const navigate = useNavigate();
@@ -269,7 +271,7 @@ export function TaskDetailPage() {
   };
   const conflict = failed?.error instanceof ApiError && failed.error.status === 409;
   // Return to wherever the user came from; fall back to the list/board when the page was opened directly.
-  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(isManager ? paths.managerMyTasks : isPm ? paths.tasks : paths.projectBoard(task.project_id)));
+  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(isManager ? paths.managerMyTasks : isPm ? sp.projectList(task.project_id) : sp.projectBoard(task.project_id)));
 
   const fileList = attachments.data ?? [];
 
@@ -758,7 +760,7 @@ export function TaskDetailPage() {
             {!links.isError && !links.isPending && related.length === 0 && <p className="tdx-empty">{t('No related tasks yet.')}</p>}
             {related.map((r) => (
               <div key={r.id} className="td-related">
-                <Link to={paths.task(r.task.id)}>
+                <Link to={sp.task(r.task.id)}>
                   {r.task.key} · {r.task.title}
                 </Link>
                 <span>
@@ -800,7 +802,7 @@ export function TaskDetailPage() {
             type="button"
             className="btn td-danger"
             disabled={del.isPending}
-            onClick={() => del.mutate(task.id, { onSuccess: () => navigate(isPm ? paths.tasks : paths.projectBoard(task.project_id), { replace: true }) })}
+            onClick={() => del.mutate(task.id, { onSuccess: () => navigate(isPm ? sp.projectList(task.project_id) : sp.projectBoard(task.project_id), { replace: true }) })}
           >
             {t('Delete task')}
           </button>

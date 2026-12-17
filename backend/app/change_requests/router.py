@@ -184,7 +184,7 @@ async def add_comment(
     session: SessionDep,
 ) -> CommentOut:
     """`internal: true` = a note only the project team sees; otherwise the client sees it."""
-    await authorize(session, user, project_id, Action.CHANGE_REQUEST_SUBMIT, writable=True)
+    await authorize(session, user, project_id, Action.CHANGE_REQUEST_COMMENT, writable=True)
     request = await service.get_request(session, project_id, request_id)
     return await service.add_comment(session, user, request, body.body, internal=body.internal)
 

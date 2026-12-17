@@ -45,8 +45,12 @@ class ClientMilestoneOut(BaseModel):
     due_date: date
     state: MilestoneState
     progress: int | None = Field(
-        description="100 once reached, else null = not available. Never task-based for clients."
+        description="100 once reached, else the share of linked tasks done (the same number the "
+        "PM sees); null = no linked tasks. The tasks themselves are never sent."
     )
+    phase_name: str | None = Field(description="The phase the milestone belongs to, if any.")
+    deliverable: str | None
+    completion_criteria: str | None
     completed_on: date | None = Field(description="When it was reached; null while open.")
     original_due_date: date | None = Field(
         description="The date before an approved change request moved it (state revised)."
@@ -83,8 +87,13 @@ class ClientProjectOut(BaseModel):
         "first report is published."
     )
     progress: int | None = Field(
-        description="Progress the PM published (newest published report that shares one), "
-        "0-100. Null = not published yet (show 'Progress not published yet', never 0%)."
+        description="Overall progress 0-100: the share of milestones reached, or of tasks done "
+        "when the project has no milestones. Null = nothing to measure yet. Only this number "
+        "leaves; no task or milestone behind it that is not shown to the client."
+    )
+    target_date: date | None = Field(
+        description="Target completion: the last visible milestone's date, else the project's "
+        "end date; null = not planned yet."
     )
     progress_published_on: date | None = Field(
         description="Date of the report that published `progress`."
@@ -187,11 +196,19 @@ class ClientChangeRequestListOut(BaseModel):
     )
 
 
+class ProgressPointOut(BaseModel):
+    week_end: date
+    percent: int
+
+
 class ClientProjectDetailOut(ClientProjectOut):
     description: str | None
     contacts: list[ClientContactOut]
     reports: list[ClientReportBrief] = Field(description="Published reports, newest first.")
     milestones: list[ClientMilestoneOut] = Field(description="Visible milestones, by due date.")
+    progress_trend: list[ProgressPointOut] = Field(
+        description="One point per week since the project start, oldest first."
+    )
     change_requests: list[ClientChangeRequestBrief] = Field(description="Newest first.")
     activity: list[ClientUpdateOut] = Field(description="Newest events first, at most 10.")
 
@@ -199,7 +216,7 @@ class ClientProjectDetailOut(ClientProjectOut):
 class ClientKpis(BaseModel):
     """The four dashboard numbers, over the client's authorized projects."""
 
-    active_projects: int = Field(description="Not completed and not cancelled.")
+    active_projects: int = Field(description="Projects with status 'active'.")
     awaiting_input: int = Field(
         description="Requirements whose current version waits for the client's answer."
     )
@@ -225,7 +242,8 @@ class ClientPhaseOut(BaseModel):
     start_date: date
     end_date: date
     status: PhaseStatus
-    progress: int | None = Field(description="100 once completed, else null = not available.")
+    progress: int | None = Field(description="The completed share, as the PM sees it.")
+    is_late: bool
     milestones: list[ClientMilestoneOut] = Field(description="Visible milestones, by due date.")
 
 
@@ -234,6 +252,10 @@ class ClientRoadmapOut(BaseModel):
     today: date
     range_start: date | None
     range_end: date | None
+    overall_progress: int | None = Field(
+        description="Overall project progress, the same number the PM sees (hidden milestones "
+        "count in it; only the number leaves). Null = no milestones."
+    )
     phases: list[ClientPhaseOut] = Field(description="Visible phases, in roadmap order.")
     unphased_milestones: list[ClientMilestoneOut] = Field(
         description="Visible milestones outside any visible phase, by due date."

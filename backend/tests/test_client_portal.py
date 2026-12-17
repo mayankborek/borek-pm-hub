@@ -5,7 +5,7 @@ status reports, and never tasks, effort, activity, drafts or money.
 """
 
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest_asyncio
@@ -14,11 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.security import create_access_token
 from app.common.enums import GlobalRole
 from app.core.config import get_settings
+from app.milestones.models import Milestone
 from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project
 from app.reporting.models import Stakeholder, StatusReport
 from app.users.models import User
-from tests.conftest import make_project, make_task, make_user
+from tests.conftest import make_project, make_task, make_user, name_contact
 from tests.test_admin_users import PASSWORD, SETTINGS
 from tests.test_auth import HEADER, build_app, client_for
 
@@ -89,6 +90,8 @@ async def world(session: AsyncSession) -> World:
     for project, org in ((w.web, w.acme), (w.old, w.acme), (w.other, w.globex)):
         project.project_type = "external"
         project.client_organisation_id = org.id
+    await name_contact(session, w.web, w.contact)
+    await name_contact(session, w.old, w.contact)
     w.web.category = "Web Development"
     w.old.archived_at = datetime.now(UTC)
     await make_task(session, w.web, w.pm.id, status="Done")
@@ -135,7 +138,7 @@ async def test_portal_lists_only_the_clients_own_external_active_projects(
     assert project["published_on"] == "2026-11-08"
     assert project["published_by"] == {"name": "Alex Morgan", "role": "Project Manager"}
     assert project["latest_update"]["text"] == "Summary 8"
-    assert project["progress"] is None  # no report shared a %: task progress never leaks
+    assert project["progress"] == 50  # no milestones: 1 of 2 tasks done (only the number leaves)
     assert body["summary"] == {"total": 1, "on_track": 0, "at_risk": 1, "off_track": 0, "none": 0}
     assert [u["report_id"] for u in body["updates"]] == [
         str(world.newer.id),
@@ -424,20 +427,79 @@ async def test_whole_client_flow_with_real_sign_in(session: AsyncSession) -> Non
         assert (await http.get(f"{API}/client/portal", headers=as_pm)).status_code == 403
 
 
-async def test_progress_is_what_the_pm_published_not_task_data(
+async def test_progress_follows_milestones_else_tasks(
     client: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
-    world.published.progress_percent = 30  # 01.11
-    world.newer.progress_percent = None  # 08.11, newest published, shares no %
-    world.draft.progress_percent = 90  # never shown
+    world.published.progress_percent = 30  # a report's own number stays on that report
+    await session.flush()
+    today = datetime.now(UTC).date()
+
+    async def progress() -> dict:
+        shown = (await get(client, world.contact, f"/client/projects/{world.web.id}")).json()
+        stats = await client.get(
+            f"{API}/projects/{world.web.id}/task-stats", headers=as_user(world.pm)
+        )
+        # CR 8: the PM's Overview and the client see the same Overall project progress
+        assert stats.json()["overall_progress"] == shown["progress"]
+        pm_roadmap = await client.get(
+            f"{API}/projects/{world.web.id}/roadmap", headers=as_user(world.pm)
+        )
+        seen = await get(client, world.contact, f"/client/projects/{world.web.id}/roadmap")
+        assert pm_roadmap.json()["overall_progress"] == seen.json()["overall_progress"]
+        if pm_roadmap.json()["overall_progress"] is not None:
+            assert pm_roadmap.json()["overall_progress"] == shown["progress"]
+        return shown
+
+    # No milestones: 1 of 2 tasks is done.
+    before = await progress()
+    assert before["progress"] == 50
+    assert [r["progress"] for r in before["reports"]] == [None, 30]
+    assert before["published_on"] == "2026-11-08"  # health and update still from the newest report
+
+    # With milestones: 1 of 2 reached, whatever the tasks say. Hidden ones count in the number.
+    session.add_all(
+        [
+            Milestone(
+                project_id=world.web.id,
+                code="M-01",
+                name="Reached",
+                due_date=today - timedelta(days=3),
+                completed_at=datetime.now(UTC) - timedelta(days=2),
+                completed_by=world.pm.id,
+                client_visible=True,
+                created_by=world.pm.id,
+            ),
+            Milestone(
+                project_id=world.web.id,
+                code="M-02",
+                name="Hidden",
+                due_date=today + timedelta(days=30),
+                client_visible=False,
+                created_by=world.pm.id,
+            ),
+        ]
+    )
+    await session.flush()
+    after = await progress()
+
+    assert after["progress"] == 50  # 1 of 2 milestones, though the tasks say 1 of 2 too
+    assert after["target_date"] == (today - timedelta(days=3)).isoformat()  # last visible milestone
+    assert [m["name"] for m in after["milestones"]] == ["Reached"]
+    assert after["progress_trend"][-1] == {"week_end": today.isoformat(), "percent": 50}
+    assert [p["week_end"] for p in after["progress_trend"]] == sorted(
+        p["week_end"] for p in after["progress_trend"]
+    )
+    assert "Hidden" not in str(after)
+
+
+async def test_target_date_falls_back_to_the_project_end_date(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    world.web.target_end_date = date(2027, 5, 27)
     await session.flush()
 
     project = (await get(client, world.contact, "/client/portal")).json()["projects"][0]
-    detail = (await get(client, world.contact, f"/client/projects/{world.web.id}")).json()
-
-    assert (project["progress"], project["progress_published_on"]) == (30, "2026-11-01")
-    assert project["published_on"] == "2026-11-08"  # health and update still from the newest
-    assert [r["progress"] for r in detail["reports"]] == [None, 30]
+    assert project["target_date"] == "2027-05-27"
 
 
 async def test_pm_publishes_progress_through_the_api(
@@ -462,6 +524,8 @@ async def test_pm_publishes_progress_through_the_api(
     )
 
     project = (await get(client, world.contact, "/client/portal")).json()["projects"][0]
+    detail = (await get(client, world.contact, f"/client/projects/{world.web.id}")).json()
 
-    assert project["progress"] == 68
+    assert project["progress"] == 50  # the project's own progress; the report's 68 stays on it
+    assert [r["progress"] for r in detail["reports"]][0] == 68
     assert too_big.status_code == 422

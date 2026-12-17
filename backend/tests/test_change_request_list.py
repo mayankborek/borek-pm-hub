@@ -82,10 +82,11 @@ async def raise_cr(client: httpx.AsyncClient, user: User, project: Project, titl
 
 async def decide(client: httpx.AsyncClient, w: World, project: Project, cr: dict) -> dict:
     base = f"{API}/projects/{project.id}/change-requests/{cr['id']}"
-    started = (await call(client, w.manager, "POST", f"{base}/start-review", {"version": 1})).json()
+    lead = w.other_pm if project is w.ccc else w.lead  # the Manager reads and comments only
+    started = (await call(client, lead, "POST", f"{base}/start-review", {"version": 1})).json()
     decided = await call(
         client,
-        w.manager,
+        lead,
         "POST",
         f"{base}/decision",
         {"version": started["version"], "decision": "approved"},

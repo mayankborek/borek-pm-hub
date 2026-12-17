@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { paths } from '@/app/routes';
+import { useStaffPaths } from '@/app/staffPaths';
 import { ApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useProjects } from '@/features/projects/projectsApi';
@@ -9,6 +9,7 @@ import '@/features/projects/projects.css';
 
 /** Add Task (Figma "Workflow · Create task · Ready"): POST /projects/{id}/tasks, then opens the new task. */
 export function TaskCreatePage() {
+  const sp = useStaffPaths();
   const { t } = usePrefs();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -39,7 +40,7 @@ export function TaskCreatePage() {
     if (!projectId) return;
     create.mutate(
       { title: title.trim(), status_id: status || undefined, assignee_id: assigneeId || null },
-      { onSuccess: (task) => navigate(paths.task(task.id)) },
+      { onSuccess: (task) => navigate(sp.task(task.id)) },
     );
   };
 
@@ -115,7 +116,7 @@ export function TaskCreatePage() {
         </div>
 
         <div className="form-actions">
-          <Link className="btn secondary" to={paths.tasks}>
+          <Link className="btn secondary" to={projectId ? sp.projectList(projectId) : sp.projects}>
             {t('Cancel')}
           </Link>
           <button type="submit" className="btn" disabled={!projectId || create.isPending}>
