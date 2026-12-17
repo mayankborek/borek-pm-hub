@@ -41,7 +41,7 @@ borek-pm-hub/
 │   └── diagrams/           Architecture, database schema and data flow (open in a browser)
 ├── deploy/azure/       Live instance on Azure Container Apps: settings script, web image, notes
 ├── deploy/live/        Earlier live VM setup (Caddy, setup script); not used by the current live site
-├── .github/            CI, repo rules, deploy workflows, PR template
+├── .github/            CI, deploy workflows, PR template
 ├── docker-compose.yml          Local environment (API + database)
 ├── docker-compose.prod.yml     Production-style stack, used by the dev site
 └── live.env.example            Setting names for the live instance (never commit real values)
@@ -90,8 +90,9 @@ route, and backend routes the frontend never calls.
   merged back into `dev`.
 - CI (`.github/workflows/ci.yml`) runs ruff, mypy and pytest (against a throwaway PostgreSQL) and
   the frontend typecheck. It must pass before merging.
-- Repo rules (`.github/workflows/repo-rules.yml`): only the backend owner changes `backend/` and
-  `docker-compose.yml`; others ask first. The Jira key check on commit messages is switched off.
+- Every collaborator (Laida, Mayank, Jaya, Roni) may change any part of the repository, backend and
+  frontend alike (since 17.12.2026). There is no file-ownership check any more; the review of a pull
+  request is the safeguard. The Jira key check on commit messages is switched off.
 - Never commit secrets or `.env` files; example files hold the variable names only.
 
 ## Environments
