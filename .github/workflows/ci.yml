@@ -2,7 +2,7 @@ name: CI
 
 # Quality gate for every pull request and every push to main/dev.
 # The tests need PostgreSQL: a throwaway container is started for each run and discarded after it.
-# No live or shared database is involved. (The commit and file-ownership rules are in repo-rules.yml.)
+# No live or shared database is involved.
 
 on:
   pull_request:
