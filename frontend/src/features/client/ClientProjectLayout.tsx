@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePortalPaths } from './portalPaths';
@@ -63,6 +63,7 @@ export function ClientProjectLayout() {
   const isAm = role === 'account_manager';
   const isManager = role === 'manager';
   const { projectId } = useParams();
+  const { pathname } = useLocation();
   const { t } = usePrefs();
   const query = useClientPortal();
   const { data } = query;
@@ -84,15 +85,18 @@ export function ClientProjectLayout() {
     ? [
         [pp.project(project.id), 'Overview', true],
         [pp.reports(project.id), 'Reports'],
+        [paths.amOffer(project.id), 'Project Offer'],
         [pp.people(project.id), 'Stakeholders'],
       ]
     : [
         [pp.project(project.id), 'Overview', true],
-        // Managers read the board, they never change it (Mayank, 11.12.2026)
-        ...(isManager ? ([[paths.managerBoard(project.id), 'Board']] as Tab[]) : []),
+        // Managers work the Backlog and the Board like a PM (Rina, CR 7 follow-up)
+        ...(isManager ? ([[paths.managerBacklog(project.id), 'Backlog'], [paths.managerBoard(project.id), 'Board']] as Tab[]) : []),
         // Account Managers and Managers read milestones on Project Health
         ...(isManager ? [] : ([[pp.milestones(project.id), 'Milestones']] as Tab[])),
         [pp.reports(project.id), 'Reports'],
+        // The offer of the project: the Manager views and uploads it (client users never see this tab)
+        ...(isManager ? ([[paths.managerOffer(project.id), 'Project Offer']] as Tab[]) : []),
         // Managers use the Change Requests page on the sidebar instead of a per-project tab
         ...(isManager ? [] : ([[pp.changeRequests(project.id), 'Change Requests']] as Tab[])),
         [pp.people(project.id), isManager ? 'Stakeholders' : 'Contacts'],
@@ -102,18 +106,25 @@ export function ClientProjectLayout() {
 
   // The manager shell is not inside the client portal's `.cp` scope, which the switcher menu and button reset rely on.
   const Wrap = isManager ? 'div' : Fragment;
+  // A Manager's Backlog, Board and Reports are the PM screens: they sit outside the portal's `.cp` scope,
+  // which resets margins and fonts for the portal's own pages.
+  const pmScreen = isManager && /\/(list|board|reports)(\/|$)/.test(pathname.slice(paths.managerProject(project.id).length));
+  const outlet = <Outlet context={{ project, today: data.today } satisfies ProjectContext} />;
   return (
-    <Wrap {...(isManager ? { className: 'cp mo-head' } : {})}>
-      {isManager && <p className="mo-eyebrow">{project.category}</p>}
-      <ProjectSwitcher current={project} projects={data.projects} />
-      <nav className="cx-tabs" aria-label={t('Project sections')}>
-        {tabs.map(([to, label, end]) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'cx-on' : undefined)}>
-            {t(label)}
-          </NavLink>
-        ))}
-      </nav>
-      <Outlet context={{ project, today: data.today } satisfies ProjectContext} />
-    </Wrap>
+    <>
+      <Wrap {...(isManager ? { className: 'cp mo-head' } : {})}>
+        {isManager && <p className="mo-eyebrow">{project.category}</p>}
+        <ProjectSwitcher current={project} projects={data.projects} />
+        <nav className="cx-tabs" aria-label={t('Project sections')}>
+          {tabs.map(([to, label, end]) => (
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'cx-on' : undefined)}>
+              {t(label)}
+            </NavLink>
+          ))}
+        </nav>
+        {!pmScreen && outlet}
+      </Wrap>
+      {pmScreen && outlet}
+    </>
   );
 }

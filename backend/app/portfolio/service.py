@@ -19,6 +19,8 @@ from app.common.validation import like_escape
 from app.finance import service as finance_service
 from app.manager import service as delivery
 from app.manager.next_action import next_actions
+from app.milestones import service as milestones_service
+from app.milestones.schemas import MilestoneOut
 from app.organisations.models import OrganisationAccountManager
 from app.organisations.schemas import PersonBrief
 from app.portfolio.schemas import (
@@ -152,6 +154,11 @@ async def portfolio(
     leads, counts = await _leads_and_counts(session, ids)
     finance = await finance_service.summaries(session, ids)
     progress = await delivery.published_progress(session, ids)
+    plan: dict[uuid.UUID, list[MilestoneOut]] = defaultdict(list)
+    for m in await milestones_service.milestones_out(
+        session, await milestones_service.active_milestones(session, ids)
+    ):
+        plan[m.project_id].append(m)
     upcoming = await delivery.next_milestones(session, ids)
     # Portfolio readers (Managers, the clients' Account Managers) see these projects' requests.
     actions = await next_actions(session, ids, change_requests_for=ids)
@@ -175,6 +182,11 @@ async def portfolio(
                 rag=page_rags[p.id].rag if p.id in page_rags else None,
                 rag_date=page_rags[p.id].report_date if p.id in page_rags else None,
                 finance=finance.get(p.id),
+                overall_progress=milestones_service.progress_with_tasks(
+                    plan[p.id],
+                    summaries[p.id].total if p.id in summaries else 0,
+                    summaries[p.id].completed if p.id in summaries else 0,
+                ),
                 progress=progress.get(p.id),
                 next_milestone=upcoming.get(p.id),
                 next_action=actions.get(p.id),

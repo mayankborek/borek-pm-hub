@@ -412,7 +412,9 @@ def _labels(row: _Row, warn: Warn) -> list[str]:
         raw.append(issue_type)
     labels: list[str] = []
     seen: set[str] = set()
-    for value in raw:
+    # A Labels cell holds one label (Jira: one column per label) or several, comma-separated
+    # (our export: one column, so the heading is not repeated).
+    for value in [part for cell in raw for part in cell.split(",")]:
         label = clean_line(value)
         if len(label) > MAX_LABEL:
             label = label[:MAX_LABEL].rstrip()

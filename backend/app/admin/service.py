@@ -22,7 +22,7 @@ from app.admin.schemas import (
     AdminUserUpdate,
 )
 from app.audit.service import record_audit
-from app.auth.invites import issue_invite, pending_invite_user_ids
+from app.auth.invites import issue_invite, may_get_invite_link, pending_invite_user_ids
 from app.auth.permissions import admin_condition, is_admin
 from app.common.enums import ASSIGNABLE_GLOBAL_ROLES, GLOBAL_ROLE_LABELS, GlobalRole
 from app.common.validation import like_escape
@@ -215,8 +215,9 @@ def _audit_value(value: object) -> str | None:
 
 async def create_user(
     session: AsyncSession, actor: User, data: AdminUserCreate, settings: Settings
-) -> tuple[User, str, datetime]:
-    """Create an account without a password and its first invite link. Commits."""
+) -> tuple[User, str | None, datetime | None]:
+    """Create an account without a password and its first invite link: none for staff while
+    Microsoft sign-in is on (they sign in with Microsoft, security review S2). Commits."""
     if await _email_taken(session, data.email, except_id=None):
         raise _email_conflict()
     if data.organisation_id:
@@ -231,7 +232,10 @@ async def create_user(
     )
     session.add(user)
     await session.flush()
-    token, expires_at = await issue_invite(session, user, actor, settings)
+    token: str | None = None
+    expires_at: datetime | None = None
+    if may_get_invite_link(user, settings):
+        token, expires_at = await issue_invite(session, user, actor, settings)
     record_audit(
         session,
         actor,

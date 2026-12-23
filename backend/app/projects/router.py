@@ -51,17 +51,21 @@ async def _invite_out(
     settings: Settings,
     person: User,
     kind: Literal["team", "client"],
-    token: str,
-    expires_at: datetime,
+    token: str | None,
+    expires_at: datetime | None,
     background: BackgroundTasks,
     actor: User,
 ) -> ProjectInviteOut:
+    """`token` None: no link was made (a team member while Microsoft sign-in is on)."""
     response.headers["Cache-Control"] = "no-store"  # the link works once: keep it out of caches
-    link = send_invite(background, settings, person, token, expires_at, actor)
+    invite = None
+    if token is not None and expires_at is not None:
+        link = send_invite(background, settings, person, token, expires_at, actor)
+        invite = MemberInviteOut(url=link.url, expires_at=link.expires_at, emailed=link.emailed)
     return ProjectInviteOut(
         person=(await organisation_members.to_out(session, [person]))[0],
         kind=kind,
-        invite=MemberInviteOut(url=link.url, expires_at=link.expires_at, emailed=link.emailed),
+        invite=invite,
     )
 
 
@@ -299,9 +303,11 @@ async def invite_person(
     background: BackgroundTasks,
 ) -> ProjectInviteOut:
     """Project leads and Managers: invite a new person. `team` = a new developer / PM joins
-    this project; `client` = a new contact of the project's client (external projects). Returns
-    the invite link once (no email yet); it works for 30 days. 409 EMAIL_TAKEN when the email
-    already has an account (add existing people with POST /members)."""
+    this project; `client` = a new contact of the project's client (external projects). The
+    invite link (30 days) is emailed to the person, or returned once in `invite.url` when no
+    email can be sent. A team member while Microsoft sign-in is on gets no link (`invite` null):
+    they sign in with Microsoft. 409 EMAIL_TAKEN when the email already has an account (add
+    existing people with POST /members)."""
     project = await service.authorize(
         session, user, project_id, Action.MEMBER_MANAGE, writable=True
     )
@@ -322,7 +328,8 @@ async def resend_invite(
     background: BackgroundTasks,
 ) -> ProjectInviteOut:
     """Resend: a new link for a team member or client contact who has not joined yet (409
-    ALREADY_JOINED otherwise). Older unused links stop working."""
+    ALREADY_JOINED otherwise). Older unused links stop working. 409 USE_MICROSOFT_SIGN_IN for a
+    team member while Microsoft sign-in is on (they sign in with Microsoft)."""
     project = await service.authorize(
         session, user, project_id, Action.MEMBER_MANAGE, writable=True
     )

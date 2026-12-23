@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     # How long a "forgot password" link works.
     password_reset_minutes: int = 60
     access_token_minutes: int = 480
+    # "Keep me signed in on this device" ticked at password sign-in (Mayank 14.12.2026): the token
+    # lasts this many days instead of access_token_minutes. Signing out, a new password or a
+    # deactivated account still ends it at once.
+    remember_me_days: int = 7
     # Sign-in is blocked for `lockout_minutes` after `max_failed_logins` wrong passwords in a row.
     # 15 (Mayank 11.12.2026, was 5): people mistype; the per-IP sign-in limit still slows guessing.
     max_failed_logins: int = 15

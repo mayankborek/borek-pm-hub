@@ -8,10 +8,10 @@
 - [ ] Branch is named `<type>/short-description` (feature, fix, chore) and was cut from `dev`
 - [ ] I did not push this work straight to `dev` or `main`
 
-## Backend area (Mayank's)
-`backend/` (including its Dockerfile) and `docker-compose.yml` are changed by Mayank only.
-- [ ] This PR does not touch them, **or** Mayank agreed to it first (say where: chat, ticket)
-- [ ] No new database migration, API field or permission rule without his approval
+## Backend and API changes
+Anyone may change the backend. If this PR adds a migration, an API field or a permission rule:
+- [ ] Said so in the description above, with how to roll it back
+- [ ] `docs/api/openapi.json` re-exported and the permission tests updated
 
 ## Checklist
 - [ ] Tests added or updated

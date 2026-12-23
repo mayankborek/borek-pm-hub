@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { navItems, paths } from '@/app/routes';
+import { usePreProjectsTab } from '@/features/auth/permissionsApi';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import flowLogo from '@/assets/borek-flow-nav-white.svg';
@@ -14,6 +15,7 @@ export function AppLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { t } = usePrefs();
+  const preProjects = usePreProjectsTab();
   if (!user) return null;
 
   const title =
@@ -31,6 +33,8 @@ export function AppLayout() {
         ? 'Backlog'
         : /^\/projects\/[^/]+\/milestones\/?$/.test(pathname)
         ? 'Milestones'
+        : /^\/projects\/[^/]+\/offer\/?$/.test(pathname)
+        ? 'Project Offer'
         : /^\/projects\/[^/]+\/settings(\/|$)/.test(pathname)
         ? 'Settings'
         : /^\/projects\/[^/]+\/change-requests\/?$/.test(pathname)
@@ -41,7 +45,7 @@ export function AppLayout() {
         ? 'Task details'
         : navItems.find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))?.label ?? 'Borek Flow';
 
-  const items = navItems.filter((i) => i.roles.includes(user.role));
+  const items = navItems.filter((i) => i.roles.includes(user.role) && (i.to !== paths.preProjects || preProjects));
 
   return (
     <div className="shell pm">

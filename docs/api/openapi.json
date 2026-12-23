@@ -432,7 +432,15 @@
       "AdminUserCreatedOut": {
         "properties": {
           "invite": {
-            "$ref": "#/components/schemas/InviteOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InviteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a staff account while Microsoft sign-in is on: the person signs in with Microsoft (same email), no password link is made."
           },
           "user": {
             "$ref": "#/components/schemas/AdminUserOut"
@@ -1485,6 +1493,21 @@
         "title": "Body_upload_change_request_attachment_api_v1_client_projects__project_id__change_requests__request_id__attachments_post",
         "type": "object"
       },
+      "Body_upload_document_api_v1_pre_projects__record_id__documents_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Same file types and size limit as tasks.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_document_api_v1_pre_projects__record_id__documents_post",
+        "type": "object"
+      },
       "Body_upload_file_api_v1_tasks__task_id__attachments_post": {
         "properties": {
           "file": {
@@ -1498,6 +1521,62 @@
           "file"
         ],
         "title": "Body_upload_file_api_v1_tasks__task_id__attachments_post",
+        "type": "object"
+      },
+      "Body_upload_offer_api_v1_pre_projects__record_id__offer_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A PDF or Word file.",
+            "title": "File",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The offer's current `version`, when it already exists.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_offer_api_v1_pre_projects__record_id__offer_upload_post",
+        "type": "object"
+      },
+      "Body_upload_project_offer_api_v1_projects__project_id__offer_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A PDF or Word file.",
+            "title": "File",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The offer's current `version`, when it already exists.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_project_offer_api_v1_projects__project_id__offer_upload_post",
         "type": "object"
       },
       "BudgetSet": {
@@ -2634,7 +2713,7 @@
         "description": "The four dashboard numbers, over the client's authorized projects.",
         "properties": {
           "active_projects": {
-            "description": "Not completed and not cancelled.",
+            "description": "Projects with status 'active'.",
             "title": "Active Projects",
             "type": "integer"
           },
@@ -2782,6 +2861,28 @@
             "description": "When it was reached; null while open.",
             "title": "Completed On"
           },
+          "completion_criteria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Criteria"
+          },
+          "deliverable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliverable"
+          },
           "due_date": {
             "format": "date",
             "title": "Due Date",
@@ -2809,6 +2910,18 @@
             "description": "The date before an approved change request moved it (state revised).",
             "title": "Original Due Date"
           },
+          "phase_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The phase the milestone belongs to, if any.",
+            "title": "Phase Name"
+          },
           "progress": {
             "anyOf": [
               {
@@ -2818,7 +2931,7 @@
                 "type": "null"
               }
             ],
-            "description": "100 once reached, else null = not available. Never task-based for clients.",
+            "description": "100 once reached, else the share of linked tasks done (the same number the PM sees); null = no linked tasks. The tasks themselves are never sent.",
             "title": "Progress"
           },
           "requested_date": {
@@ -2845,6 +2958,9 @@
           "due_date",
           "state",
           "progress",
+          "phase_name",
+          "deliverable",
+          "completion_criteria",
           "completed_on",
           "original_due_date",
           "requested_date",
@@ -2928,6 +3044,10 @@
             "title": "Id",
             "type": "string"
           },
+          "is_late": {
+            "title": "Is Late",
+            "type": "boolean"
+          },
           "milestones": {
             "description": "Visible milestones, by due date.",
             "items": {
@@ -2949,7 +3069,7 @@
                 "type": "null"
               }
             ],
-            "description": "100 once completed, else null = not available.",
+            "description": "The completed share, as the PM sees it.",
             "title": "Progress"
           },
           "start_date": {
@@ -2968,6 +3088,7 @@
           "end_date",
           "status",
           "progress",
+          "is_late",
           "milestones"
         ],
         "title": "ClientPhaseOut",
@@ -3175,7 +3296,7 @@
                 "type": "null"
               }
             ],
-            "description": "Progress the PM published (newest published report that shares one), 0-100. Null = not published yet (show 'Progress not published yet', never 0%).",
+            "description": "Overall progress 0-100: the share of milestones reached, or of tasks done when the project has no milestones. Null = nothing to measure yet. Only this number leaves; no task or milestone behind it that is not shown to the client.",
             "title": "Progress"
           },
           "progress_published_on": {
@@ -3190,6 +3311,14 @@
             ],
             "description": "Date of the report that published `progress`.",
             "title": "Progress Published On"
+          },
+          "progress_trend": {
+            "description": "One point per week since the project start, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/ProgressPointOut"
+            },
+            "title": "Progress Trend",
+            "type": "array"
           },
           "project_manager": {
             "anyOf": [
@@ -3247,6 +3376,19 @@
           },
           "status": {
             "$ref": "#/components/schemas/ProjectStatus"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Target completion: the last visible milestone's date, else the project's end date; null = not planned yet.",
+            "title": "Target Date"
           }
         },
         "required": [
@@ -3259,6 +3401,7 @@
           "due_date",
           "health",
           "progress",
+          "target_date",
           "progress_published_on",
           "published_on",
           "published_by",
@@ -3270,6 +3413,7 @@
           "contacts",
           "reports",
           "milestones",
+          "progress_trend",
           "change_requests",
           "activity"
         ],
@@ -3367,7 +3511,7 @@
                 "type": "null"
               }
             ],
-            "description": "Progress the PM published (newest published report that shares one), 0-100. Null = not published yet (show 'Progress not published yet', never 0%).",
+            "description": "Overall progress 0-100: the share of milestones reached, or of tasks done when the project has no milestones. Null = nothing to measure yet. Only this number leaves; no task or milestone behind it that is not shown to the client.",
             "title": "Progress"
           },
           "progress_published_on": {
@@ -3431,6 +3575,19 @@
           },
           "status": {
             "$ref": "#/components/schemas/ProjectStatus"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Target completion: the last visible milestone's date, else the project's end date; null = not planned yet.",
+            "title": "Target Date"
           }
         },
         "required": [
@@ -3443,6 +3600,7 @@
           "due_date",
           "health",
           "progress",
+          "target_date",
           "progress_published_on",
           "published_on",
           "published_by",
@@ -3953,6 +4111,18 @@
       },
       "ClientRoadmapOut": {
         "properties": {
+          "overall_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Overall project progress, the same number the PM sees (hidden milestones count in it; only the number leaves). Null = no milestones.",
+            "title": "Overall Progress"
+          },
           "phases": {
             "description": "Visible phases, in roadmap order.",
             "items": {
@@ -4009,6 +4179,7 @@
           "today",
           "range_start",
           "range_end",
+          "overall_progress",
           "phases",
           "unphased_milestones"
         ],
@@ -4159,6 +4330,28 @@
             "description": "When it was reached; null while open.",
             "title": "Completed On"
           },
+          "completion_criteria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Criteria"
+          },
+          "deliverable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliverable"
+          },
           "due_date": {
             "format": "date",
             "title": "Due Date",
@@ -4186,6 +4379,18 @@
             "description": "The date before an approved change request moved it (state revised).",
             "title": "Original Due Date"
           },
+          "phase_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The phase the milestone belongs to, if any.",
+            "title": "Phase Name"
+          },
           "progress": {
             "anyOf": [
               {
@@ -4195,7 +4400,7 @@
                 "type": "null"
               }
             ],
-            "description": "100 once reached, else null = not available. Never task-based for clients.",
+            "description": "100 once reached, else the share of linked tasks done (the same number the PM sees); null = no linked tasks. The tasks themselves are never sent.",
             "title": "Progress"
           },
           "project_id": {
@@ -4231,6 +4436,9 @@
           "due_date",
           "state",
           "progress",
+          "phase_name",
+          "deliverable",
+          "completion_criteria",
           "completed_on",
           "original_due_date",
           "requested_date",
@@ -4584,6 +4792,74 @@
           "count"
         ],
         "title": "DistributionItem",
+        "type": "object"
+      },
+      "DocumentList": {
+        "properties": {
+          "can_upload": {
+            "description": "The Manager and the record's PM may upload.",
+            "title": "Can Upload",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "can_upload"
+        ],
+        "title": "DocumentList",
+        "type": "object"
+      },
+      "DocumentOut": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "content_type",
+          "size_bytes",
+          "uploaded_by",
+          "created_at"
+        ],
+        "title": "DocumentOut",
         "type": "object"
       },
       "EstimateUnit": {
@@ -5492,7 +5768,7 @@
       "InviteOut": {
         "properties": {
           "emailed": {
-            "description": "True when the link was also emailed to the person (MAIL_MODE=graph).",
+            "description": "True when the link was emailed to the person (MAIL_MODE=graph); then `url` is null.",
             "title": "Emailed",
             "type": "boolean"
           },
@@ -5502,9 +5778,16 @@
             "type": "string"
           },
           "url": {
-            "description": "Hand this to the person. It is shown only once.",
-            "title": "Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link, only when it could not be emailed (`emailed` false, MAIL_MODE=log): hand it to the person yourself; shown only once. Null when it was emailed: only the person gets it, so nobody else can open it first.",
+            "title": "Url"
           }
         },
         "required": [
@@ -5848,6 +6131,12 @@
             "minLength": 1,
             "title": "Password",
             "type": "string"
+          },
+          "remember_me": {
+            "default": false,
+            "description": "\"Keep me signed in on this device\": the token lasts 7 days (REMEMBER_ME_DAYS) instead of 8 hours. The frontend keeps it where it survives closing the browser only when this is ticked.",
+            "title": "Remember Me",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5924,7 +6213,7 @@
       "ManagerKpis": {
         "properties": {
           "active_projects": {
-            "description": "Not completed, not cancelled.",
+            "description": "Projects with status 'active' (not planned, on hold, completed or cancelled).",
             "title": "Active Projects",
             "type": "integer"
           },
@@ -6060,7 +6349,7 @@
       "MemberInviteOut": {
         "properties": {
           "emailed": {
-            "description": "True when the link was also emailed to the person (MAIL_MODE=graph).",
+            "description": "True when the link was emailed to the person (MAIL_MODE=graph); then `url` is null.",
             "title": "Emailed",
             "type": "boolean"
           },
@@ -6070,9 +6359,16 @@
             "type": "string"
           },
           "url": {
-            "description": "Hand this to the person. It is shown only once.",
-            "title": "Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link, only when it could not be emailed (`emailed` false, MAIL_MODE=log): hand it to the person yourself; shown only once. Null when it was emailed: only the person gets it, so nobody else can open it first.",
+            "title": "Url"
           }
         },
         "required": [
@@ -6567,6 +6863,15 @@
         ],
         "title": "MilestoneDetailOut",
         "type": "object"
+      },
+      "MilestoneFilter": {
+        "enum": [
+          "reached",
+          "ahead",
+          "late"
+        ],
+        "title": "MilestoneFilter",
+        "type": "string"
       },
       "MilestoneMarker": {
         "description": "The diamond on the portfolio roadmap.",
@@ -7317,6 +7622,392 @@
           "name"
         ],
         "title": "NotificationProject",
+        "type": "object"
+      },
+      "OfferForm": {
+        "additionalProperties": false,
+        "description": "The Create offer form: client, summary, scope, phases and milestones.",
+        "properties": {
+          "client": {
+            "maxLength": 200,
+            "title": "Client",
+            "type": "string"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/OfferMilestone"
+            },
+            "maxItems": 100,
+            "title": "Milestones",
+            "type": "array"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/OfferPhase"
+            },
+            "maxItems": 30,
+            "title": "Phases",
+            "type": "array"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "title": "OfferForm",
+        "type": "object"
+      },
+      "OfferMilestone": {
+        "additionalProperties": false,
+        "properties": {
+          "deliverable": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliverable"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A phase name.",
+            "title": "Phase"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "due_date"
+        ],
+        "title": "OfferMilestone",
+        "type": "object"
+      },
+      "OfferOut": {
+        "properties": {
+          "can_create_project": {
+            "description": "Accepted, and the viewer is the PM.",
+            "title": "Can Create Project",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "current_version": {
+            "title": "Current Version",
+            "type": "integer"
+          },
+          "extraction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferForm"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phases and milestones found in the newest uploaded file (to review)."
+          },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferForm"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest version, when it was made by the form."
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pre_project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pre Project Id"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OfferStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "versions": {
+            "description": "Newest first; older ones stay available.",
+            "items": {
+              "$ref": "#/components/schemas/OfferVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "pre_project_id",
+          "project_id",
+          "status",
+          "current_version",
+          "version",
+          "versions",
+          "form",
+          "extraction",
+          "can_edit",
+          "can_create_project",
+          "updated_at"
+        ],
+        "title": "OfferOut",
+        "type": "object"
+      },
+      "OfferPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "start_date",
+          "end_date"
+        ],
+        "title": "OfferPhase",
+        "type": "object"
+      },
+      "OfferSave": {
+        "additionalProperties": false,
+        "description": "Create offer / Save: every save is a new version.",
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/OfferForm"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The offer's version, when it already exists.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "form"
+        ],
+        "title": "OfferSave",
+        "type": "object"
+      },
+      "OfferSource": {
+        "enum": [
+          "created",
+          "uploaded"
+        ],
+        "title": "OfferSource",
+        "type": "string"
+      },
+      "OfferState": {
+        "description": "The Project Offer section of a Pre-Project or a delivery project: none yet, or the offer.",
+        "properties": {
+          "can_edit": {
+            "description": "May upload or create the first version.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "offer",
+          "can_edit"
+        ],
+        "title": "OfferState",
+        "type": "object"
+      },
+      "OfferStatus": {
+        "enum": [
+          "draft",
+          "sent",
+          "accepted",
+          "declined"
+        ],
+        "title": "OfferStatus",
+        "type": "string"
+      },
+      "OfferStatusChange": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/OfferStatus"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "status"
+        ],
+        "title": "OfferStatusChange",
+        "type": "object"
+      },
+      "OfferVersionOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "$ref": "#/components/schemas/PersonBrief"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "has_phases": {
+            "description": "The version has phases or milestones to build from.",
+            "title": "Has Phases",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OfferSource"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "source",
+          "file_name",
+          "size_bytes",
+          "created_by",
+          "created_at",
+          "has_phases"
+        ],
+        "title": "OfferVersionOut",
         "type": "object"
       },
       "OrganisationBrief": {
@@ -9133,6 +9824,18 @@
             ],
             "description": "Upcoming delivery: the open milestone due first (late ones included)."
           },
+          "overall_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Overall project progress, calculated now by the one shared rule (milestones, else tasks done); null = nothing to show yet.",
+            "title": "Overall Progress"
+          },
           "progress": {
             "anyOf": [
               {
@@ -9254,6 +9957,770 @@
         "title": "PortfolioRoadmapOut",
         "type": "object"
       },
+      "PreProjectBrief": {
+        "properties": {
+          "account_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "decision_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "offer_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Type"
+          },
+          "size_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Tier"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "client_name",
+          "contact_name",
+          "account_manager",
+          "project_manager",
+          "project_type",
+          "size_tier",
+          "status",
+          "decision_date",
+          "offer_status",
+          "project_id",
+          "updated_at"
+        ],
+        "title": "PreProjectBrief",
+        "type": "object"
+      },
+      "PreProjectCreate": {
+        "additionalProperties": false,
+        "description": "A new Pre-Project (the Manager; later Pitch fills the same fields).",
+        "properties": {
+          "account_manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An Account Manager.",
+            "title": "Account Manager Id"
+          },
+          "client_name": {
+            "maxLength": 200,
+            "title": "Client Name",
+            "type": "string"
+          },
+          "client_organisation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Organisation Id"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "contact_position": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Position"
+          },
+          "decision_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client's target decision.",
+            "title": "Decision Date"
+          },
+          "problem_statement": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Statement"
+          },
+          "project_manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Project Manager.",
+            "title": "Project Manager Id"
+          },
+          "project_type": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Picklist value.",
+            "title": "Project Type"
+          },
+          "second_meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Meeting Date"
+          },
+          "size_tier": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Picklist value.",
+            "title": "Size Tier"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Pitch id.",
+            "title": "Source Ref"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out: the first.",
+            "title": "Status"
+          }
+        },
+        "required": [
+          "client_name"
+        ],
+        "title": "PreProjectCreate",
+        "type": "object"
+      },
+      "PreProjectListOut": {
+        "properties": {
+          "can_create": {
+            "default": false,
+            "description": "The user may add a Pre-Project (Manager).",
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PreProjectBrief"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PreProjectListOut",
+        "type": "object"
+      },
+      "PreProjectOptions": {
+        "description": "The picklists of the detail form, and who can be PM or AM.",
+        "properties": {
+          "account_managers": {
+            "items": {
+              "$ref": "#/components/schemas/PersonBrief"
+            },
+            "title": "Account Managers",
+            "type": "array"
+          },
+          "project_managers": {
+            "items": {
+              "$ref": "#/components/schemas/PersonBrief"
+            },
+            "title": "Project Managers",
+            "type": "array"
+          },
+          "project_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Project Types",
+            "type": "array"
+          },
+          "size_tiers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Size Tiers",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_types",
+          "size_tiers",
+          "statuses",
+          "project_managers",
+          "account_managers"
+        ],
+        "title": "PreProjectOptions",
+        "type": "object"
+      },
+      "PreProjectOut": {
+        "properties": {
+          "account_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_assign": {
+            "description": "Assign or change the PM and the AM.",
+            "title": "Can Assign",
+            "type": "boolean"
+          },
+          "can_create_project": {
+            "description": "The PM may create the project (offer accepted).",
+            "title": "Can Create Project",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "description": "Edit the content and the offer (false = read only).",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "client_organisation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Organisation Id"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "contact_position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Position"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "offer_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem_statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Statement"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Type"
+          },
+          "second_meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Meeting Date"
+          },
+          "size_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Tier"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "client_name",
+          "contact_name",
+          "account_manager",
+          "project_manager",
+          "project_type",
+          "size_tier",
+          "status",
+          "decision_date",
+          "offer_status",
+          "project_id",
+          "updated_at",
+          "client_organisation_id",
+          "contact_position",
+          "problem_statement",
+          "second_meeting_date",
+          "source_ref",
+          "version",
+          "created_at",
+          "can_edit",
+          "can_assign",
+          "can_create_project"
+        ],
+        "title": "PreProjectOut",
+        "type": "object"
+      },
+      "PreProjectUpdate": {
+        "additionalProperties": false,
+        "description": "Send `version` and only what changes; null clears an optional field. Changing the PM or\nthe AM is for the Manager.",
+        "properties": {
+          "account_manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Manager Id"
+          },
+          "client_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
+          "client_organisation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Organisation Id"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "contact_position": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Position"
+          },
+          "decision_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Date"
+          },
+          "problem_statement": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem Statement"
+          },
+          "project_manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Manager Id"
+          },
+          "project_type": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Type"
+          },
+          "second_meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Meeting Date"
+          },
+          "size_tier": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Tier"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "PreProjectUpdate",
+        "type": "object"
+      },
       "PriorityCount": {
         "properties": {
           "count": {
@@ -9354,6 +10821,25 @@
           }
         },
         "title": "ProfileUpdate",
+        "type": "object"
+      },
+      "ProgressPointOut": {
+        "properties": {
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "week_end": {
+            "format": "date",
+            "title": "Week End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_end",
+          "percent"
+        ],
+        "title": "ProgressPointOut",
         "type": "object"
       },
       "ProjectBrief": {
@@ -9628,7 +11114,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only when `new_client.contact` was sent: hand `invite.url` to the person (shown once, no email is sent yet)."
+            "description": "Only when `new_client.contact` was sent: the contact's invite link is emailed to them (`invite.emailed`), or returned once in `invite.url` to hand over when no email can be sent."
           },
           "client_organisation": {
             "anyOf": [
@@ -9965,6 +11451,129 @@
         "title": "ProjectDetailOut",
         "type": "object"
       },
+      "ProjectFromOffer": {
+        "additionalProperties": false,
+        "description": "The reviewed preview, confirmed: the project and exactly these phases and milestones.",
+        "properties": {
+          "client_organisation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Organisation Id"
+          },
+          "code": {
+            "maxLength": 40,
+            "title": "Code",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/OfferMilestone"
+            },
+            "maxItems": 100,
+            "title": "Milestones",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "offer_version": {
+            "description": "The offer's version the PM reviewed.",
+            "minimum": 1.0,
+            "title": "Offer Version",
+            "type": "integer"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/OfferPhase"
+            },
+            "maxItems": 30,
+            "title": "Phases",
+            "type": "array"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "target_end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target End Date"
+          }
+        },
+        "required": [
+          "offer_version",
+          "code",
+          "name"
+        ],
+        "title": "ProjectFromOffer",
+        "type": "object"
+      },
+      "ProjectFromOfferOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "milestones": {
+            "title": "Milestones",
+            "type": "integer"
+          },
+          "phases": {
+            "title": "Phases",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "code",
+          "phases",
+          "milestones"
+        ],
+        "title": "ProjectFromOfferOut",
+        "type": "object"
+      },
       "ProjectHealth": {
         "properties": {
           "level": {
@@ -9985,6 +11594,94 @@
           "reasons"
         ],
         "title": "ProjectHealth",
+        "type": "object"
+      },
+      "ProjectHealthReportOut": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/ReportClient"
+          },
+          "client_organisation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganisationBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/ReportDelivery"
+          },
+          "leads": {
+            "items": {
+              "$ref": "#/components/schemas/PersonBrief"
+            },
+            "title": "Leads",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/ReportOverall"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_status": {
+            "description": "The project's status (active, cancelled ...).",
+            "title": "Project Status",
+            "type": "string"
+          },
+          "read_only": {
+            "description": "True for an archived or cancelled project: still readable and exportable, but not in the active lists and nothing on it can be changed.",
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "risks": {
+            "$ref": "#/components/schemas/ReportRisks"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/ReportSchedule"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ReportScope"
+          },
+          "sections": {
+            "default": [],
+            "description": "The six sections as the PDF draws them (same facts, tables and colours): the screen renders these, so the screen and the PDF cannot disagree.",
+            "items": {
+              "$ref": "#/components/schemas/ReportSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "code",
+          "name",
+          "client_organisation",
+          "leads",
+          "project_status",
+          "read_only",
+          "overall",
+          "schedule",
+          "scope",
+          "delivery",
+          "risks",
+          "client"
+        ],
+        "title": "ProjectHealthReportOut",
         "type": "object"
       },
       "ProjectHealthRow": {
@@ -10250,7 +11947,15 @@
       "ProjectInviteOut": {
         "properties": {
           "invite": {
-            "$ref": "#/components/schemas/MemberInviteOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberInviteOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a new team member while Microsoft sign-in is on: they sign in with Microsoft (same email), no password link is made."
           },
           "kind": {
             "enum": [
@@ -10902,6 +12607,15 @@
         "title": "RaciRole",
         "type": "string"
       },
+      "Rag": {
+        "enum": [
+          "green",
+          "amber",
+          "red"
+        ],
+        "title": "Rag",
+        "type": "string"
+      },
       "RagStatus": {
         "enum": [
           "green",
@@ -11470,6 +13184,35 @@
         "title": "RegisterUpdate",
         "type": "object"
       },
+      "ReportAttentionItem": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_type": {
+            "title": "Item Type",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "item_type",
+          "state"
+        ],
+        "title": "ReportAttentionItem",
+        "type": "object"
+      },
       "ReportBlocker": {
         "additionalProperties": false,
         "description": "Developer entry point \"Report blocker\": moves the task to the project's Blocked status\nwith the reason in one step. The project leads are notified (task.blocked).",
@@ -11624,6 +13367,149 @@
         "title": "ReportBrief",
         "type": "object"
       },
+      "ReportChangeRequest": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "schedule_impact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "E.g. '3 days'; null = not assessed.",
+            "title": "Schedule Impact"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "status",
+          "size",
+          "schedule_impact"
+        ],
+        "title": "ReportChangeRequest",
+        "type": "object"
+      },
+      "ReportClient": {
+        "description": "f. Client status and the items that need management attention.",
+        "properties": {
+          "attention_items": {
+            "description": "Open ones, at most five.",
+            "items": {
+              "$ref": "#/components/schemas/ReportAttentionItem"
+            },
+            "title": "Attention Items",
+            "type": "array"
+          },
+          "attention_open": {
+            "title": "Attention Open",
+            "type": "integer"
+          },
+          "blocker_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker Note"
+          },
+          "blocker_status": {
+            "$ref": "#/components/schemas/BlockerStatus"
+          },
+          "has_client": {
+            "title": "Has Client",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ClientStatus"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "has_client",
+          "status",
+          "reason",
+          "updated_at",
+          "updated_by",
+          "stale",
+          "blocker_status",
+          "blocker_note",
+          "attention_open",
+          "attention_items"
+        ],
+        "title": "ReportClient",
+        "type": "object"
+      },
       "ReportContent": {
         "description": "What the report shows, generic so the preview and the PDF render every type the same\nway: KPI tiles, a status distribution, label/value facts and tables.",
         "properties": {
@@ -11651,6 +13537,15 @@
             "title": "Kpis",
             "type": "array"
           },
+          "sections": {
+            "default": [],
+            "description": "Project status: the six sections of the Project Health report, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ReportSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
           "tables": {
             "default": [],
             "items": {
@@ -11663,9 +13558,47 @@
         "title": "ReportContent",
         "type": "object"
       },
+      "ReportDelivery": {
+        "description": "d. Delivery: open, on-hold and past-due tasks.",
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "on_hold": {
+            "title": "On Hold",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "past_due": {
+            "title": "Past Due",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "on_hold",
+          "past_due",
+          "completed",
+          "total"
+        ],
+        "title": "ReportDelivery",
+        "type": "object"
+      },
       "ReportEdit": {
         "additionalProperties": false,
         "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/ReportFilters",
+            "description": "Narrow the data (see ReportFilters)."
+          },
           "kind": {
             "$ref": "#/components/schemas/ReportKind"
           },
@@ -11742,6 +13675,69 @@
         "title": "ReportEdit",
         "type": "object"
       },
+      "ReportFilters": {
+        "additionalProperties": false,
+        "description": "Narrows the data of a report; every field is optional, an empty list = no filter.\n- tasks: `status_ids`, `assignee_ids` (`unassigned` for tasks nobody has), `sprint_id`;\n- milestones: `milestone_states` (reached / ahead / late);\n- change_requests: `request_statuses` (pending, in_review, approved, declined).\nThe other types take no filters.",
+        "properties": {
+          "assignee_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Assignee Ids",
+            "type": "array"
+          },
+          "milestone_states": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MilestoneFilter"
+            },
+            "maxItems": 3,
+            "title": "Milestone States",
+            "type": "array"
+          },
+          "request_statuses": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Request Statuses",
+            "type": "array"
+          },
+          "sprint_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sprint Id"
+          },
+          "status_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Status Ids",
+            "type": "array"
+          },
+          "unassigned": {
+            "default": false,
+            "title": "Unassigned",
+            "type": "boolean"
+          }
+        },
+        "title": "ReportFilters",
+        "type": "object"
+      },
       "ReportKind": {
         "enum": [
           "tasks",
@@ -11804,6 +13800,9 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/ReportFilters"
           },
           "generated_at": {
             "format": "date-time",
@@ -11932,6 +13931,7 @@
           "version",
           "created_at",
           "updated_at",
+          "filters",
           "project_name",
           "project_code",
           "client_name",
@@ -11941,10 +13941,285 @@
         "title": "ReportOut",
         "type": "object"
       },
+      "ReportOverall": {
+        "description": "a. Overall health, the reporting date and a one-line reason.",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/HealthLevel"
+          },
+          "rag": {
+            "$ref": "#/components/schemas/Rag",
+            "description": "green = on track, amber = needs attention, red = intervention."
+          },
+          "reason": {
+            "description": "One line: the worst reason, or that nothing is wrong.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/HealthReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "reporting_date": {
+            "format": "date",
+            "title": "Reporting Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "rag",
+          "reporting_date",
+          "reason",
+          "reasons"
+        ],
+        "title": "ReportOverall",
+        "type": "object"
+      },
+      "ReportRiskItem": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RiskKind"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null = nobody owns it yet (shown as such)."
+          },
+          "ref": {
+            "description": "R-01, I-02 or the task key.",
+            "title": "Ref",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "ref",
+          "title",
+          "detail",
+          "owner"
+        ],
+        "title": "ReportRiskItem",
+        "type": "object"
+      },
+      "ReportRisks": {
+        "description": "e. Risks and blockers: the top open items, each with an owner.",
+        "properties": {
+          "items": {
+            "description": "Most severe first, at most five.",
+            "items": {
+              "$ref": "#/components/schemas/ReportRiskItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_open": {
+            "title": "Total Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_open",
+          "items"
+        ],
+        "title": "ReportRisks",
+        "type": "object"
+      },
+      "ReportSchedule": {
+        "description": "b. Schedule: phase progress and the next milestones.",
+        "properties": {
+          "late_milestones": {
+            "title": "Late Milestones",
+            "type": "integer"
+          },
+          "next_milestones": {
+            "description": "Up to three, soonest first.",
+            "items": {
+              "$ref": "#/components/schemas/HealthMilestone"
+            },
+            "title": "Next Milestones",
+            "type": "array"
+          },
+          "overall_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shared Overall project progress.",
+            "title": "Overall Progress"
+          },
+          "phases": {
+            "description": "Every phase, in order, with its done share.",
+            "items": {
+              "$ref": "#/components/schemas/HealthPhase"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "planned_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Progress"
+          }
+        },
+        "required": [
+          "overall_progress",
+          "planned_progress",
+          "phases",
+          "next_milestones",
+          "late_milestones"
+        ],
+        "title": "ReportSchedule",
+        "type": "object"
+      },
+      "ReportScope": {
+        "description": "c. Scope: open change requests and their impact.",
+        "properties": {
+          "items": {
+            "description": "Newest first, at most five.",
+            "items": {
+              "$ref": "#/components/schemas/ReportChangeRequest"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "not_assessed": {
+            "description": "Open requests without a schedule impact yet.",
+            "title": "Not Assessed",
+            "type": "integer"
+          },
+          "open_change_requests": {
+            "title": "Open Change Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open_change_requests",
+          "not_assessed",
+          "items"
+        ],
+        "title": "ReportScope",
+        "type": "object"
+      },
+      "ReportSection": {
+        "description": "One of the six cards, ready to draw: heading, status word, label / value rows and an\noptional table. `facts` and `table` both empty = \"Nothing to report\".",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "facts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SectionFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "E.g. Green; shown next to the heading.",
+            "title": "Status"
+          },
+          "table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionTable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "title": "ReportSection",
+        "type": "object"
+      },
       "ReportSettings": {
         "additionalProperties": false,
         "description": "Generate (POST) and Edit (PUT, same fields + version). Periods:\n- tasks, milestones, change_requests: `custom` with period_start and period_end;\n- project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;\n  saved as that Monday to Sunday);\n- other: `overall`; `title` and `summary` (the expert summary) are required.",
         "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/ReportFilters",
+            "description": "Narrow the data (see ReportFilters)."
+          },
           "kind": {
             "$ref": "#/components/schemas/ReportKind"
           },
@@ -12662,6 +14937,15 @@
         "title": "ReservationUpdate",
         "type": "object"
       },
+      "RiskKind": {
+        "enum": [
+          "risk",
+          "issue",
+          "blocked_task"
+        ],
+        "title": "RiskKind",
+        "type": "string"
+      },
       "RoadmapLane": {
         "properties": {
           "client_organisation": {
@@ -12812,6 +15096,18 @@
       "RoadmapOut": {
         "description": "Everything the roadmap screen draws, in one call.",
         "properties": {
+          "overall_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Overall project progress: the one number the PM's Overview, the portfolio and the client show. Null = no milestones.",
+            "title": "Overall Progress"
+          },
           "phases": {
             "description": "In roadmap order.",
             "items": {
@@ -12870,6 +15166,7 @@
           "today",
           "range_start",
           "range_end",
+          "overall_progress",
           "phases",
           "unphased_milestones"
         ],
@@ -13162,6 +15459,36 @@
         "title": "ScheduleOut",
         "type": "object"
       },
+      "SectionFact": {
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "green / amber / red / neutral: the value's status colour.",
+            "title": "Colour"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "SectionFact",
+        "type": "object"
+      },
       "SectionOut": {
         "properties": {
           "controls": {
@@ -13191,6 +15518,33 @@
           "controls"
         ],
         "title": "SectionOut",
+        "type": "object"
+      },
+      "SectionTable": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "title": "SectionTable",
         "type": "object"
       },
       "Segment": {
@@ -15607,6 +17961,18 @@
             "title": "Open",
             "type": "integer"
           },
+          "overall_progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Overall project progress, the same number the client sees: the share of milestones reached, or of tasks done when there are no milestones; null = neither.",
+            "title": "Overall Progress"
+          },
           "overdue": {
             "description": "Open tasks whose due date is before today.",
             "title": "Overdue",
@@ -15651,6 +18017,7 @@
           "open",
           "completed",
           "progress_percent",
+          "overall_progress",
           "due_this_week",
           "overdue",
           "blocked",
@@ -18238,7 +20605,7 @@
         ]
       },
       "post": {
-        "description": "Creates the account without a password and returns its invite link (shown only once).",
+        "description": "Creates the account without a password. Its invite link is emailed to the person, or\nreturned once in `invite.url` when no email can be sent. Staff while Microsoft sign-in is on\nget no link (`invite` null): they sign in with Microsoft.",
         "operationId": "create_user_api_v1_admin_users_post",
         "requestBody": {
           "content": {
@@ -18460,7 +20827,7 @@
     },
     "/api/v1/admin/users/{user_id}/invite": {
       "post": {
-        "description": "A new link, for a person who lost theirs or forgot their password. The older link stops\nworking. The link is shown only once.",
+        "description": "A new link, for a person who lost theirs or forgot their password. The older link stops\nworking. Emailed, or shown once when no email can be sent. 409 `USE_MICROSOFT_SIGN_IN` for\nstaff while Microsoft sign-in is on and for accounts linked to Microsoft.",
         "operationId": "create_invite_api_v1_admin_users__user_id__invite_post",
         "parameters": [
           {
@@ -20935,6 +23302,111 @@
         ]
       }
     },
+    "/api/v1/offers/{offer_id}/versions/{number}/file": {
+      "get": {
+        "description": "The uploaded file of a version (logged as a download).",
+        "operationId": "download_version_api_v1_offers__offer_id__versions__number__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Version",
+        "tags": [
+          "project-offers"
+        ]
+      }
+    },
+    "/api/v1/offers/{offer_id}/versions/{number}/pdf": {
+      "get": {
+        "description": "Export PDF: a version made with the form (logged as a download).",
+        "operationId": "export_version_pdf_api_v1_offers__offer_id__versions__number__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The created offer as a PDF in the Borek CI"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Version Pdf",
+        "tags": [
+          "project-offers"
+        ]
+      }
+    },
     "/api/v1/organisations": {
       "get": {
         "operationId": "list_organisations_api_v1_organisations_get",
@@ -22061,6 +24533,706 @@
         "summary": "Portfolio Roadmap",
         "tags": [
           "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/pre-projects": {
+      "get": {
+        "description": "The Pre-Projects the user sees: the Manager and the Administrator all, a PM the ones they\nare the PM of, an Account Manager the ones they are the AM of. 403 for the other roles.",
+        "operationId": "list_pre_projects_api_v1_pre_projects_get",
+        "parameters": [
+          {
+            "description": "Client, code or contact.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client, code or contact.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Pre Projects",
+        "tags": [
+          "pre-projects"
+        ]
+      },
+      "post": {
+        "description": "The Manager adds a Pre-Project (Pitch will fill the same fields through the integration).",
+        "operationId": "create_pre_project_api_v1_pre_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreProjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Pre Project",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/options": {
+      "get": {
+        "description": "The picklists (type, size tier, status) and who can be PM or AM.",
+        "operationId": "pre_project_options_api_v1_pre_projects_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Pre Project Options",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}": {
+      "get": {
+        "description": "Detail header: client, contact and position, AM, PM, problem statement, type, size tier,\nthe client's decision date, the 2nd meeting and the status. Logged as a view.",
+        "operationId": "get_pre_project_api_v1_pre_projects__record_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Pre Project",
+        "tags": [
+          "pre-projects"
+        ]
+      },
+      "patch": {
+        "description": "Edit (Manager, or the record's PM). Changing the PM or the AM is the Manager's: the AM and\nthe PM then get an in-app notification.",
+        "operationId": "update_pre_project_api_v1_pre_projects__record_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreProjectUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Pre Project",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/create-project": {
+      "get": {
+        "description": "The editable preview for \"Create project from offer\": the phases and milestones of the\nform, or those found in the file. Only the record's PM, only for an Accepted offer.",
+        "operationId": "project_preview_api_v1_pre_projects__record_id__create_project_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFromOffer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Preview",
+        "tags": [
+          "pre-projects"
+        ]
+      },
+      "post": {
+        "description": "Confirm the reviewed preview: the project, its phases and milestones are created in one\ntransaction; the offer moves to the project and both link to each other.",
+        "operationId": "create_project_api_v1_pre_projects__record_id__create_project_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectFromOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFromOfferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Project",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/documents": {
+      "get": {
+        "description": "The documents of a Pre-Project: whoever may view it (logged).",
+        "operationId": "list_documents_api_v1_pre_projects__record_id__documents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Documents",
+        "tags": [
+          "pre-projects"
+        ]
+      },
+      "post": {
+        "description": "Upload a document: the Manager and the record's PM (logged).",
+        "operationId": "upload_document_api_v1_pre_projects__record_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_api_v1_pre_projects__record_id__documents_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Document",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/documents/{document_id}/file": {
+      "get": {
+        "description": "Download a document: whoever may view the Pre-Project (logged as a download).",
+        "operationId": "download_document_api_v1_pre_projects__record_id__documents__document_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Document",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/offer": {
+      "get": {
+        "description": "The Project Offer section: the offer with every version, newest first.",
+        "operationId": "get_offer_api_v1_pre_projects__record_id__offer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Offer",
+        "tags": [
+          "pre-projects"
+        ]
+      },
+      "put": {
+        "description": "Create offer / save as draft: every save is a new version, older ones stay available.",
+        "operationId": "save_offer_api_v1_pre_projects__record_id__offer_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Offer",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/offer/status": {
+      "post": {
+        "description": "Draft \u2192 Sent \u2192 Accepted or Declined (409 for any other move).",
+        "operationId": "change_offer_status_api_v1_pre_projects__record_id__offer_status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferStatusChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Offer Status",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/offer/upload": {
+      "post": {
+        "description": "Upload offer: a PDF or Word file, as the next version. Phases and milestones found in it\ncome back as `extraction` (to review; empty = fill them in by hand).",
+        "operationId": "upload_offer_api_v1_pre_projects__record_id__offer_upload_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_offer_api_v1_pre_projects__record_id__offer_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Offer",
+        "tags": [
+          "pre-projects"
         ]
       }
     },
@@ -24151,6 +27323,95 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/health-report": {
+      "get": {
+        "description": "The Project Health report of one project (CR 5): always the same six sections, in this\norder: `overall` (Green / Amber / Red, the reporting date, a one-line reason), `schedule`,\n`scope`, `delivery`, `risks` (top open items, each with an owner) and `client` (client status\nand management attention). The screen and the PDF draw exactly this. Same access as the status\nboard (Managers, the client's Account Manager, the project's lead PM). Archived and cancelled\nprojects are not in the lists but open here, with `read_only` true. Figures are today's.",
+        "operationId": "get_health_report_api_v1_projects__project_id__health_report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectHealthReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Health Report",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/health-report/pdf": {
+      "get": {
+        "description": "The same report as `GET /health-report`, as a PDF built from that very object: the same\nsix sections, the same numbers; the project, the date and the exporting user in the header;\nno card split across pages. File `project-health-<code>-YYYY-MM-DD.pdf`.",
+        "operationId": "get_health_report_pdf_api_v1_projects__project_id__health_report_pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The Project Health report as a PDF (A4)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Health Report Pdf",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/issues": {
       "get": {
         "description": "Active issues; `status` narrows. Risks: highest score first. Others: oldest first.",
@@ -24984,6 +28245,104 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/offer": {
+      "get": {
+        "description": "The Project Offer area of a delivery project: the Manager and the lead PM view and upload,\nthe client's Account Manager views. 403 for everyone else.",
+        "operationId": "get_project_offer_api_v1_projects__project_id__offer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Offer",
+        "tags": [
+          "project-offers"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/offer/upload": {
+      "post": {
+        "description": "Upload or replace the offer of a delivery project (a new version; older ones stay).",
+        "operationId": "upload_project_offer_api_v1_projects__project_id__offer_upload_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_project_offer_api_v1_projects__project_id__offer_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Project Offer",
+        "tags": [
+          "project-offers"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/overview": {
       "get": {
         "description": "Published progress (and its trend), milestone completion, days left, client actions, next\nmilestone and recent activity.",
@@ -25074,7 +28433,7 @@
     },
     "/api/v1/projects/{project_id}/people/invite": {
       "post": {
-        "description": "Project leads and Managers: invite a new person. `team` = a new developer / PM joins\nthis project; `client` = a new contact of the project's client (external projects). Returns\nthe invite link once (no email yet); it works for 30 days. 409 EMAIL_TAKEN when the email\nalready has an account (add existing people with POST /members).",
+        "description": "Project leads and Managers: invite a new person. `team` = a new developer / PM joins\nthis project; `client` = a new contact of the project's client (external projects). The\ninvite link (30 days) is emailed to the person, or returned once in `invite.url` when no\nemail can be sent. A team member while Microsoft sign-in is on gets no link (`invite` null):\nthey sign in with Microsoft. 409 EMAIL_TAKEN when the email already has an account (add\nexisting people with POST /members).",
         "operationId": "invite_person_api_v1_projects__project_id__people_invite_post",
         "parameters": [
           {
@@ -25227,7 +28586,7 @@
         ]
       },
       "post": {
-        "description": "Resend: a new link for a team member or client contact who has not joined yet (409\nALREADY_JOINED otherwise). Older unused links stop working.",
+        "description": "Resend: a new link for a team member or client contact who has not joined yet (409\nALREADY_JOINED otherwise). Older unused links stop working. 409 USE_MICROSOFT_SIGN_IN for a\nteam member while Microsoft sign-in is on (they sign in with Microsoft).",
         "operationId": "resend_invite_api_v1_projects__project_id__people__user_id__invite_post",
         "parameters": [
           {

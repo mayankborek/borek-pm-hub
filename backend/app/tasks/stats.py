@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import StatusCategory, TaskPriority
 from app.manager import service as manager_service
+from app.milestones import service as milestones_service
 from app.projects.models import ProjectMember
 from app.tasks.models import Task, WorkflowStatus
 from app.tasks.schemas import PriorityCount, StatusBrief, StatusCount, TaskStatsOut
@@ -82,6 +83,7 @@ async def task_stats(session: AsyncSession, project_id: uuid.UUID) -> TaskStatsO
         open=total - completed,
         completed=completed,
         progress_percent=completed * 100 // total if total else None,
+        overall_progress=await milestones_service.project_progress(session, project_id),
         due_this_week=due_this_week,
         overdue=overdue,
         blocked=blocked,

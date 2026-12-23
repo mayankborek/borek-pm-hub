@@ -114,12 +114,12 @@ def test_umlauts_survive() -> None:
     assert "Größe" in rows[1]
 
 
-def test_one_labels_column_per_label_like_jira() -> None:
-    rows = parse(transfer.build_csv([out(labels=["A", "B", "C"]), out(labels=["D"])]))
-    assert rows[0].count("Labels") == 3
-    first = rows[0].index("Labels")
-    assert rows[1][first : first + 3] == ["A", "B", "C"]
-    assert rows[2][first : first + 3] == ["D", "", ""]
+def test_labels_share_one_column_and_the_heading_is_not_repeated() -> None:
+    rows = parse(transfer.build_csv([out(labels=["A", "B", "C"]), out(labels=["D"]), out()]))
+    assert rows[0].count("Labels") == 1
+    assert all(len(row) == len(rows[0]) for row in rows)
+    at = rows[0].index("Labels")
+    assert [rows[1][at], rows[2][at], rows[3][at]] == ["A, B, C", "D", ""]
 
 
 def test_empty_export_still_has_the_header() -> None:

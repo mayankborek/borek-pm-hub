@@ -240,6 +240,7 @@ async def dashboard(session: AsyncSession, user: User) -> ManagerDashboardOut:
     projects = {p.id: p for p in await session.scalars(select(Project).where(*scope(user)))}
     ids = list(projects)
     live = [pid for pid, p in projects.items() if p.status not in CLOSED_STATUSES]
+    delivering = [p for p in projects.values() if p.status == ProjectStatus.ACTIVE.value]
     today = roadmap.today()
     soon = [
         m
@@ -270,7 +271,7 @@ async def dashboard(session: AsyncSession, user: User) -> ManagerDashboardOut:
     return ManagerDashboardOut(
         today=today,
         kpis=ManagerKpis(
-            active_projects=len(live),
+            active_projects=len(delivering),
             shared_reports=reports or 0,
             upcoming_milestones=len(soon),
             requests_in_review=cr_counts.get(ChangeRequestStatus.IN_REVIEW.value, 0),

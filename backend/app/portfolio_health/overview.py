@@ -204,10 +204,20 @@ def _current_phase(
 
 
 async def portfolio_health(
-    session: AsyncSession, user: User, *, project_type: ProjectType | None = None
+    session: AsyncSession,
+    user: User,
+    *,
+    project_type: ProjectType | None = None,
+    only_project: uuid.UUID | None = None,
 ) -> PortfolioHealthOut:
+    """`only_project`: just that project's row (the Project Health report of one project); that
+    one may be archived or cancelled, the list never has those."""
     on = milestones.today()
-    projects = await roadmap.visible_projects(session, user, project_type)
+    projects = await roadmap.visible_projects(
+        session, user, project_type, include_closed=only_project is not None
+    )
+    if only_project is not None:
+        projects = [p for p in projects if p.id == only_project]
     ids = [p.id for p in projects]
 
     phases, plans = await roadmap.load_plans(session, ids)
@@ -268,11 +278,13 @@ async def portfolio_health(
     for project in projects:
         plan = plans[project.id]
         start, end = roadmap.timeline(project, phases[project.id], plan)
-        progress = roadmap.actual_progress(plan)
+        summary = summaries.get(project.id)
+        progress = roadmap.actual_progress(
+            plan, summary.total if summary else 0, summary.completed if summary else 0
+        )
         planned = roadmap.planned_progress(start, end, on)
         late = [m for m in plan if m.state is MilestoneState.LATE]
         current = _current_phase(phases[project.id], plan)
-        summary = summaries.get(project.id)
         tasks = HealthTasks(
             open=(summary.total - summary.completed) if summary else 0,
             on_hold=summary.blocked if summary else 0,

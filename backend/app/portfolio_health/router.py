@@ -13,7 +13,7 @@ Account Managers); Developers, Clients and Admins get 403. Rows follow `overview
 """
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
@@ -24,7 +24,8 @@ from app.common.enums import BlockedCategory, ProjectType
 from app.common.validation import PageParam, PageSizeParam
 from app.core.database import SessionDep
 from app.milestones import service as milestones
-from app.portfolio_health import overview, pdf, roadmap, service
+from app.portfolio_health import overview, pdf, report, report_pdf, roadmap, service
+from app.portfolio_health.report_schemas import ProjectHealthReportOut
 from app.portfolio_health.schemas import (
     BlockedTasksOut,
     ClientStatusOut,
@@ -56,6 +57,47 @@ async def get_client_status(
     project = await authorize(session, user, project_id, Action.STATUS_BOARD_VIEW)
     can_edit = await _can_edit(session, user, project)
     return await service.client_status_out(session, project, can_edit=can_edit)
+
+
+@router.get("/health-report", response_model=ProjectHealthReportOut)
+async def get_health_report(
+    project_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> ProjectHealthReportOut:
+    """The Project Health report of one project (CR 5): always the same six sections, in this
+    order: `overall` (Green / Amber / Red, the reporting date, a one-line reason), `schedule`,
+    `scope`, `delivery`, `risks` (top open items, each with an owner) and `client` (client status
+    and management attention). The screen and the PDF draw exactly this. Same access as the status
+    board (Managers, the client's Account Manager, the project's lead PM). Archived and cancelled
+    projects are not in the lists but open here, with `read_only` true. Figures are today's."""
+    await authorize(session, user, project_id, Action.STATUS_BOARD_VIEW)
+    return await report.project_health_report(session, user, project_id)
+
+
+@router.get(
+    "/health-report/pdf",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The Project Health report as a PDF (A4)",
+            "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
+async def get_health_report_pdf(
+    project_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> Response:
+    """The same report as `GET /health-report`, as a PDF built from that very object: the same
+    six sections, the same numbers; the project, the date and the exporting user in the header;
+    no card split across pages. File `project-health-<code>-YYYY-MM-DD.pdf`."""
+    await authorize(session, user, project_id, Action.STATUS_BOARD_VIEW)
+    data = await report.project_health_report(session, user, project_id)
+    content = report_pdf.build_report_pdf(data, user.name, datetime.now(UTC))
+    name = f"project-health-{data.code.lower()}-{milestones.today().isoformat()}.pdf"
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @router.put("/client-status", response_model=ClientStatusOut)

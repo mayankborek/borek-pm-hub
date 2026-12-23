@@ -18,6 +18,10 @@ from app.users.models import User
 
 
 class Action(StrEnum):
+    # Pre-Projects tab and the Project Offer on them (CR 1, CR 2). Which records a person sees is
+    # decided per record (app.preprojects.access); these say whether the role has the tab at all.
+    PREPROJECT_VIEW = "preproject:view"
+    PREPROJECT_EDIT = "preproject:edit"
     PROJECT_CREATE = "project:create"
     PROJECT_UPDATE = "project:update"
     PROJECT_ARCHIVE = "project:archive"
@@ -62,6 +66,10 @@ class Action(StrEnum):
     # Developers have none of these. Clients raise and read theirs through /client/...
     CHANGE_REQUEST_VIEW = "change_request:view"
     CHANGE_REQUEST_SUBMIT = "change_request:submit"
+    # Add a comment to a request (the shared conversation or an internal note). The Manager and
+    # the Account Manager review requests read and comment only: they have this and VIEW, never
+    # SUBMIT or DECIDE (Rina 14.12.2026).
+    CHANGE_REQUEST_COMMENT = "change_request:comment"
     CHANGE_REQUEST_DECIDE = "change_request:decide"
     # Requirements: create, edit, publish for client acceptance and archive (leads + Managers).
     # Reading them is PROJECT_VIEW. Clients read and answer through /client/...
@@ -121,6 +129,9 @@ class Resource:
         return None
 
 
+_MANAGER_NOT_ON_CHANGE_REQUESTS = frozenset(
+    {Action.CHANGE_REQUEST_SUBMIT, Action.CHANGE_REQUEST_DECIDE}
+)
 _PM_ONLY = frozenset(
     {
         Action.PROJECT_CREATE,
@@ -134,6 +145,7 @@ _PM_ONLY = frozenset(
         Action.MILESTONE_MANAGE,
         Action.CHANGE_REQUEST_VIEW,
         Action.CHANGE_REQUEST_SUBMIT,
+        Action.CHANGE_REQUEST_COMMENT,
         Action.CHANGE_REQUEST_DECIDE,
         Action.REQUIREMENT_MANAGE,
         Action.SPRINT_MANAGE,
@@ -152,6 +164,8 @@ _PM_WITHOUT_PROJECT = frozenset(
         Action.USER_LIST,
         Action.ORGANISATION_VIEW,
         Action.PORTFOLIO_OVERVIEW_VIEW,  # rows limited to the projects they lead
+        Action.PREPROJECT_VIEW,  # only the ones they are the PM of
+        Action.PREPROJECT_EDIT,
     }
 )
 # Oversight across projects and money: never part of a project lead's rights.
@@ -177,6 +191,7 @@ _ACCOUNT_MANAGER_ANYWHERE = frozenset(
         Action.ORGANISATION_VIEW,
         Action.DASHBOARD_VIEW,
         Action.MY_TASKS,
+        Action.PREPROJECT_VIEW,  # only the ones they are the AM of, never to edit
     }
 )
 _ACCOUNT_MANAGER_ON_PROJECT = frozenset(
@@ -190,7 +205,7 @@ _ACCOUNT_MANAGER_ON_PROJECT = frozenset(
         Action.STAKEHOLDER_VIEW,
         Action.FINANCE_MANAGE,
         Action.CHANGE_REQUEST_VIEW,
-        Action.CHANGE_REQUEST_SUBMIT,
+        Action.CHANGE_REQUEST_COMMENT,
         Action.PEOPLE_VIEW,
         Action.STATUS_BOARD_VIEW,
     }
@@ -227,6 +242,23 @@ ADMIN_ONLY = frozenset(
         Action.ORGANISATION_MANAGE,
         Action.PICKLIST_MANAGE,
         Action.ACCESS_POLICY_MANAGE,
+    }
+)
+# Managers do not change tasks for now (Mayank 14.12.2026): their screens show tasks read only,
+# so the API refuses these too (403), whatever an administrator's switch says. The rights
+# themselves stay in the rules above: to give them back, take the action out of this set.
+# Not paused: reading, comments and files, sprints, milestones and board columns.
+MANAGER_PAUSED_ACTIONS = frozenset(
+    {
+        Action.TASK_CREATE,
+        Action.TASK_IMPORT,
+        Action.TASK_EDIT_DETAILS,
+        Action.TASK_EDIT_PRIORITY,
+        Action.TASK_EDIT_SCHEDULE,
+        Action.TASK_ASSIGN,
+        Action.TASK_CHANGE_STATUS,
+        Action.TASK_LINK,
+        Action.TASK_ARCHIVE,
     }
 )
 
@@ -268,6 +300,13 @@ def is_account_manager(user: User) -> bool:
     return user.global_role == GlobalRole.ACCOUNT_MANAGER
 
 
+def is_project_manager(user: User) -> bool:
+    return user.global_role == GlobalRole.PM
+
+
+# The roles a Pre-Project is assigned to (the Manager picks them).
+PRE_PROJECT_PM_ROLE = GlobalRole.PM
+PRE_PROJECT_AM_ROLE = GlobalRole.ACCOUNT_MANAGER
 # The role given to contacts added to a client organisation.
 CLIENT_CONTACT_ROLE = GlobalRole.CLIENT
 # A Borek staff member signing in with Microsoft for the first time: no projects, the
@@ -327,6 +366,8 @@ def works_on_tasks_condition() -> ColumnElement[bool]:
 def can(user: User, action: Action, resource: Resource | None = None) -> bool:
     """Built-in rules, then the administrator's settings (app.auth.policy): fixed rules win, then
     the user's switch in this project, then their role's matrix switch."""
+    if is_manager(user) and action in MANAGER_PAUSED_ACTIONS:
+        return False
     allowed = _built_in(user, action, resource)
     if not user.is_active or is_admin(user) or is_client(user) or action in ADMIN_ONLY:
         return allowed
@@ -353,6 +394,7 @@ def _built_in(user: User, action: Action, resource: Resource | None) -> bool:
             Action.ORGANISATION_VIEW,
             Action.SCHEDULE_MANAGE,
             Action.ACCESS_OVERVIEW,  # Person access matrix (Administrator handoff 09)
+            Action.PREPROJECT_VIEW,  # all of them, for configuration; never to edit
         )
     if action in ADMIN_ONLY:
         return False
@@ -365,6 +407,12 @@ def _built_in(user: User, action: Action, resource: Resource | None) -> bool:
             and resource.is_project_lead
         )
     if sees_all_projects(user):
+        # The Manager reviews change requests read and comment only: impact, status and decision
+        # stay with the project lead, and requests are raised by the client or the lead.
+        # A Manager who leads the project themselves keeps the lead's rights on it, so a request
+        # raised on such a project can still be decided.
+        if action in _MANAGER_NOT_ON_CHANGE_REQUESTS:
+            return resource is not None and resource.is_project_lead
         return True
     resource = resource or Resource()
     if is_account_manager(user):

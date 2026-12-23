@@ -277,3 +277,6 @@
 .am .am-page:has(> .kanban)>.kanban{flex:1 1 auto;min-height:0;overflow-x:auto;overflow-y:hidden}
 .am .am-page:has(> .kanban) .kcol{min-height:0}
 .am .am-page:has(> .kanban) .kcol-list{overflow-y:auto}
+
+@media(max-width:860px){.am .settings{padding-left:16px;padding-right:16px}.am .snav{min-width:0}}
+@media(max-width:1000px){.am .home-grid,.am .grid2,.am .pcards,.am .sgrid,.am .fields{grid-template-columns:minmax(0,1fr)}.am .snav a,.am .pcards>*{overflow-wrap:anywhere}}

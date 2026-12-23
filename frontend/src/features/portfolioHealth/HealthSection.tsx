@@ -1,7 +1,7 @@
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Pill, ProgressBar, type Tone } from '@/shared/ui/Pill';
 import type { HealthLevel, HealthReason, HealthRow } from './portfolioHealthApi';
-import { ProjectName } from './ProjectName';
+import { ProjectLink, ReportLink } from './ProjectName';
 
 export const LEVEL: Record<HealthLevel, { label: string; tone: Tone }> = {
   needs_intervention: { label: 'Needs intervention', tone: 'blocked' },
@@ -64,7 +64,7 @@ export function HealthSection({ rows }: { rows: HealthRow[] }) {
             <li key={row.project_id} className={`ph-hrow ph-${row.health.level}`}>
               <div className="ph-hmain">
                 <div className="ph-hhead">
-                  <strong className="ph-name"><ProjectName id={row.project_id} name={row.name} /></strong>
+                  <strong className="ph-name">{row.name}</strong>
                   <span className="ph-sub">
                     {row.code}
                     {row.client_organisation ? ` · ${row.client_organisation.name}` : ''}
@@ -73,6 +73,10 @@ export function HealthSection({ rows }: { rows: HealthRow[] }) {
                   </span>
                 </div>
                 <Pill tone={level.tone}>{level.label}</Pill>
+              </div>
+              <div className="ph-acts">
+                <ProjectLink id={row.project_id} />
+                <ReportLink id={row.project_id} />
               </div>
               {row.health.reasons.length > 0 && (
                 <ul className="ph-reasons" aria-label={t('Reasons')}>

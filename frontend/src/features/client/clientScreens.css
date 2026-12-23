@@ -172,7 +172,7 @@
 .cp .cx-ra > .cx-box a{display:inline-flex;gap:4px;align-items:center;font-size:var(--fs-12);margin-top:14px}
 
 @media (max-width:1000px){
-  .cx-stats,.cx-proj-grid,.cx-lower,.cx-ov{grid-template-columns:1fr}
+  .cx-stats,.cx-proj-grid,.cx-lower,.cx-ov{grid-template-columns:minmax(0,1fr)}
   .cx-stats{grid-template-columns:1fr 1fr}
   .cx-meta{grid-template-columns:1fr 1fr}
   .cx-ph{flex-direction:column}
@@ -379,3 +379,15 @@
 .cr-addfile{color:var(--blue);text-decoration:underline;cursor:pointer;font-size:var(--fs-13)}
 .cr-addfile input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .cr-addfile:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Staff dashboards (Manager, Account Manager): action cards come right after the summary tiles (CR 6). */
+.cx-lower.cx-actions{align-items:start;margin-top:24px}
+.cx-lower.cx-actions .cx-lcard{min-height:0}
+.cx-lower.cx-actions .cx-lcard .cx-due{margin-top:16px}
+
+/* Weekly progress trend on the client's Project progress card (CR 8): one bar per week. */
+.cx-segs.cx-weeks{align-items:end}
+.cx-segs.cx-weeks i{position:relative;height:36px}
+.cx-segs.cx-weeks i b{position:absolute;left:0;right:0;bottom:0;min-height:2px;background:var(--cx-bar)}
+
+.cp .btn, .cp-profile .btn { max-width: 100%; box-sizing: border-box; }

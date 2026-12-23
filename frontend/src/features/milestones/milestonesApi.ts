@@ -38,6 +38,8 @@ export interface Roadmap {
   today: string;
   range_start: string | null;
   range_end: string | null;
+  /** Overall project progress from the server, the same number the client and the Overview show; null = no milestones. */
+  overall_progress: number | null;
   phases: RoadmapPhase[];
   unphased_milestones: Milestone[];
 }

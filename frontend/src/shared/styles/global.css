@@ -180,7 +180,7 @@ select, input { color-scheme: inherit; }
   color: var(--muted); text-align: center; font-size: var(--fs-13);
 }
 .project-head { margin-bottom: 16px; }
-.tabs { display: flex; gap: 24px; margin-top: 24px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; } /* wraps instead of being cut off when zoomed in */
 .tab { padding: 0 0 8px; font-size: var(--fs-13); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
 .tab.active { color: var(--ink); border-bottom-color: var(--navy); font-weight: 600; }
 

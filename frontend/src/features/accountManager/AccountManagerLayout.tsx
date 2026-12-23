@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { paths } from '@/app/routes';
+import { usePreProjectsTab } from '@/features/auth/permissionsApi';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import flowLogo from '@/assets/borek-flow-nav-white.svg';
@@ -21,10 +22,12 @@ function titleFor(pathname: string) {
   if (pathname === paths.amTasks) return 'Task List';
   if (pathname === paths.amPortfolioHealth) return 'Project Health';
   if (pathname === paths.amAllChangeRequests) return 'Change Requests';
+  if (pathname.startsWith(paths.amPreProjects)) return 'Pre-Projects';
+  if (/^\/account-manager\/projects\/[^/]+\/offer\/?$/.test(pathname)) return 'Project Offer';
   if (/^\/account-manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
   if (/^\/account-manager\/projects\/[^/]+\/backlog\/?$/.test(pathname)) return 'Backlog';
   if (/^\/account-manager\/projects\/[^/]+\/board\/?$/.test(pathname)) return 'Board';
-  if (/^\/account-manager\/projects\/[^/]+\/change-requests\/?$/.test(pathname)) return 'Change Requests';
+  if (/^\/account-manager\/projects\/[^/]+\/change-requests(\/[^/]+)?\/?$/.test(pathname)) return 'Change Requests';
   if (/^\/account-manager\/projects\/[^/]+\/reports\/[^/]+\/?$/.test(pathname)) return 'Report details';
   return 'Account Manager';
 }
@@ -57,6 +60,7 @@ export function AccountManagerLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { t } = usePrefs();
+  const preProjects = usePreProjectsTab();
   if (!user) return null;
 
   return (
@@ -72,6 +76,7 @@ export function AccountManagerLayout() {
               {/* Task List and Projects are hidden from the sidebar (Rina, 10.12.2026); their routes still work. */}
               <NavLink to={paths.amPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project Health')}</NavLink>
               <NavLink to={paths.amAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>
+              {preProjects && <NavLink to={paths.amPreProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Pre-Projects')}</NavLink>}
             </nav>
             <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />
           </aside>

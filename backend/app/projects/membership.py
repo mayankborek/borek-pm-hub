@@ -75,25 +75,32 @@ def oversight_project_ids(user: User) -> Select[tuple[uuid.UUID]]:
     return visible_project_ids(user)
 
 
-def overview_project_ids(user: User) -> Select[tuple[uuid.UUID]] | None:
+def overview_project_ids(
+    user: User, *, include_archived: bool = False
+) -> Select[tuple[uuid.UUID]] | None:
     """Projects on the Portfolio overview (status board readers): None = every project for a
     Manager; an Account Manager their clients' projects and every internal project; a PM the
-    projects they lead; nobody else any. Archived ones are left out."""
+    projects they lead; nobody else any. Archived ones are left out, except with
+    `include_archived` (opening one project's Health report): then a PM also gets the archived
+    projects they led or archived, as in `_membership_access`."""
     if sees_all_projects(user):
         return None
     if is_account_manager(user):
         both = union(oversight_project_ids(user), internal_project_ids()).subquery()
         return select(both.c[0])
     if may_lead_projects(user):
-        return (
+        led = (
             select(ProjectMember.project_id)
             .join(Project, Project.id == ProjectMember.project_id)
             .where(
                 ProjectMember.user_id == user.id,
                 ProjectMember.project_role == ProjectRole.PROJECT_LEAD.value,
-                Project.archived_at.is_(None),
             )
         )
+        if not include_archived:
+            return led.where(Project.archived_at.is_(None))
+        both = union(led, select(Project.id).where(Project.archived_by == user.id)).subquery()
+        return select(both.c[0])
     return select(Project.id).where(Project.id.is_(None))  # nothing
 
 

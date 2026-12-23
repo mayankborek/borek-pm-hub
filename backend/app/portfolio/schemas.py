@@ -29,6 +29,11 @@ class PortfolioProject(BaseModel):
     rag: RagStatus | None = Field(description="From the newest published status report.")
     rag_date: date | None = Field(description="The date of that report.")
     finance: FinanceOut | None = Field(description="Empty until money is entered.")
+    overall_progress: int | None = Field(
+        default=None,
+        description="Overall project progress, calculated now by the one shared rule "
+        "(milestones, else tasks done); null = nothing to show yet.",
+    )
     progress: PublishedProgress | None = Field(
         description="What the PM published (same as the client sees); null = not published yet."
     )

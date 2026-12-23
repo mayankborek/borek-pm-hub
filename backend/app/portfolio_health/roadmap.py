@@ -59,14 +59,12 @@ def marker(milestone: MilestoneOut) -> MilestoneMarker:
     return MilestoneMarker.AHEAD
 
 
-def actual_progress(project_milestones: list[MilestoneOut]) -> int | None:
-    """Rina 09.12: the project's real progress = its milestones' progress. Each milestone counts
-    the same: 100 when done, else its share of done tasks, 0 without tasks. None = no
-    milestones."""
-    if not project_milestones:
-        return None
-    shares = [100 if m.done else (m.progress or 0) for m in project_milestones]
-    return round(sum(shares) / len(shares))
+def actual_progress(
+    project_milestones: list[MilestoneOut], tasks_total: int = 0, tasks_done: int = 0
+) -> int | None:
+    """The project's real progress: the one shared rule (`milestones.progress_with_tasks`),
+    with the task fallback when the project has no milestones."""
+    return milestones.progress_with_tasks(project_milestones, tasks_total, tasks_done)
 
 
 def planned_progress(start: date | None, end: date | None, on: date) -> int | None:
@@ -93,15 +91,22 @@ def timeline(
 
 
 async def visible_projects(
-    session: AsyncSession, user: User, project_type: ProjectType | None = None
+    session: AsyncSession,
+    user: User,
+    project_type: ProjectType | None = None,
+    *,
+    include_closed: bool = False,
 ) -> list[Project]:
-    """Not archived, not cancelled, by code; optionally only internal or external ones."""
-    query = select(Project).where(
-        Project.archived_at.is_(None), Project.status != ProjectStatus.CANCELLED.value
-    )
+    """Not archived, not cancelled, by code; optionally only internal or external ones.
+    `include_closed`: archived and cancelled ones too (only to open one project's report)."""
+    query = select(Project)
+    if not include_closed:
+        query = query.where(
+            Project.archived_at.is_(None), Project.status != ProjectStatus.CANCELLED.value
+        )
     if project_type is not None:
         query = query.where(Project.project_type == project_type.value)
-    scope = overview_project_ids(user)
+    scope = overview_project_ids(user, include_archived=include_closed)
     if scope is not None:
         query = query.where(Project.id.in_(scope))
     return list(await session.scalars(query.order_by(Project.code)))
@@ -154,6 +159,7 @@ async def portfolio_roadmap(
     projects = await visible_projects(session, user, project_type)
     phases, by_project = await load_plans(session, [p.id for p in projects])
     orgs = await client_briefs(session, projects)
+    totals = await milestones.task_totals(session, [p.id for p in projects])
 
     lanes = []
     for project in projects:
@@ -198,7 +204,7 @@ async def portfolio_roadmap(
             RoadmapLane(
                 project_id=project.id,
                 project_type=project.project_type,
-                progress=actual_progress(project_milestones),
+                progress=actual_progress(project_milestones, *totals.get(project.id, (0, 0))),
                 planned_progress=planned_progress(lane_start, lane_end, on),
                 timeline_start=lane_start,
                 timeline_end=lane_end,

@@ -6,7 +6,20 @@ import { fetchMe } from './authService';
 /** Set when a redirect sign-in fails after Microsoft accepted the person (e.g. a client account), so the login page can say why. */
 const FLASH_KEY = 'borek.signin-error';
 
+/** "Keep me signed in" is chosen before the redirect to Microsoft and the page reloads on the way back, so the choice waits in localStorage. */
+const REMEMBER_KEY = 'borek.remember-ms';
+
+function wantsRemember(): boolean {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 let appPromise: Promise<{ app: PublicClientApplication; scopes: string[] }> | null = null;
+/** Where the running MSAL instance keeps its account; a different choice needs a new instance. */
+let appRemembers = false;
 
 function getApp() {
   appPromise ??= (async () => {
@@ -14,9 +27,11 @@ function getApp() {
     if (!cfg) throw new Error('Microsoft sign-in is not configured');
     // Loaded only here, so people who never use Microsoft sign-in never download MSAL.
     const { PublicClientApplication } = await import('@azure/msal-browser');
+    appRemembers = wantsRemember();
     const app = new PublicClientApplication({
       auth: { clientId: cfg.client_id, authority: cfg.authority, redirectUri: window.location.origin },
-      cache: { cacheLocation: 'sessionStorage' },
+      // Remembered: a new tab or a reopened browser finds the Microsoft account without another click.
+      cache: { cacheLocation: appRemembers ? 'localStorage' : 'sessionStorage' },
     });
     await app.initialize();
     return { app, scopes: cfg.scopes };
@@ -41,7 +56,14 @@ export async function acquireMicrosoftToken(): Promise<string | null> {
 }
 
 /** Sends the browser to Microsoft; the result is picked up by `completeMicrosoftRedirect` when it comes back. */
-export async function startMicrosoftSignIn(): Promise<void> {
+export async function startMicrosoftSignIn(remember = false): Promise<void> {
+  try {
+    if (remember) localStorage.setItem(REMEMBER_KEY, '1');
+    else localStorage.removeItem(REMEMBER_KEY);
+  } catch {
+    /* the sign-in then simply lasts for this browser session */
+  }
+  if (appPromise && appRemembers !== remember) appPromise = null;
   const { app, scopes } = await getApp();
   await app.loginRedirect({ scopes, prompt: 'select_account' });
 }
@@ -62,7 +84,7 @@ export async function completeMicrosoftRedirect(): Promise<void> {
     const { app } = await getApp();
     const result = await app.handleRedirectPromise({ navigateToLoginRequestUrl: false });    if (!result) return;
     app.setActiveAccount(result.account);
-    setApiToken(result.accessToken);
+    setApiToken(result.accessToken, wantsRemember());
     activateMicrosoftSession();
     await fetchMe();
   } catch (e) {
@@ -94,4 +116,10 @@ export async function signOutMicrosoft(): Promise<void> {
   } catch {
     /* nothing to clear */
   }
+  try {
+    localStorage.removeItem(REMEMBER_KEY);
+  } catch {
+    /* ignore */
+  }
+  appPromise = null;
 }

@@ -1,11 +1,13 @@
 import uuid
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.common.validation import check_date, clean_optional_text, clean_text
 from app.organisations.schemas import PersonBrief
+from app.portfolio_health.report_schemas import ReportSection
 from app.project_reports.models import Audience, PeriodKind, ReportKind
 
 MAX_PERIOD_DAYS = 3 * 366
@@ -47,10 +49,49 @@ class ReportContent(BaseModel):
     kpis: list[Kpi] = []
     distribution: list[DistributionItem] = []
     facts: list[Fact] = []
+    sections: list[ReportSection] = Field(
+        default=[],
+        description="Project status: the six sections of the Project Health report, in order.",
+    )
     tables: list[Table] = []
 
 
 # --- input ------------------------------------------------------------------------------------
+
+
+class MilestoneFilter(StrEnum):
+    REACHED = "reached"  # done
+    AHEAD = "ahead"  # not reached yet and not past its due date
+    LATE = "late"  # not reached and past its due date
+
+
+class ReportFilters(BaseModel):
+    """Narrows the data of a report; every field is optional, an empty list = no filter.
+    - tasks: `status_ids`, `assignee_ids` (`unassigned` for tasks nobody has), `sprint_id`;
+    - milestones: `milestone_states` (reached / ahead / late);
+    - change_requests: `request_statuses` (pending, in_review, approved, declined).
+    The other types take no filters."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status_ids: list[uuid.UUID] = Field(default=[], max_length=100)
+    assignee_ids: list[uuid.UUID] = Field(default=[], max_length=100)
+    unassigned: bool = False
+    sprint_id: uuid.UUID | None = None
+    milestone_states: list[MilestoneFilter] = Field(default=[], max_length=3)
+    request_statuses: list[str] = Field(default=[], max_length=4)
+
+    @field_validator("request_statuses")
+    @classmethod
+    def _statuses(cls, value: list[str]) -> list[str]:
+        allowed = {"pending", "in_review", "approved", "declined"}
+        bad = [v for v in value if v not in allowed]
+        if bad:
+            raise ValueError("request_statuses: " + ", ".join(sorted(allowed)) + ".")
+        return sorted(set(value))
+
+    def is_empty(self) -> bool:
+        return not self.model_dump(exclude_defaults=True)
 
 
 def _title(value: str | None) -> str | None:
@@ -76,6 +117,9 @@ class ReportSettings(BaseModel):
         default=None, max_length=200, description="Left out: a title for the type."
     )
     summary: str | None = Field(default=None, description="The expert summary (free text).")
+    filters: ReportFilters = Field(
+        default_factory=ReportFilters, description="Narrow the data (see ReportFilters)."
+    )
 
     _clean_title = field_validator("title")(_title)
 
@@ -126,6 +170,18 @@ class ReportSettings(BaseModel):
                 raise ValueError("The reporting period can be at most 3 years.")
         if self.kind == ReportKind.OTHER and (not self.title or not self.summary):
             raise ValueError("A report of type other needs a title and a summary.")
+        used = set(self.filters.model_dump(exclude_defaults=True))
+        allowed_filters = {
+            ReportKind.TASKS: {"status_ids", "assignee_ids", "unassigned", "sprint_id"},
+            ReportKind.MILESTONES: {"milestone_states"},
+            ReportKind.CHANGE_REQUESTS: {"request_statuses"},
+        }.get(self.kind, set())
+        if used - allowed_filters:
+            raise ValueError(
+                f"Filter not available for {self.kind.value}: "
+                + ", ".join(sorted(used - allowed_filters))
+                + "."
+            )
         return self
 
 
@@ -165,6 +221,7 @@ class ReportBrief(BaseModel):
 
 
 class ReportOut(ReportBrief):
+    filters: ReportFilters
     project_name: str
     project_code: str
     client_name: str | None

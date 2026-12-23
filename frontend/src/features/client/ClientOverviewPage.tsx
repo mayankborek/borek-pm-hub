@@ -9,6 +9,7 @@ import { Icon } from './icons';
 import './clientScreens.css';
 
 const SEGMENTS = 25;
+const MAX_WEEKS = 26;
 const DAY = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / DAY));
 
@@ -20,6 +21,8 @@ export function ClientOverviewPage() {
   const next = nextMilestone(project, today);
   const done = project.milestones.filter((m) => m.state === 'done').length;
   const filled = Math.round(((project.progress ?? 0) / 100) * SEGMENTS);
+  const trend = (project.progressTrend ?? []).slice(-MAX_WEEKS);
+  const target = project.targetDate === undefined ? project.dueDate : project.targetDate;
   const inReview = project.changeRequests.find((c) => c.status === 'in_review');
   const manager = project.publishedBy;
   const nextDate = next && dayMonth(lang, next.dueDate).split(' ');
@@ -30,23 +33,41 @@ export function ClientOverviewPage() {
         <section className="cx-card cx-pp">
           <div className="cx-hd2">
             <span className="cx-lh"><Icon name="chart" /> {t('Project progress')}</span>
-            <span className="cx-dt">{project.publishedOn ? paddedDate(lang, project.publishedOn) : ''}</span>
           </div>
           <div className="cx-big">
             <strong>{pct(project.progress)}</strong>
             <div>
-              <div className="cx-t">{project.progress === null ? t('Progress not published yet') : t('Latest published progress')}</div>
-              {manager && <div className="cx-s">{t('Shared by {name}', { name: manager.name })}</div>}
+              <div className="cx-t">{project.progress === null ? t('No progress to show yet') : t('Overall project progress')}</div>
             </div>
           </div>
-          <div className="cx-segs" role="img" aria-label={t('{n} percent progress', { n: project.progress ?? 0 })}>
-            {Array.from({ length: SEGMENTS }, (_, i) => <i key={i} className={i < filled ? 'cx-f' : undefined} />)}
-          </div>
-          <p className="cx-trend">{t('A progress trend will appear when more updates are shared.')}</p>
+          {trend.length > 0 ? (
+            <>
+              <div
+                className="cx-segs cx-weeks"
+                style={{ gridTemplateColumns: `repeat(${trend.length}, 1fr)` }}
+                role="img"
+                aria-label={t('Progress per week: {n} percent now', { n: project.progress ?? 0 })}
+              >
+                {trend.map((p) => (
+                  <i key={p.weekEnd} title={t('Week ending {date}: {n}%', { date: longDate(lang, p.weekEnd), n: p.percent })}>
+                    <b style={{ height: `${p.percent}%` }} />
+                  </i>
+                ))}
+              </div>
+              <p className="cx-trend">{t('One bar per week since the project started.')}</p>
+            </>
+          ) : (
+            <>
+              <div className="cx-segs" role="img" aria-label={t('{n} percent progress', { n: project.progress ?? 0 })}>
+                {Array.from({ length: SEGMENTS }, (_, i) => <i key={i} className={i < filled ? 'cx-f' : undefined} />)}
+              </div>
+              <p className="cx-trend">{t('The weekly trend appears once there is progress to measure.')}</p>
+            </>
+          )}
           <hr />
           <div className="cx-dates">
             <div><div className="cx-k">{t('Started')}</div><div className="cx-v">{longDate(lang, project.startDate)}</div></div>
-            <div><div className="cx-k">{t('Target completion')}</div><div className="cx-v">{longDate(lang, project.dueDate)}</div></div>
+            <div><div className="cx-k">{t('Target completion')}</div><div className="cx-v">{target ? longDate(lang, target) : t('Not planned yet')}</div></div>
           </div>
         </section>
 

@@ -61,7 +61,7 @@ export function AmHomePage() {
         </div>
         <div className="cx-card cx-stat">
           <div className="cx-l">{t('Blocked tasks')}</div>
-          <Icon name="ban" className="cx-ico cx-stat-ico cx-orange" strokeWidth={1.5} />
+          <Icon name="flag" className="cx-ico cx-stat-ico cx-orange" strokeWidth={1.5} />
           <div className="cx-n">{blockedCount}</div>
           <div className="cx-s">{blocked[0] ? blocked[0].task.title : t('Nothing blocked')}</div>
         </div>
@@ -71,6 +71,31 @@ export function AmHomePage() {
           <div className="cx-n">{overdueCount}</div>
           <div className="cx-s">{t('Open tasks past due · {date}', { date: dayMonth(lang, today) })}</div>
         </div>
+      </section>
+
+      <section className="cx-lower cx-actions">
+        <article className="cx-card cx-lcard">
+          <div className="cx-hd"><h3>{t('Needs attention')}</h3></div>
+          {attention.map(({ p, task }) => (
+            <div className="cx-upd" key={`${p.id}-${task.id}`}>
+              <div className="cx-t">{task.title}</div>
+              <div className="cx-s">{t(task.category === 'blocked' ? 'Blocked' : 'Overdue')} · {p.name} · {task.dueDate ? t('Due {date}', { date: dayMonth(lang, task.dueDate) }) : t('No due date')}</div>
+            </div>
+          ))}
+          {!attention.length && <div className="cx-s">{t('Nothing needs attention')}</div>}
+          <p className="cx-due"><Link to={paths.amProjects}>{t('Review task list')}</Link></p>
+        </article>
+        <article className="cx-card cx-lcard">
+          <div className="cx-hd"><h3>{t('Your next actions')}</h3></div>
+          {upcoming.map(({ p, m }) => (
+            <div className="cx-upd" key={`${p.id}-${m.id}`}>
+              <div className="cx-t">{m.name} · {dayMonth(lang, m.dueDate)}</div>
+              <div className="cx-s">{p.name}</div>
+            </div>
+          ))}
+          {!upcoming.length && <div className="cx-s">{t('Nothing to show yet')}</div>}
+          <p className="cx-due"><Link to={paths.amProjects}>{t('Open my task')}</Link></p>
+        </article>
       </section>
 
       <div className="cx-sec">
@@ -106,29 +131,6 @@ export function AmHomePage() {
         })}
       </section>
 
-      <section className="cx-lower">
-        <article className="cx-card cx-lcard">
-          <div className="cx-hd"><h3>{t('Needs attention')}</h3></div>
-          {attention.map(({ p, task }) => (
-            <div className="cx-upd" key={`${p.id}-${task.id}`}>
-              <div className="cx-t">{task.title}</div>
-              <div className="cx-s">{t(task.category === 'blocked' ? 'Blocked' : 'Overdue')} · {p.name} · {task.dueDate ? t('Due {date}', { date: dayMonth(lang, task.dueDate) }) : t('No due date')}</div>
-            </div>
-          ))}
-          {!attention.length && <div className="cx-s">{t('Nothing needs attention')}</div>}
-          <p className="cx-due"><Link to={paths.amProjects}>{t('Review task list')}</Link></p>
-        </article>
-        <article className="cx-card cx-lcard">
-          <div className="cx-hd"><h3>{t('Your next actions')}</h3></div>
-          {upcoming.map(({ p, m }) => (
-            <div className="cx-upd" key={`${p.id}-${m.id}`}>
-              <div className="cx-t">{m.name} · {dayMonth(lang, m.dueDate)}</div>
-              <div className="cx-s">{p.name}</div>
-            </div>
-          ))}
-          <p className="cx-due"><Link to={paths.amProjects}>{t('Open my task')}</Link></p>
-        </article>
-      </section>
     </div>
   );
 }

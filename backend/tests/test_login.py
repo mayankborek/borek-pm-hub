@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import jwt
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
@@ -66,6 +67,41 @@ async def test_login_returns_a_token_that_opens_the_api(
         "/api/v1/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"}
     )
     assert me.status_code == 200 and me.json()["id"] == str(user.id)
+
+
+async def test_keep_me_signed_in_gives_a_seven_day_token_that_sign_out_still_ends(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await account(session)
+
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": user.email, "password": PASSWORD, "remember_me": True},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["expires_in"] == 7 * 24 * 60 * 60
+    claims = jwt.decode(body["access_token"], options={"verify_signature": False})
+    assert claims["exp"] - claims["iat"] == 7 * 24 * 60 * 60
+    bearer = {"Authorization": f"Bearer {body['access_token']}"}
+    assert (await client.get("/api/v1/auth/me", headers=bearer)).status_code == 200
+
+    assert (await client.post("/api/v1/auth/logout", headers=bearer)).status_code == 204
+    assert (await client.get("/api/v1/auth/me", headers=bearer)).status_code == 401
+
+
+async def test_without_keep_me_signed_in_the_token_lasts_eight_hours(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await account(session)
+
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": user.email, "password": PASSWORD, "remember_me": False},
+    )
+
+    assert response.status_code == 200 and response.json()["expires_in"] == 480 * 60
 
 
 async def test_every_failure_looks_the_same(
@@ -249,3 +285,40 @@ async def test_bootstrap_does_not_change_the_role_of_an_existing_account(
     assert any("has the role pm, not admin" in line for line in report)
     await session.refresh(existing)
     assert existing.global_role == "pm"
+
+
+async def test_bootstrap_never_touches_existing_accounts(session: AsyncSession) -> None:
+    """Idempotent: an existing account keeps its password (or lack of one), role, name, id."""
+    no_password = await make_user(session, GlobalRole.DEVELOPER, email="qa.pm@borek.test")
+    no_password.password_hash = None
+    await session.flush()
+    before = (no_password.id, no_password.name, no_password.global_role, no_password.token_version)
+    env = {"BOOTSTRAP_PM_PASSWORD": "pm-password-123"}
+
+    report = await ensure_accounts(session, env)
+    await ensure_accounts(session, env)
+
+    await session.refresh(no_password)
+    assert report[1] == "kept qa.pm@borek.test"
+    assert no_password.password_hash is None
+    after = (no_password.id, no_password.name, no_password.global_role, no_password.token_version)
+    assert after == before
+
+
+async def test_bootstrap_survives_a_fixed_id_that_someone_else_holds(
+    session: AsyncSession,
+) -> None:
+    """A changed email must not crash the start: the id is taken, the new account gets its own."""
+    first = await ensure_accounts(session, {"BOOTSTRAP_PM_PASSWORD": "pm-password-123"})
+    pm = await session.scalar(select(User).where(User.email == "qa.pm@borek.test"))
+    assert pm is not None and first[1].startswith("created")
+
+    env = {"BOOTSTRAP_PM_EMAIL": "new.pm@borek.test", "BOOTSTRAP_PM_PASSWORD": "pm-password-123"}
+    report = await ensure_accounts(session, env)
+    again = await ensure_accounts(session, env)
+
+    assert report[1] == "created new.pm@borek.test (pm)" and again[1].startswith("kept")
+    new = await session.scalar(select(User).where(User.email == "new.pm@borek.test"))
+    assert new is not None and new.id != pm.id
+    await session.refresh(pm)
+    assert pm.email == "qa.pm@borek.test" and pm.password_hash is not None

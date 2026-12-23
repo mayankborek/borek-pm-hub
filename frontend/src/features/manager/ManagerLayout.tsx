@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { paths } from '@/app/routes';
+import { usePreProjectsTab } from '@/features/auth/permissionsApi';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import flowLogo from '@/assets/borek-flow-nav-white.svg';
@@ -18,13 +19,18 @@ function titleFor(pathname: string) {
   if (pathname === paths.managerTeam) return 'Team';
   if (pathname === paths.managerAllChangeRequests) return 'Change Requests';
   if (pathname === paths.managerPortfolioHealth) return 'Project Health';
+  if (pathname.startsWith(paths.managerPreProjects)) return 'Pre-Projects';
+  if (/^\/manager\/projects\/[^/]+\/offer\/?$/.test(pathname)) return 'Project Offer';
   if (pathname === paths.managerMyTasks) return 'My tasks';
   if (/^\/manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
   if (/^\/manager\/projects\/[^/]+\/reports\/[^/]+\/?$/.test(pathname)) return 'Report details';
   if (/^\/manager\/projects\/[^/]+\/reports\/?$/.test(pathname)) return 'Reports';
   if (/^\/manager\/projects\/[^/]+\/stakeholders\/?$/.test(pathname)) return 'Stakeholders';
   if (/^\/manager\/projects\/[^/]+\/board\/?$/.test(pathname)) return 'Board';
-  if (/^\/manager\/projects\/[^/]+\/change-requests\/?$/.test(pathname)) return 'Change Requests';
+  if (/^\/manager\/projects\/[^/]+\/list\/?$/.test(pathname)) return 'Backlog';
+  if (pathname === paths.managerTaskNew) return 'Create task';
+  if (pathname.startsWith('/manager/tasks/')) return 'Task details';
+  if (/^\/manager\/projects\/[^/]+\/change-requests(\/[^/]+)?\/?$/.test(pathname)) return 'Change Requests';
   return 'Projects';
 }
 
@@ -33,7 +39,10 @@ export function ManagerLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { t } = usePrefs();
+  const preProjects = usePreProjectsTab();
   if (!user) return null;
+  // Task pages, Backlog, Board and Reports are the PM screens: they keep their own styles, outside the portal's `.cp` scope.
+  const pmScreen = /^\/manager\/(tasks\/|projects\/[^/]+\/(list|board|reports))/.test(pathname);
 
   return (
     <div className="am am-slate am-client">
@@ -47,6 +56,7 @@ export function ManagerLayout() {
             <NavLink to={paths.managerTeam} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Team')}</NavLink>
             <NavLink to={paths.managerPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project Health')}</NavLink>
             <NavLink to={paths.managerAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>
+            {preProjects && <NavLink to={paths.managerPreProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Pre-Projects')}</NavLink>}
           </nav>
           <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />
         </aside>
@@ -61,7 +71,7 @@ export function ManagerLayout() {
             </div>
           </header>
           <main className="content">
-            <div className="fit cp">
+            <div className={pmScreen ? 'fit' : 'fit cp'}>
               <Toast><Outlet /></Toast>
             </div>
           </main>

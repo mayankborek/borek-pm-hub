@@ -365,11 +365,12 @@ async def test_manager_sees_and_runs_every_project_without_being_a_member(
     body = {"version": world.foreign.version, "name": "Renamed"}
     assert (await client.patch(project, headers=headers, json=body)).status_code == 200
     await session.refresh(world.foreign)
+    # Task changes are paused for Managers (Mayank 14.12.2026): the API answers 403.
     assert (
         await client.patch(
             f"/api/v1/tasks/{task.id}", headers=headers, json={"version": 1, "title": "Renamed"}
         )
-    ).status_code == 200
+    ).status_code == 403
     archived = await client.get(URL, headers=headers, params={"include_archived": True})
     assert archived.status_code == 200
 

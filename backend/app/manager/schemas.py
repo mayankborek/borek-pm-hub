@@ -53,7 +53,9 @@ class UpcomingMilestone(NextMilestone):
 
 
 class ManagerKpis(BaseModel):
-    active_projects: int = Field(description="Not completed, not cancelled.")
+    active_projects: int = Field(
+        description="Projects with status 'active' (not planned, on hold, completed or cancelled)."
+    )
     shared_reports: int = Field(description="Published status reports.")
     upcoming_milestones: int = Field(description="Open milestones due in the next 14 days.")
     requests_in_review: int = Field(description="Change requests in review.")

@@ -6,6 +6,7 @@ import { ApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useProject, useProjects } from './projectsApi';
+import { ReportLink } from '@/features/portfolioHealth/ProjectName';
 import { PmIcon } from './pmIcons';
 import type { Project } from './types';
 import '@/features/changeRequests/changeRequests.css';
@@ -19,6 +20,8 @@ export const useProjectContext = () => useOutletContext<Project>();
 /** Read-only archive shown in place of the Overview once a project is completed or cancelled. */
 function ClosedProject({ project }: { project: Project }) {
   const { t } = usePrefs();
+  const role = useAuth().user?.role;
+  const showHealth = role === 'pm' || role === 'manager' || role === 'account_manager';
   return (
     <div className="closed">
       <div className="closed-head">
@@ -36,6 +39,7 @@ function ClosedProject({ project }: { project: Project }) {
         </ul>
       </div>
       <div className="closed-acts">
+        {showHealth && <ReportLink id={project.id} className="btn secondary" />}
         <Link className="btn secondary" to={paths.projectReports(project.id)}>{t('Open final report')}</Link>
         <Link className="btn" to={paths.projects}>{t('Back to Projects')}</Link>
       </div>
@@ -108,6 +112,7 @@ export function ProjectLayout() {
           { label: 'Change Requests', to: paths.projectChangeRequests(projectId) },
           { label: 'Milestones', to: paths.projectMilestones(projectId) },
           { label: 'Reports', to: paths.projectReports(projectId) },
+          { label: 'Project Offer', to: paths.projectOffer(projectId) },
           { label: 'Settings', to: paths.projectSettings(projectId) },
         ]
       : []),

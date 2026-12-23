@@ -45,7 +45,7 @@
 .more { display: inline-block; margin-top: 10px; font-size: var(--fs-12); }
 
 .dashboard .card.attn { padding: 16px; }
-.dashboard .card.attn h3 { height: 73px; line-height: 26px; }
+.dashboard .card.attn h3 { margin-bottom: 16px; line-height: 26px; } /* sized to its content, no fixed height */
 .attn-list li { display: flex; flex-direction: column; gap: 6px; height: 82px; overflow: hidden; }
 .attn-title { font-size: var(--fs-13); line-height: 16px; font-weight: 600; text-decoration: none; }
 .attn-title.warn { color: #e07e00; }
@@ -97,3 +97,8 @@
 .dashboard .next li b { font-size: var(--fs-15); font-weight: 600; color: var(--ink); }
 .dashboard .next li span { font-size: var(--fs-13); color: var(--muted); }
 @media (max-width: 860px) { .glance, .dash-lower { grid-template-columns: 1fr; } .shell.pm .dashboard .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Action cards sit right under the summary tiles (CR 6): sized to their content, side by side on wide screens. */
+.dashboard .dash-lower.dash-actions { align-items: start; }
+.dashboard .dash-lower.dash-actions .card { min-height: 0; }
+.dashboard .dash-lower.dash-actions .card > a { margin-top: 16px; }
