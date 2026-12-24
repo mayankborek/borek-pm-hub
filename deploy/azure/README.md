@@ -35,7 +35,7 @@ bash deploy/azure/set-env.sh --file .env.live
 # or single values:  bash deploy/azure/set-env.sh MAIL_MODE=graph
 ```
 
-`SECRET_KEY`, `MAIL_CLIENT_SECRET` and the bootstrap passwords go to Key Vault automatically.
+`SECRET_KEY`, `MAIL_CLIENT_SECRET`, `ANTHROPIC_API_KEY` and the bootstrap passwords go to Key Vault automatically.
 `DATABASE_URL`, `POSTGRES_PASSWORD`, `AUTH_MODE`, `ENVIRONMENT` and the ports are managed here
 and skipped. Deployments keep these settings.
 

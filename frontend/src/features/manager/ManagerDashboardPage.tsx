@@ -5,11 +5,21 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { dayMonth, longDate } from '@/features/client/format';
 import { HEALTH_LABEL } from '@/features/client/labels';
 import { Icon } from '@/features/client/icons';
+import { UPCOMING_DAYS } from '@/features/client/clientPortalApi';
 import { PortalPending } from '@/features/client/ui';
-import { eventHeadline, RAG_HEALTH, useManagerDashboard } from './managerDashboardApi';
+import { eventHeadline, RAG_HEALTH, useManagerDashboard, type DeliveryEvent } from './managerDashboardApi';
 import '@/features/client/clientScreens.css';
+import '@/shared/ui/cardLink.css';
 
-const WINDOW_DAYS = 14;
+/** The page a delivery update is about. Managers have no requirement page: those open the project. */
+const eventPath = (e: DeliveryEvent) =>
+  e.kind === 'report'
+    ? paths.managerStatusReport(e.project.id, e.entity_id)
+    : e.kind === 'change_request'
+      ? paths.managerChangeRequest(e.project.id, e.entity_id)
+      : e.kind === 'milestone'
+        ? paths.managerMilestones(e.project.id)
+        : paths.managerProject(e.project.id);
 
 /** Manager dashboard (manager.png): four summary cards, My projects, upcoming milestones and recent updates. Everything the Manager oversees, internal projects included. */
 export function ManagerDashboardPage() {
@@ -30,39 +40,39 @@ export function ManagerDashboardPage() {
       </section>
 
       <section className="cx-stats" aria-label={t('Summary')}>
-        <div className="cx-card cx-stat">
+        <Link className="cx-card cx-stat card-link" to={`${paths.managerProjects}?status=active`}>
           <div className="cx-l">{t('Active projects')}</div>
           <Icon name="folder" className="cx-ico cx-stat-ico" />
           <div className="cx-n">{kpis.active_projects}</div>
           <div className="cx-s">{t('Currently in delivery')}</div>
-        </div>
-        <div className="cx-card cx-stat">
+        </Link>
+        <Link className="cx-card cx-stat card-link" to={paths.managerSharedReports}>
           <div className="cx-l">{t('Shared reports')}</div>
           <Icon name="layers" className="cx-ico cx-stat-ico cx-blue" strokeWidth={1.5} />
           <div className="cx-n">{kpis.shared_reports}</div>
           <div className="cx-s">{t('Shared project updates')}</div>
-        </div>
-        <div className="cx-card cx-stat">
+        </Link>
+        <Link className="cx-card cx-stat card-link" to={paths.managerUpcomingMilestones}>
           <div className="cx-l">{t('Upcoming milestones')}</div>
           <Icon name="flag" className="cx-ico cx-stat-ico cx-orange" strokeWidth={1.5} />
           <div className="cx-n">{kpis.upcoming_milestones}</div>
-          <div className="cx-s">{t('Next {n} days', { n: WINDOW_DAYS })}</div>
-        </div>
-        <div className="cx-card cx-stat">
+          <div className="cx-s">{t('Next {n} days', { n: UPCOMING_DAYS })}</div>
+        </Link>
+        <Link className="cx-card cx-stat card-link" to={`${paths.managerAllChangeRequests}?status=in_review`}>
           <div className="cx-l">{t('Requests in review')}</div>
           <Icon name="clock" className="cx-ico cx-stat-ico cx-red" />
           <div className="cx-n">{kpis.requests_in_review}</div>
           <div className="cx-s">{t('Across your projects')}</div>
-        </div>
+        </Link>
       </section>
 
       <section className="cx-lower cx-actions">
         <article className="cx-card cx-lcard">
           <div className="cx-hd"><h3>{t('Upcoming milestones')}</h3></div>
           {upcoming.slice(0, 3).map((m) => (
-            <div className="cx-ms" key={m.id}>
+            <div className="cx-ms panel-link" key={m.id}>
               <span className="cx-d">{dayMonth(lang, m.due_date)}</span>
-              <div><div className="cx-t">{m.name}</div><div className="cx-s"><Link to={paths.managerProject(m.project.id)}>{m.project.name}</Link></div></div>
+              <div><div className="cx-t"><Link className="card-link-cover" to={paths.managerMilestones(m.project.id)}>{m.name}</Link></div><div className="cx-s">{m.project.name}</div></div>
             </div>
           ))}
           {!upcoming.length && <div className="cx-s">{t('Nothing to show yet')}</div>}
@@ -70,9 +80,9 @@ export function ManagerDashboardPage() {
         <article className="cx-card cx-lcard">
           <div className="cx-hd"><h3>{t('Recent updates')}</h3></div>
           {updates.slice(0, 3).map((u) => (
-            <div className="cx-upd" key={`${u.kind}-${u.entity_id}-${u.occurred_at}`}>
-              <div className="cx-t">{t(eventHeadline(u))}</div>
-              <div className="cx-s"><Link to={paths.managerProject(u.project.id)}>{u.project.name}</Link> · {u.title}</div>
+            <div className="cx-upd panel-link" key={`${u.kind}-${u.entity_id}-${u.occurred_at}`}>
+              <div className="cx-t"><Link className="card-link-cover" to={eventPath(u)}>{t(eventHeadline(u))}</Link></div>
+              <div className="cx-s">{u.project.name} · {u.title}</div>
             </div>
           ))}
           {!updates.length && <div className="cx-s">{t('Nothing to show yet')}</div>}
@@ -89,11 +99,11 @@ export function ManagerDashboardPage() {
           const overall = p.overall_progress;
           const published = p.progress?.percent ?? null;
           return (
-            <article className="cx-card cx-pcard" key={p.id}>
+            <article className="cx-card cx-pcard card-link-area" key={p.id}>
               <div className="cx-hd">
                 <span className="cx-picon"><Icon name="briefcase" className="cx-ico cx-22" strokeWidth={1.6} /></span>
                 <div>
-                  <h3><Link to={paths.managerProject(p.id)}>{p.name}</Link></h3>
+                  <h3><Link className="card-link-cover" to={paths.managerProject(p.id)}>{p.name}</Link></h3>
                   <div className="cx-co">{p.client_organisation?.name ?? t('Internal')}</div>
                 </div>
               </div>

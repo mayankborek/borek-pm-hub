@@ -239,7 +239,7 @@ async def test_pm_leads_their_own_project_fully(
     project = f"{URL}/{world.own.id}"
     task = await make_task(session, world.own, world.pm.id)
     await session.refresh(world.own)
-    body = {"version": world.own.version, "name": "Mine"}
+    body = {"version": world.own.version, "status": "active"}
     assert (await client.patch(project, headers=headers, json=body)).status_code == 200
     assert (
         await client.post(
@@ -362,7 +362,7 @@ async def test_manager_sees_and_runs_every_project_without_being_a_member(
     board = (await client.get("/api/v1/dashboard", headers=headers)).json()
     assert [p["code"] for p in board["projects"]] == ["FOR", "OWN"]
     assert (await client.get("/api/v1/tasks", headers=headers)).json()["total"] == 1
-    body = {"version": world.foreign.version, "name": "Renamed"}
+    body = {"version": world.foreign.version, "status": "active"}
     assert (await client.patch(project, headers=headers, json=body)).status_code == 200
     await session.refresh(world.foreign)
     # Task changes are paused for Managers (Mayank 14.12.2026): the API answers 403.

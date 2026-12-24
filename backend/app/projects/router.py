@@ -38,6 +38,7 @@ from app.projects.schemas import (
     ProjectUpdate,
     TaskSummary,
 )
+from app.projects.scope import made_from_offer
 from app.users.models import User
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -116,7 +117,11 @@ async def _detail(session: AsyncSession, project: Project) -> ProjectDetailOut:
     base = _project_out(
         project, summaries.get(project.id), clients.get(project.client_organisation_id)
     )
-    return ProjectDetailOut(**base.model_dump(), members=[_member_out(m, u) for m, u in members])
+    return ProjectDetailOut(
+        **base.model_dump(),
+        members=[_member_out(m, u) for m, u in members],
+        made_from_offer=await made_from_offer(session, project.id),
+    )
 
 
 async def _require_view(session: AsyncSession, user: User, project_id: uuid.UUID) -> Project:
@@ -261,7 +266,7 @@ async def update_project(
     only_status = body.model_fields_set - {"version"} == {"status"}
     action = Action.PROJECT_STATUS if only_status else Action.PROJECT_UPDATE
     await _require_manage(session, user, project_id, action)
-    project = await service.update_project(session, project_id, body, user)
+    project = await service.update_project(session, project_id, body)
     return await _detail(session, project)
 
 

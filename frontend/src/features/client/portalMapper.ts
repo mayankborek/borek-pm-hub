@@ -1,3 +1,4 @@
+import { paths } from '@/app/routes';
 import type {
   ChangeRequestStatus,
   ClientHealth,
@@ -39,6 +40,7 @@ interface ApiProject {
 interface ApiUpdate {
   kind: 'report' | 'change_request' | 'milestone';
   title: string;
+  project_id: string;
   project_name: string;
   occurred_at: string;
   report_id: string | null;
@@ -85,6 +87,14 @@ function updateOf(u: ApiUpdate): ClientUpdate {
     id: `${u.kind}-${u.report_id ?? u.change_request_id ?? u.milestone_id}-${u.occurred_at}`,
     title,
     meta: `${u.project_name} · ${u.title}`,
+    to:
+      u.kind === 'milestone'
+        ? paths.clientMilestones(u.project_id)
+        : u.kind === 'change_request'
+          ? paths.clientChangeRequests(u.project_id)
+          : u.report_id
+            ? paths.clientReport(u.project_id, u.report_id)
+            : paths.clientReports(u.project_id),
   };
 }
 

@@ -65,6 +65,8 @@ services:
       MAIL_CLIENT_ID: ${MAIL_CLIENT_ID:-}
       MAIL_CLIENT_SECRET: ${MAIL_CLIENT_SECRET:-}
       MAIL_TENANT_ID: ${MAIL_TENANT_ID:-}
+      # Reports of the type "Other (AI)"; empty = off.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Visitor IP from X-Forwarded-For (Caddy -> nginx -> API) for the sign-in rate limit. Safe
       # only because the API port below is reachable from this machine alone.

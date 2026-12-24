@@ -22,7 +22,7 @@ import { ProjectChangeRequestPage } from '@/features/changeRequests/ProjectChang
 import { ProjectReportsPage, ProjectReportPage } from '@/features/reports/ProjectReportsPages';
 import { ClientChangeRequestsPage } from '@/features/client/ClientChangeRequestsPage';
 import { ClientContactsPage } from '@/features/client/ClientContactsPage';
-import { ClientReportPage, ClientReportsPage } from '@/features/client/ClientReportsPages';
+import { ClientOwnReportPage, ClientReportPage, ClientReportsPage } from '@/features/client/ClientReportsPages';
 import { AccountManagerLayout } from '@/features/accountManager/AccountManagerLayout';
 import { StakeholdersPage } from '@/features/accountManager/StakeholdersPage';
 import { ManagerLayout } from '@/features/manager/ManagerLayout';
@@ -48,6 +48,8 @@ import { AdminOrganisationFormPage } from '@/features/admin/AdminOrganisationFor
 import { AdminAccessPage, AdminPersonAccessPage } from '@/features/admin/AdminAccessPages';
 import { AdminSettingsPage } from '@/features/admin/AdminSettingsPages';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { AttentionTasksPage } from '@/features/dashboard/AttentionTasksPage';
+import { ClientAllReportsPage, ClientAwaitingInputPage, ClientAllMilestonesPage, ManagerSharedReportsPage, ManagerUpcomingMilestonesPage } from '@/features/client/PortfolioListPages';
 import { PortfolioHealthPage } from '@/features/portfolioHealth/PortfolioHealthPage';
 import { PreProjectDetailPage, PreProjectsPage, ProjectOfferPage } from '@/features/preProjects/PreProjectsPages';
 import { ProjectHealthReportPage } from '@/features/portfolioHealth/ProjectHealthReportPage';
@@ -107,6 +109,9 @@ export const router = createBrowserRouter([
             element: <ClientLayout />,
             children: [
               { index: true, element: <ClientHomePage /> },
+              { path: 'awaiting-input', element: <ClientAwaitingInputPage /> },
+              { path: 'milestones', element: <ClientAllMilestonesPage /> },
+              { path: 'reports', element: <ClientAllReportsPage /> },
               { path: 'profile', element: <AmProfilePage /> },
               { path: 'profile/security', element: <AmSecurityPage /> },
               { path: 'profile/notifications', element: <AmNotificationsPage /> },
@@ -119,6 +124,7 @@ export const router = createBrowserRouter([
                   { index: true, element: <ClientOverviewPage /> },
                   { path: 'milestones', element: <ClientMilestonesPage /> },
                   { path: 'reports', element: <ClientReportsPage /> },
+                  { path: 'reports/own/:reportId', element: <ClientOwnReportPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
                   { path: 'change-requests', element: <ClientChangeRequestsPage /> },
                   { path: 'contacts', element: <ClientContactsPage /> },
@@ -137,6 +143,8 @@ export const router = createBrowserRouter([
             element: <AccountManagerLayout />,
             children: [
               { index: true, element: <AmHomePage /> },
+              { path: 'blocked-tasks', element: <AttentionTasksPage key="blocked" kind="blocked" /> },
+              { path: 'overdue-tasks', element: <AttentionTasksPage key="overdue" kind="overdue" /> },
               { path: 'profile', element: <AmProfilePage /> },
               { path: 'profile/security', element: <AmSecurityPage /> },
               { path: 'profile/notifications', element: <AmNotificationsPage /> },
@@ -176,6 +184,8 @@ export const router = createBrowserRouter([
             element: <ManagerLayout />,
             children: [
               { index: true, element: <ManagerDashboardPage /> },
+              { path: 'shared-reports', element: <ManagerSharedReportsPage /> },
+              { path: 'upcoming-milestones', element: <ManagerUpcomingMilestonesPage /> },
               { path: 'profile', element: <AmProfilePage /> },
               { path: 'profile/security', element: <AmSecurityPage /> },
               { path: 'profile/notifications', element: <AmNotificationsPage /> },
@@ -191,6 +201,7 @@ export const router = createBrowserRouter([
                 element: <ClientProjectLayout />,
                 children: [
                   { index: true, element: <ManagerOverviewPage /> },
+                  { path: 'status-reports/:reportId', element: <ClientReportPage backTo={paths.managerSharedReports} /> },
                   // The PM screens, for a Manager's projects: same components, same backend rules.
                   {
                     element: <ManagerPmProject />,
@@ -272,6 +283,9 @@ export const router = createBrowserRouter([
             element: <RequireRole roles={['pm']} />,
             children: [
               { path: 'dashboard', element: <DashboardPage /> },
+              { path: 'dashboard/blocked-tasks', element: <AttentionTasksPage key="blocked" kind="blocked" /> },
+              { path: 'dashboard/overdue-tasks', element: <AttentionTasksPage key="overdue" kind="overdue" /> },
+              { path: 'change-requests', element: <AllChangeRequestsPage /> },
               { path: 'pre-projects', element: <PreProjectsPage /> },
               { path: 'pre-projects/:id', element: <PreProjectDetailPage /> },
               { path: 'portfolio-health', element: <PortfolioHealthPage /> },

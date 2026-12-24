@@ -6,6 +6,7 @@ import { useClientPortal } from '@/features/client/clientPortalApi';
 import type { ProjectContext } from '@/features/client/ClientProjectLayout';
 import type { ClientProject } from '@/features/client/types';
 import { EmptyCard, PortalPending } from '@/features/client/ui';
+import { AllProjectsLink } from '@/features/dashboard/AllProjectsLink';
 import { AmProjectActions } from './AmProjectActions';
 import '@/features/client/clientPortal.css';
 import '@/features/admin/adminLegacy.css';
@@ -72,6 +73,7 @@ export function AmProjectLayout() {
     <div className="shell pm" style={{ display: 'contents' }}>
     <div className="am-page">
       <div className="project-head">
+        <AllProjectsLink to={paths.amProjects} />
         <div className="page-header">
           <Switcher current={project} projects={data.projects} />
           {/* Internal projects are read only for Account Managers: nothing to join there. */}

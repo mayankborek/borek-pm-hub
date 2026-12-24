@@ -146,7 +146,7 @@
 }
 /* Zoomed in / narrow windows: the sidebar stacks above the content as a wrapping nav row (never hidden), the top bar wraps. */
 @media(max-width:860px){
-.am .shell{grid-template-columns:minmax(0,1fr)}
+.am .shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
 .am .sidebar{padding:12px 16px;border-right:0;border-bottom:1px solid var(--line)}
 .am .sidebar .sub{margin:4px 0 12px}
 .am .nav{display:flex;flex-wrap:wrap;gap:4px}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
+import { useUrlFilter } from '@/shared/useUrlFilter';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
@@ -13,6 +14,7 @@ import { PROJECT_STATUSES, type ProjectStatus } from './types';
 import './projects.css';
 import './pmProjects.css';
 import '@/features/tasks/tasks.css';
+import '@/shared/ui/cardLink.css';
 
 const HEALTH_TONE = { 'On Track': 'good', 'At Risk': 'warn', 'Off Track': 'bad' } as const;
 
@@ -20,12 +22,20 @@ const HEALTH_TONE = { 'On Track': 'good', 'At Risk': 'warn', 'Off Track': 'bad' 
 function ProjectGrid({ projects, total }: { projects: Project[]; total: number }) {
   const { t } = usePrefs();
   const isPm = useAuth().user?.role === 'pm';
-  const [status, setStatus] = useState<ProjectStatus | ''>('');
+  // In the URL, so the dashboard's "Active projects" card opens this list already filtered.
+  const [status, setStatus] = useUrlFilter('status', PROJECT_STATUSES);
   const shown = status ? projects.filter((p) => p.status === status) : projects;
+  // Cancelled projects stay listed (to reopen them) but the dashboard does not count them, so neither does the heading.
+  const cancelled = isPm ? projects.filter((p) => p.status === 'cancelled').length : 0;
+  const heading = !isPm
+    ? `${t('My projects')} · ${total}`
+    : status
+      ? `${t(status === 'active' ? 'Active projects' : STATUS_LABEL[status])} · ${shown.length}`
+      : `${t('All projects')} · ${total - cancelled}`;
   return (
     <>
       <div className="pj-bar">
-        <h2>{t(isPm ? 'All projects' : 'My projects')} · {total}</h2>
+        <h2>{heading}{!status && cancelled > 0 && <small> · {t('{n} cancelled', { n: cancelled })}</small>}</h2>
         <select className="pj-filter" aria-label={t('Filter by status')} value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus | '')}>
           <option value="">{t('All projects')}</option>
           {PROJECT_STATUSES.map((s) => (
@@ -42,7 +52,7 @@ function ProjectGrid({ projects, total }: { projects: Project[]; total: number }
             const health = healthOf(p);
             const ext = p.type === 'external';
             return (
-              <article className="card pj-card" key={p.id}>
+              <article className={`card pj-card${isPm ? ' card-link-area' : ''}`} key={p.id}>
                 <div className="glance-head">
                   <span className="glance-ico"><PmIcon name={ext ? 'briefcase' : 'layers'} /></span>
                   <div>
@@ -62,7 +72,7 @@ function ProjectGrid({ projects, total }: { projects: Project[]; total: number }
                 <p className="glance-note">{eligible ? t('{done} of {total} tasks complete', { done: p.task_summary?.completed ?? 0, total: eligible }) : t('No eligible tasks planned yet')}</p>
                 {!!p.task_summary?.overdue && <p className="glance-note"><b>{t(p.task_summary.overdue === 1 ? '{n} task overdue' : '{n} tasks overdue', { n: p.task_summary.overdue })}</b></p>}
                 <p className="glance-note">{p.target_end_date ? t('Due {date}', { date: formatDate(p.target_end_date) }) : t('Dates to be planned')}</p>
-                <Link className="pj-open" to={paths.project(p.id)}>{t('View project')} →</Link>
+                <Link className={`pj-open${isPm ? ' card-link-cover' : ''}`} aria-label={`${t('View project')}: ${p.name}`} to={paths.project(p.id)}>{t('View project')} →</Link>
               </article>
             );
           })}

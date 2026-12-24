@@ -57,7 +57,7 @@ templates/        Static HTML design references. Do not import.
 
 ## Rules
 
-- Add URLs only in `app/routes.ts` (`paths`); sidebar entries of the PM shell go in `navItems`.
+- Add URLs only in `app/routes.ts` (`paths`); sidebar entries of the PM shell go in `navItems`, the Dashboard tabs of the PM, Manager and Account Manager in `features/dashboard/DashboardTabs.tsx`.
 - Route guards and hidden buttons are for a tidy screen only: the backend enforces every permission.
 - All API calls go through `shared/api/client.ts`; read errors with `parseApiError`
   (`features/projects/projectsApi.ts`) or `describeApiError` (`shared/api/client.ts`).

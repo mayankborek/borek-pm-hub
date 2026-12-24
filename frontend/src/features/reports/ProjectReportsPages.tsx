@@ -7,9 +7,12 @@ import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import { useProjectContext } from '@/features/projects/ProjectLayout';
 import { useProjectMembers, useProjectStatuses } from '@/features/tasks/tasksApi';
-import { ReportSections } from './ReportSections';
+import { ReportSections, WrittenSections } from './ReportSections';
 import {
   downloadStaffReportPdf,
+  useAiReports,
+  useDeleteReport,
+  useReportOptions,
   useCreateReport,
   useReportSprints,
   useShareReport,
@@ -21,12 +24,13 @@ import {
   type ReportFilters,
   type ReportBrief,
   type ReportKind,
+  type ReportSide,
   type ReportSettings,
   type StaffReport,
 } from './reportsStaffApi';
 import './reports.css';
 
-const KIND_LABEL: Record<ReportKind, string> = {
+export const KIND_LABEL: Record<ReportKind, string> = {
   tasks: 'Task report',
   milestones: 'Milestone report',
   change_requests: 'Change request report',
@@ -41,7 +45,20 @@ const KIND_CHOICE: Record<ReportKind, [string, string]> = {
   project_status: ['Project status', 'Overall health and key updates'],
   other: ['Other', 'Your own analysis and free notes'],
 };
-const AUDIENCE_LABEL: Record<Audience, string> = { account_manager: 'Account Manager', client: 'Client', manager: 'Manager' };
+const AI_CHOICE: [string, string] = ['Other (AI)', 'Describe what you need and AI builds it from the project data'];
+
+/** What the server says when AI could not write the report, in the user's language. */
+const AI_PROBLEMS: Record<string, string> = {
+  AI_UNAVAILABLE: 'The report could not be written now. Try again later.',
+  AI_DECLINED: 'This report could not be written. Describe it in other words.',
+  AI_LIMIT: 'You have reached the number of AI reports for today. Try tomorrow.',
+};
+const aiProblem = (err: unknown) => {
+  const code = err instanceof ApiError ? (err.body as { error?: { code?: string } } | undefined)?.error?.code : undefined;
+  return code ? AI_PROBLEMS[code] : undefined;
+};
+const AUDIENCE_LABEL: Record<Audience, string> = { project_manager: 'Project Manager', account_manager: 'Account Manager', client: 'Client', manager: 'Manager' };
+const AUDIENCES: Record<ReportSide, Audience[]> = { team: ['account_manager', 'client', 'manager'], client: ['project_manager', 'account_manager', 'manager'] };
 const SLICE_COLOR: Record<string, string> = { done: '#17785a', in_progress: '#3b6bdb', todo: '#868a9e', backlog: '#b4b7c6', blocked: '#c43d3d' };
 const NAME_COLOR: Record<string, string> = { 'code review': '#7b4fc4', testing: '#e07b00' };
 
@@ -49,7 +66,7 @@ const long = (iso: string) => new Date(iso).toLocaleDateString(document.document
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** "24–30 Oct 2026", "09 Nov 2026 – 15 Nov 2026" or "Overall". */
-function periodText(r: Pick<ReportBrief, 'period_kind' | 'period_start' | 'period_end'>, overall: string) {
+export function periodText(r: Pick<ReportBrief, 'period_kind' | 'period_start' | 'period_end'>, overall: string) {
   if (!r.period_start || !r.period_end) return overall;
   const [a, b] = [new Date(r.period_start), new Date(r.period_end)];
   return a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCDate() !== b.getUTCDate()
@@ -59,7 +76,7 @@ function periodText(r: Pick<ReportBrief, 'period_kind' | 'period_start' | 'perio
 
 const isShared = (r: ReportBrief) => r.shared_with.length > 0;
 
-function StateBadge({ report }: { report: ReportBrief }) {
+export function StateBadge({ report }: { report: ReportBrief }) {
   const { t } = usePrefs();
   return isShared(report) ? (
     <span className="rep-draft rep-shared"><i />{t('Shared')}</span>
@@ -71,6 +88,7 @@ function StateBadge({ report }: { report: ReportBrief }) {
 /** Reports tab: the report library with a Generate dialog. Reports stay with the team until shared. */
 export function ProjectReportsPage() {
   const sp = useStaffPaths();
+  const navigate = useNavigate();
   const project = useProjectContext();
   const { t } = usePrefs();
   const list = useStaffReports(project.id);
@@ -123,7 +141,7 @@ export function ProjectReportsPage() {
                 <span className="rep-ico" aria-hidden="true">▤</span>
                 <div>
                   <div className="rep-ttl">{r.title}</div>
-                  <div className="rep-sub">{t(KIND_LABEL[r.kind])} · {t('Created by {name}', { name: r.prepared_by.name })}</div>
+                  <div className="rep-sub">{t(KIND_LABEL[r.kind])} · {t('Created by {name}', { name: r.prepared_by.name })}{r.from_client && ` · ${t('Client')}`}</div>
                 </div>
               </div>
               <span>{periodText(r, t('Overall'))}</span>
@@ -139,7 +157,7 @@ export function ProjectReportsPage() {
         </div>
       )}
 
-      {generating && <ReportDialog projectId={project.id} onClose={() => setGenerating(false)} />}
+      {generating && <ReportDialog projectId={project.id} projectName={project.name} side="team" internal={project.type !== 'external'} onClose={() => setGenerating(false)} onCreated={(r) => navigate(sp.projectReport(project.id, r.id))} />}
     </section>
   );
 }
@@ -152,6 +170,8 @@ interface Form {
   end: string;
   summary: string;
   filters: ReportFilters;
+  prompt: string;
+  client_data: boolean;
 }
 
 const MILESTONE_STATES = [['reached', 'Reached'], ['ahead', 'Ahead'], ['late', 'Late']] as const;
@@ -165,9 +185,11 @@ const toForm = (r?: StaffReport): Form => ({
   end: r?.period_end ?? today(),
   summary: r?.summary ?? '',
   filters: r?.filters ?? {},
+  prompt: r?.prompt ?? '',
+  client_data: r?.client_data ?? true,
 });
 
-const toSettings = (f: Form): ReportSettings => ({
+const toSettings = (f: Form, ai: boolean): ReportSettings => ({
   kind: f.kind,
   period_kind: f.period_kind,
   period_start: f.period_kind === 'overall' ? null : f.start,
@@ -175,6 +197,7 @@ const toSettings = (f: Form): ReportSettings => ({
   title: f.title.trim() || null,
   summary: f.summary.trim() || null,
   filters: f.kind === 'tasks' || f.kind === 'milestones' || f.kind === 'change_requests' ? cleanFilters(f.kind, f.filters) : {},
+  ...(ai && f.kind === 'other' && { prompt: f.prompt.trim(), client_data: f.client_data }),
 });
 
 /** Only the filters of the chosen type, and only the ones that narrow anything. */
@@ -194,12 +217,17 @@ function cleanFilters(kind: ReportKind, x: ReportFilters): ReportFilters {
 const toggled = <T,>(list: T[] | undefined, v: T) => ((list ?? []).includes(v) ? (list ?? []).filter((x) => x !== v) : [...(list ?? []), v]);
 
 /** Narrow the report: Task (status, assignee, sprint), Milestone (reached / ahead / late), Change request (status). */
-function FilterFields({ projectId, f, set }: { projectId: string; f: Form; set: <K extends keyof Form>(k: K, v: Form[K]) => void }) {
+function FilterFields({ projectId, side, f, set }: { projectId: string; side: ReportSide; f: Form; set: <K extends keyof Form>(k: K, v: Form[K]) => void }) {
   const { t } = usePrefs();
   const tasks = f.kind === 'tasks';
-  const statuses = useProjectStatuses(tasks ? projectId : undefined).data ?? [];
-  const members = useProjectMembers(tasks ? projectId : undefined).data ?? [];
-  const sprints = useReportSprints(projectId, tasks).data?.items ?? [];
+  // Clients cannot read the team's lists: theirs come from the portal, and sprints stay internal.
+  const team = side === 'team';
+  const options = useReportOptions(projectId, tasks && !team).data;
+  const teamStatuses = useProjectStatuses(tasks && team ? projectId : undefined).data;
+  const teamMembers = useProjectMembers(tasks && team ? projectId : undefined).data;
+  const statuses = (team ? teamStatuses : options?.statuses) ?? [];
+  const members = (team ? teamMembers?.map((m) => ({ id: m.user_id, name: m.name })) : options?.assignees) ?? [];
+  const sprints = useReportSprints(projectId, tasks && team).data?.items ?? [];
   const patch = (p: Partial<ReportFilters>) => set('filters', { ...f.filters, ...p });
   if (f.kind !== 'tasks' && f.kind !== 'milestones' && f.kind !== 'change_requests') return null;
   return (
@@ -219,17 +247,19 @@ function FilterFields({ projectId, f, set }: { projectId: string; f: Form; set: 
             <span className="rep-filter-label">{t('Assignee')}</span>
             <div className="rep-checks">
               {members.map((m) => (
-                <label key={m.user_id}><input type="checkbox" checked={f.filters.assignee_ids?.includes(m.user_id) ?? false} onChange={() => patch({ assignee_ids: toggled(f.filters.assignee_ids, m.user_id) })} />{m.name}</label>
+                <label key={m.id}><input type="checkbox" checked={f.filters.assignee_ids?.includes(m.id) ?? false} onChange={() => patch({ assignee_ids: toggled(f.filters.assignee_ids, m.id) })} />{m.name}</label>
               ))}
               <label><input type="checkbox" checked={f.filters.unassigned ?? false} onChange={() => patch({ unassigned: !f.filters.unassigned })} />{t('Unassigned')}</label>
             </div>
           </div>
-          <label>{t('Sprint')}
-            <select value={f.filters.sprint_id ?? ''} onChange={(e) => patch({ sprint_id: e.target.value || null })}>
-              <option value="">{t('All sprints')}</option>
-              {sprints.map((s) => <option key={s.id} value={s.id}>{s.name || `Sprint ${s.number}`}</option>)}
-            </select>
-          </label>
+          {team && (
+            <label>{t('Sprint')}
+              <select value={f.filters.sprint_id ?? ''} onChange={(e) => patch({ sprint_id: e.target.value || null })}>
+                <option value="">{t('All sprints')}</option>
+                {sprints.map((s) => <option key={s.id} value={s.id}>{s.name || `Sprint ${s.number}`}</option>)}
+              </select>
+            </label>
+          )}
         </>
       )}
       {f.kind === 'milestones' && (
@@ -257,28 +287,32 @@ function FilterFields({ projectId, f, set }: { projectId: string; f: Form; set: 
 }
 
 /** Generate report (and Edit report, which generates the data again): type, name, reporting period, optional summary. */
-function ReportDialog({ projectId, report, onClose, onSaved }: { projectId: string; report?: StaffReport; onClose: () => void; onSaved?: () => void }) {
-  const sp = useStaffPaths();
+export function ReportDialog({ projectId, projectName, side, internal = false, report, onClose, onCreated }: { projectId: string; projectName: string; side: ReportSide; /** No client reads this project. */ internal?: boolean; report?: StaffReport; onClose: () => void; onCreated?: (r: StaffReport) => void }) {
   const { t } = usePrefs();
   const toast = useToast();
-  const navigate = useNavigate();
-  const create = useCreateReport(projectId);
-  const update = useUpdateReport(projectId, report ?? ({ version: 1, id: '' } as ReportBrief));
-  const { name } = useProjectContext();
-  const [f, setF] = useState<Form>(() => toForm(report));
+  const create = useCreateReport(projectId, side);
+  const update = useUpdateReport(projectId, report ?? ({ version: 1, id: '' } as ReportBrief), side);
+  const [f, setF] = useState<Form>(() => ({ ...toForm(report), ...(internal && { client_data: false }) }));
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const pending = create.isPending || update.isPending;
+  const available = useAiReports(projectId, side);
+  // A report of free notes from before AI was set up stays one when it is edited.
+  const ai = available && !(report?.kind === 'other' && !report.prompt);
+  const written = ai && f.kind === 'other';
 
   const setKind = (kind: ReportKind) =>
     setF((x) => ({ ...x, kind, filters: {}, period_kind: kind === 'tasks' || kind === 'milestones' || kind === 'change_requests' ? 'custom' : 'overall' }));
   const periods: PeriodKind[] = f.kind === 'project_status' ? ['overall', 'weekly'] : f.kind === 'other' ? ['overall'] : ['custom'];
-  const valid = (f.kind !== 'other' || (f.title.trim() && f.summary.trim())) && (f.period_kind === 'overall' || (f.start && (f.period_kind === 'weekly' || (f.end && f.end >= f.start))));
+  const valid = (f.kind !== 'other' || (ai ? f.prompt.trim() : f.title.trim() && f.summary.trim())) && (f.period_kind === 'overall' || (f.start && (f.period_kind === 'weekly' || (f.end && f.end >= f.start))));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const onError = (err: unknown) => toast.error(describeApiError(err, t(report ? 'The report could not be saved.' : 'The report could not be created.')));
-    if (report) update.mutate(toSettings(f), { onSuccess: () => { toast.success(t('Report saved')); onSaved?.(); onClose(); }, onError });
-    else create.mutate(toSettings(f), { onSuccess: (r) => navigate(sp.projectReport(projectId, r.id)), onError });
+    const onError = (err: unknown) => {
+      const problem = aiProblem(err);
+      toast.error(problem ? t(problem) : describeApiError(err, t(report ? 'The report could not be saved.' : 'The report could not be created.')));
+    };
+    if (report) update.mutate(toSettings(f, ai), { onSuccess: () => { toast.success(t('Report saved')); onClose(); }, onError });
+    else create.mutate(toSettings(f, ai), { onSuccess: (r) => onCreated?.(r), onError });
   };
 
   return (
@@ -286,19 +320,31 @@ function ReportDialog({ projectId, report, onClose, onSaved }: { projectId: stri
       <form className="rep-modal" role="dialog" aria-label={t(report ? 'Edit report' : 'Generate report')} onSubmit={submit}>
         <button type="button" className="rep-x" onClick={onClose} aria-label={t('Close')}>×</button>
         <h2>{t(report ? 'Edit report' : 'Generate report')}</h2>
-        <p>{t('Create a report from the project updates shared with you.')}</p>
-        <div className="rep-projbox"><span>{t('Project')}</span><b>{name}</b></div>
+        <p>{t(side === 'client' ? 'Create a report from your project data, then send it to the project team.' : 'Create a report from the project updates shared with you.')}</p>
+        <div className="rep-projbox"><span>{t('Project')}</span><b>{projectName}</b></div>
         <div className="rep-stack">
           <fieldset className="rep-types">
             <legend>{t('Report type')}</legend>
             {KINDS.map((k) => (
               <label key={k} className="rep-type">
                 <input type="radio" name="report-type" checked={f.kind === k} onChange={() => setKind(k)} />
-                <span><b>{t(KIND_CHOICE[k][0])}</b><small>{t(KIND_CHOICE[k][1])}</small></span>
+                <span><b>{t((k === 'other' && ai ? AI_CHOICE : KIND_CHOICE[k])[0])}</b><small>{t((k === 'other' && ai ? AI_CHOICE : KIND_CHOICE[k])[1])}</small></span>
               </label>
             ))}
           </fieldset>
-          <label>{f.kind === 'other' ? t('Report name') : `${t('Report name')} (${t('optional')})`}
+          {written && (
+            <label>{t('What should the report contain?')}
+              <textarea rows={4} required maxLength={4000} value={f.prompt} onChange={(e) => set('prompt', e.target.value)} placeholder={t('For example: Which milestones are at risk, and what has to happen next?')} />
+              <small className="rep-hint">{t('AI can make mistakes. Check the report before you send it.')}</small>
+            </label>
+          )}
+          {written && side === 'team' && !internal && (
+            <label className="rep-check">
+              <input type="checkbox" checked={f.client_data} onChange={(e) => set('client_data', e.target.checked)} />
+              <span>{t('Use only data the client may see')}<small className="rep-hint">{t('Without this, the report can contain internal information and cannot be shared with the client.')}</small></span>
+            </label>
+          )}
+          <label>{f.kind === 'other' && !ai ? t('Report name') : `${t('Report name')} (${t('optional')})`}
             <input value={f.title} maxLength={200} onChange={(e) => set('title', e.target.value)} placeholder={t(KIND_LABEL[f.kind])} />
           </label>
         </div>
@@ -322,14 +368,14 @@ function ReportDialog({ projectId, report, onClose, onSaved }: { projectId: stri
             </div>
           )}
         </div>
-        <FilterFields projectId={projectId} f={f} set={set} />
-        <label>{f.kind === 'other' ? t('Summary') : t('Summary (optional)')}
+        <FilterFields projectId={projectId} side={side} f={f} set={set} />
+        <label>{f.kind === 'other' && !ai ? t('Summary') : t('Summary (optional)')}
           <textarea rows={3} value={f.summary} onChange={(e) => set('summary', e.target.value)} placeholder={t('Add a short note for this report...')} />
         </label>
         <div className="rep-mact">
           <button type="button" className="rep-link" onClick={onClose}>{t('Cancel')}</button>
           <button type="submit" className="btn" disabled={pending || !valid}>
-            {pending ? t(report ? 'Saving…' : 'Generating…') : t(report ? 'Save report' : 'Generate report')}
+            {pending ? t(written ? 'AI is writing the report…' : report ? 'Saving…' : 'Generating…') : t(report ? 'Save report' : 'Generate report')}
           </button>
         </div>
       </form>
@@ -337,13 +383,13 @@ function ReportDialog({ projectId, report, onClose, onSaved }: { projectId: stri
   );
 }
 
-/** Send report: pick who can view it inside the app. Clients exist only on external projects. */
-function SendPanel({ projectId, report, external, onClose }: { projectId: string; report: StaffReport; external: boolean; onClose: () => void }) {
+/** Send report: pick who can view it inside the app. `unavailable`: roles nobody can receive it for. */
+function SendPanel({ projectId, side, report, unavailable, onClose }: { projectId: string; side: ReportSide; report: StaffReport; unavailable: Audience[]; onClose: () => void }) {
   const { t } = usePrefs();
   const toast = useToast();
-  const share = useShareReport(projectId, report);
+  const share = useShareReport(projectId, report, side);
   const [picked, setPicked] = useState<Audience[]>(report.shared_with);
-  const options = (Object.keys(AUDIENCE_LABEL) as Audience[]).filter((a) => a !== 'client' || external);
+  const options = AUDIENCES[side].filter((a) => !unavailable.includes(a) || report.shared_with.includes(a));
   const toggle = (a: Audience) => setPicked((p) => (p.includes(a) ? p.filter((x) => x !== a) : [...p, a]));
 
   const send = () =>
@@ -363,9 +409,10 @@ function SendPanel({ projectId, report, external, onClose }: { projectId: string
           <label key={a}><input type="checkbox" checked={picked.includes(a)} onChange={() => toggle(a)} />{t(AUDIENCE_LABEL[a])}</label>
         ))}
       </div>
+      {side === 'client' && options.length < AUDIENCES.client.length && <span className="rep-tnote">{t('Roles nobody has on this project are not listed.')}</span>}
       <div className="rep-mact">
         <button type="button" className="rep-link" onClick={onClose}>{t('Cancel')}</button>
-        <button type="button" className="btn" disabled={share.isPending} onClick={send}>{t(picked.length ? 'Send report' : 'Stop sharing')}</button>
+        <button type="button" className="btn" disabled={share.isPending || (!picked.length && !isShared(report))} onClick={send}>{t(picked.length || !isShared(report) ? 'Send report' : 'Stop sharing')}</button>
       </div>
     </div>
   );
@@ -379,56 +426,80 @@ const STATUS_CLASS: Record<string, string> = { Done: 'g', Completed: 'g', Blocke
 /** One report as the team and the client will read it, with Download / Send / Edit for the PM. */
 export function ProjectReportPage() {
   const sp = useStaffPaths();
-  const { reportId } = useParams();
   const project = useProjectContext();
+  return <ReportPreview projectId={project.id} projectName={project.name} side="team" backTo={sp.projectReports(project.id)} unavailable={project.type === 'external' ? [] : ['client']} />;
+}
+
+/** The preview both sides use: a PM for the team's reports, a client for their own. */
+export function ReportPreview({ projectId, projectName, side, backTo, unavailable }: { projectId: string; projectName: string; side: ReportSide; backTo: string; unavailable: Audience[] }) {
+  const { reportId } = useParams();
+  const navigate = useNavigate();
   const { t } = usePrefs();
   const toast = useToast();
-  const query = useStaffReport(project.id, reportId);
+  const query = useStaffReport(projectId, reportId, side);
   const [editing, setEditing] = useState(false);
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const remove = useDeleteReport(projectId, query.data ?? ({ id: '' } as ReportBrief), side);
 
   if (query.isError) {
     const status = query.error instanceof ApiError ? query.error.status : 0;
-    const back = <Link className="btn secondary" to={sp.projectReports(project.id)}>{t('Back to reports')}</Link>;
+    const back = <Link className="btn secondary" to={backTo}>{t('Back to reports')}</Link>;
     if (status === 403) return <EmptyState title="Access denied" text="You do not have access to this report." action={back} />;
     if (status === 404 || status === 422) return <EmptyState title="Report not found" text="This report does not exist or is no longer available." action={back} />;
     return <ErrorState title="We couldn’t load this report" onRetry={() => void query.refetch()} />;
   }
-  if (!query.data) return query.fetchStatus === 'fetching' ? <LoadingState title="Loading report" /> : <EmptyState title="Report not found" action={<Link className="btn secondary" to={sp.projectReports(project.id)}>{t('Back to reports')}</Link>} />;
+  if (!query.data) return query.fetchStatus === 'fetching' ? <LoadingState title="Loading report" /> : <EmptyState title="Report not found" action={<Link className="btn secondary" to={backTo}>{t('Back to reports')}</Link>} />;
   const r = query.data;
   const c = r.content;
   const total = c.distribution.reduce((n, d) => n + d.count, 0);
 
   const onDownload = () => {
     setDownloading(true);
-    downloadStaffReportPdf(project.id, r)
+    downloadStaffReportPdf(projectId, r, side)
       .catch((err) => toast.error(describeApiError(err, t('The report could not be downloaded.'))))
       .finally(() => setDownloading(false));
   };
 
   return (
     <section className="rep" aria-label={t('Report preview')}>
-      <Link className="rep-back" to={sp.projectReports(project.id)}>← {t('All reports')}</Link>
+      <Link className="rep-back" to={backTo}>← {t('All reports')}</Link>
       <div className="rep-head">
         <h2>{t('Report preview')}</h2>
         <div className="rep-acts">
           <button type="button" className="btn secondary" disabled={downloading} onClick={onDownload}>{t('Download report')}</button>
-          <button type="button" className="btn" onClick={() => setSending((v) => !v)}>{t('Send report')}</button>
-          <button type="button" className="btn secondary" disabled={isShared(r)} title={isShared(r) ? t('Stop sharing to edit this report.') : undefined} onClick={() => setEditing(true)}>{t('Edit report')}</button>
+          {/* A report a client sent stays theirs: the team reads and downloads it. */}
+          {(side === 'client' || !r.from_client) && (
+            <>
+              <button type="button" className="btn" onClick={() => setSending((v) => !v)}>{t('Send report')}</button>
+              <button type="button" className="btn secondary" disabled={isShared(r)} title={isShared(r) ? t('Stop sharing to edit this report.') : undefined} onClick={() => setEditing(true)}>{t('Edit report')}</button>
+            </>
+          )}
+          {side === 'client' && <button type="button" className="btn secondary" onClick={() => setDeleting(true)}>{t('Delete')}</button>}
         </div>
       </div>
 
-      {sending && <SendPanel projectId={project.id} report={r} external={project.type === 'external'} onClose={() => setSending(false)} />}
-      {editing && <ReportDialog projectId={project.id} report={r} onClose={() => setEditing(false)} />}
+      {deleting && (
+        <div className="form-alert" role="alertdialog" aria-label={t('Delete report?')}>
+          {t(isShared(r) ? 'Delete this report? The people you sent it to can no longer open it.' : 'Delete this report?')}{' '}
+          <button type="button" className="btn secondary" disabled={remove.isPending} onClick={() => setDeleting(false)}>{t('Keep')}</button>{' '}
+          <button type="button" className="btn" disabled={remove.isPending} onClick={() => remove.mutate(undefined, {
+            onSuccess: () => { toast.success(t('Report deleted')); navigate(backTo); },
+            onError: (err) => toast.error(describeApiError(err, t('The report could not be deleted.'))),
+          })}>{t('Delete')}</button>
+        </div>
+      )}
+      {sending && <SendPanel projectId={projectId} side={side} report={r} unavailable={r.client_data ? unavailable : [...unavailable, 'client']} onClose={() => setSending(false)} />}
+      {editing && <ReportDialog projectId={projectId} projectName={projectName} side={side} internal={unavailable.includes('client')} report={r} onClose={() => setEditing(false)} />}
 
       <article className="rep-paper">
-        <div className="rep-eyebrow">{project.name.toUpperCase()}</div>
+        <div className="rep-eyebrow">{projectName.toUpperCase()}</div>
         <h3>{r.title}</h3>
         <div className="rep-facts">
           <div><span>{t('Reporting period')}</span>{periodText(r, t('Overall'))}</div>
           <div><span>{t('Prepared by')}</span>{r.prepared_by.name}</div>
-          <div><span>{t('Project')}</span>{project.name}</div>
+          <div><span>{t('Project')}</span>{projectName}</div>
           {c.facts.map((x) => <div key={x.key}><span>{t(x.label)}</span>{x.value}</div>)}
         </div>
 
@@ -459,6 +530,7 @@ export function ProjectReportPage() {
         {r.summary && (<><h4>{t('Summary')}</h4><p>{r.summary}</p></>)}
 
         <ReportSections sections={c.sections ?? []} />
+        <WrittenSections sections={c.written ?? []} />
 
         {c.tables.map((tb) => (
           <div key={tb.key} className="rep-table">
@@ -483,10 +555,10 @@ export function ProjectReportPage() {
             </p>
           </div>
         ))}
-        {!r.summary && c.kpis.length === 0 && c.tables.length === 0 && (c.sections ?? []).length === 0 && <p>{t('This report has no content.')}</p>}
+        {!r.summary && c.kpis.length === 0 && c.tables.length === 0 && (c.sections ?? []).length === 0 && !c.written?.length && <p>{t('This report has no content.')}</p>}
 
         <div className="rep-foot">
-          <span>Borek Flow · {project.name}</span>
+          <span>Borek Flow · {projectName}</span>
           <span>{isShared(r) ? `${t('Shared')} ${r.shared_at ? long(r.shared_at) : ''}` : t('Report preview')}</span>
         </div>
       </article>

@@ -9,7 +9,9 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Query, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
+from pydantic import ValidationError
 
 from app.auth.dependencies import CurrentUser
 from app.common.validation import PageParam, PageSizeParam
@@ -23,16 +25,19 @@ from app.preprojects.schemas import (
     DocumentList,
     DocumentOut,
     OfferForm,
+    OfferInput,
+    OfferPlan,
     OfferSave,
     OfferState,
-    OfferStatusChange,
+    OfferStep,
     PreProjectCreate,
     PreProjectListOut,
     PreProjectOptions,
     PreProjectOut,
     PreProjectUpdate,
-    ProjectFromOffer,
     ProjectFromOfferOut,
+    ProjectOfferInput,
+    ProjectOfferSave,
 )
 from app.tasks.details import content_type_for
 from app.users.models import User
@@ -45,6 +50,14 @@ VersionField = Annotated[
     int | None,
     Form(ge=1, description="The offer's current `version`, when it already exists."),
 ]
+
+
+def _form[T: ProjectOfferInput](model: type[T], value: str) -> T:
+    """The completed form next to an uploaded file; mistakes in it are the usual 422."""
+    try:
+        return model.model_validate_json(value)
+    except ValidationError as error:
+        raise RequestValidationError(error.errors()) from error
 
 
 def _require_tab(user: User) -> None:
@@ -104,8 +117,8 @@ async def get_pre_project(
 async def update_pre_project(
     record_id: uuid.UUID, data: PreProjectUpdate, user: CurrentUser, session: SessionDep
 ) -> PreProjectOut:
-    """Edit (Manager, or the record's PM). Changing the PM or the AM is the Manager's: the AM and
-    the PM then get an in-app notification."""
+    """The Manager assigns the PM (who is notified, like the AM). The other details are locked: 422
+    for any of them, 403 for every other role."""
     return await service.update_record(session, user, record_id, data)
 
 
@@ -161,47 +174,53 @@ async def get_offer(record_id: uuid.UUID, user: CurrentUser, session: SessionDep
 async def save_offer(
     record_id: uuid.UUID, data: OfferSave, user: CurrentUser, session: SessionDep
 ) -> OfferState:
-    """Create offer / save as draft: every save is a new version, older ones stay available."""
+    """Create offer, save and lock (Manager, the record's Account Manager). 409 OFFER_LOCKED when
+    there is one already."""
     return await service.save_offer(session, user, record_id, data.form, data.version)
+
+
+@router.post("/{record_id}/offer/read-file", response_model=OfferPlan)
+async def read_offer_file(
+    record_id: uuid.UUID,
+    file: Annotated[UploadFile, File(description="A PDF or Word file.")],
+    user: CurrentUser,
+    session: SessionDep,
+) -> OfferPlan:
+    """The phases and milestones found in a file, to complete before saving. Saves nothing."""
+    return await service.read_file(session, user, record_id, file, get_settings().max_upload_mb)
 
 
 @router.post("/{record_id}/offer/upload", response_model=OfferState, status_code=201)
 async def upload_offer(
     record_id: uuid.UUID,
     file: Annotated[UploadFile, File(description="A PDF or Word file.")],
+    form: Annotated[str, Form(description="The completed form: `OfferInput` as JSON.")],
     user: CurrentUser,
     session: SessionDep,
     version: VersionField = None,
 ) -> OfferState:
-    """Upload offer: a PDF or Word file, as the next version. Phases and milestones found in it
-    come back as `extraction` (to review; empty = fill them in by hand)."""
-    return await service.upload_to_record(session, user, record_id, file, version)
+    """Upload offer, save and lock: the file together with the completed form (see `read-file`).
+    Same rules as creating an offer."""
+    data = _form(OfferInput, form)
+    return await service.save_offer(session, user, record_id, data, version, file)
 
 
-@router.post("/{record_id}/offer/status", response_model=OfferState)
-async def change_offer_status(
-    record_id: uuid.UUID, data: OfferStatusChange, user: CurrentUser, session: SessionDep
+@router.post("/{record_id}/offer/send", response_model=OfferState)
+async def send_offer(
+    record_id: uuid.UUID, data: OfferStep, user: CurrentUser, session: SessionDep
 ) -> OfferState:
-    """Draft → Sent → Accepted or Declined (409 for any other move)."""
-    return await service.change_status(session, user, record_id, data.version, data.status)
+    """Send to Project Manager (Manager, the record's Account Manager). The PM is notified and sees
+    the offer from now on. 409 NO_PROJECT_MANAGER while nobody is assigned."""
+    return await service.send_offer(session, user, record_id, data.version)
 
 
-@router.get("/{record_id}/create-project", response_model=ProjectFromOffer)
-async def project_preview(
-    record_id: uuid.UUID, user: CurrentUser, session: SessionDep
-) -> ProjectFromOffer:
-    """The editable preview for "Create project from offer": the phases and milestones of the
-    form, or those found in the file. Only the record's PM, only for an Accepted offer."""
-    return await service.project_preview(session, user, record_id)
-
-
-@router.post("/{record_id}/create-project", response_model=ProjectFromOfferOut, status_code=201)
-async def create_project(
-    record_id: uuid.UUID, data: ProjectFromOffer, user: CurrentUser, session: SessionDep
+@router.post("/{record_id}/offer/accept", response_model=ProjectFromOfferOut, status_code=201)
+async def accept_offer(
+    record_id: uuid.UUID, data: OfferStep, user: CurrentUser, session: SessionDep
 ) -> ProjectFromOfferOut:
-    """Confirm the reviewed preview: the project, its phases and milestones are created in one
-    transaction; the offer moves to the project and both link to each other."""
-    return await service.create_project_from_offer(session, user, record_id, data, get_settings())
+    """Accept offer (the record's PM): creates the project with its client, dates, phases,
+    milestones and team in one transaction. 409 ALREADY_CREATED the second time."""
+    return await service.accept_offer(session, user, record_id, data.version, get_settings())
 
 
 # --- one version ------------------------------------------------------------------------------
@@ -243,19 +262,22 @@ async def export_version_pdf(
     offer_id: uuid.UUID, number: int, user: CurrentUser, session: SessionDep
 ) -> Response:
     """Export PDF: a version made with the form (logged as a download)."""
-    offer, version, record, _ = await service.get_version(
+    offer, version, record, project = await service.get_version(
         session, user, offer_id, number, action="offer.exported"
     )
-    if version.form is None:
+    if version.form is None or version.source != OfferSource.CREATED.value:
         raise AppError(404, "NOT_FOUND", "Only a created offer can be exported; download the file.")
     author = await session.get(User, version.created_by)
-    reference = record.code if record else str(offer.id)[:8]
+    source = record or project
+    reference = source.code if source else str(offer.id)[:8]
+    form = OfferForm.model_validate(version.form)
     data = offer_pdf.build_offer_pdf(
-        OfferForm.model_validate(version.form),
+        form,
         number=version.number,
         reference=reference,
         prepared_by=author.name if author else "",
         saved_at=version.created_at,
+        team=await service.names_of(session, form.team),
     )
     name = f"offer-{reference.lower()}-v{version.number}.pdf"
     return Response(
@@ -272,18 +294,40 @@ async def export_version_pdf(
 async def get_project_offer(
     project_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> OfferState:
-    """The Project Offer area of a delivery project: the Manager and the lead PM view and upload,
-    the client's Account Manager views. 403 for everyone else."""
+    """The Project Offer area of a delivery project: the Manager, the lead PM and the client's
+    Account Manager. 403 for everyone else."""
     return await service.project_offer(session, user, project_id)
+
+
+@project_offer_router.put("", response_model=OfferState)
+async def save_project_offer(
+    project_id: uuid.UUID, data: ProjectOfferSave, user: CurrentUser, session: SessionDep
+) -> OfferState:
+    """Create the offer of a delivery project that has none, save and lock (Manager, the client's
+    Account Manager). 409 OFFER_LOCKED when there is one."""
+    return await service.save_project_offer(session, user, project_id, data.form)
+
+
+@project_offer_router.post("/read-file", response_model=OfferPlan)
+async def read_project_offer_file(
+    project_id: uuid.UUID,
+    file: Annotated[UploadFile, File(description="A PDF or Word file.")],
+    user: CurrentUser,
+    session: SessionDep,
+) -> OfferPlan:
+    """The phases and milestones found in a file, to complete before saving. Saves nothing."""
+    limit = get_settings().max_upload_mb
+    return await service.read_project_file(session, user, project_id, file, limit)
 
 
 @project_offer_router.post("/upload", response_model=OfferState, status_code=201)
 async def upload_project_offer(
     project_id: uuid.UUID,
     file: Annotated[UploadFile, File(description="A PDF or Word file.")],
+    form: Annotated[str, Form(description="The completed form: `ProjectOfferInput` as JSON.")],
     user: CurrentUser,
     session: SessionDep,
-    version: VersionField = None,
 ) -> OfferState:
-    """Upload or replace the offer of a delivery project (a new version; older ones stay)."""
-    return await service.upload_to_project(session, user, project_id, file, version)
+    """Upload the offer together with the completed form (see `read-file`), save and lock."""
+    data = _form(ProjectOfferInput, form)
+    return await service.save_project_offer(session, user, project_id, data, file)

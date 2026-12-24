@@ -34,6 +34,14 @@ def _check_end(value: date | None) -> date | None:
     return check_date(value, "target_end_date")
 
 
+def clean_project_code(value: str) -> str:
+    """A project code as it is stored: 2-20 characters, upper case."""
+    value = value.strip()
+    if not _CODE_PATTERN.fullmatch(value):
+        raise ValueError("Use 2-20 characters: letters, digits, '_' or '-'.")
+    return value.upper()
+
+
 MAX_CATEGORY = 100
 
 
@@ -125,10 +133,7 @@ class ProjectCreate(BaseModel):
     @field_validator("code")
     @classmethod
     def _normalise_code(cls, value: str) -> str:
-        value = value.strip()
-        if not _CODE_PATTERN.fullmatch(value):
-            raise ValueError("Use 2-20 characters: letters, digits, '_' or '-'.")
-        return value.upper()
+        return clean_project_code(value)
 
     @field_validator("name")
     @classmethod
@@ -220,6 +225,11 @@ class ProjectOut(BaseModel):
 
 class ProjectDetailOut(ProjectOut):
     members: list[MemberOut]
+    made_from_offer: bool = Field(
+        default=False,
+        description="Created from a Project Offer: its phases and milestones change only with an "
+        "approved change request (409 SCOPE_LOCKED).",
+    )
 
 
 class ClientContactCreatedOut(BaseModel):

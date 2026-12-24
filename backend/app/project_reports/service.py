@@ -5,31 +5,47 @@ generate, edit and share. Project leads and Managers read every report of the pr
 Account Manager reads the ones shared with the Account Manager and their own. Clients read the
 ones shared with the client portal (app/client). Developers do not see generated reports.
 A shared report cannot be edited (what people were given stays as it is): unshare it first.
+
+Clients also make their own reports (`from_client`) from the data the portal shows them. A draft
+is visible to its author only. Once sent, the chosen audiences (the project's leads, the client's
+Account Manager, the Managers) read and download it; only the author changes or deletes it.
 """
 
 import uuid
-from datetime import UTC, datetime
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.audit.models import AuditEvent
 from app.audit.service import record_audit
 from app.auth.permissions import is_account_manager, sees_all_projects
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.milestones import service as roadmap
-from app.notifications.service import account_managers, client_contacts, managers, notify
+from app.notifications.service import (
+    account_managers,
+    client_contacts,
+    managers,
+    notify,
+    project_leads,
+)
 from app.organisations.models import Organisation
 from app.organisations.schemas import PersonBrief
 from app.portfolio_health.report_schemas import ReportSection
+from app.project_reports import ai, client_content
 from app.project_reports import content as builder
 from app.project_reports.content import milestone_kpis
 from app.project_reports.models import Audience, PeriodKind, ProjectReport, ReportKind
 from app.project_reports.schemas import (
     ClientReportBrief,
     ClientReportDetail,
+    ClientReportOptions,
     ReportBrief,
+    ReportChoice,
     ReportContent,
     ReportFilters,
     ReportOut,
@@ -38,6 +54,7 @@ from app.project_reports.schemas import (
 )
 from app.projects.membership import lead_rights_in
 from app.projects.models import Project
+from app.tasks.models import Task, WorkflowStatus
 from app.users.models import User
 
 
@@ -51,15 +68,31 @@ def _conflict() -> AppError:
     )
 
 
-async def _sees_all(session: AsyncSession, user: User, project_id: uuid.UUID) -> bool:
-    return sees_all_projects(user) or await lead_rights_in(session, user, project_id)
-
-
-def _readable_by(user: User) -> Any:
-    """Extra condition for an Account Manager (callers handle leads and Managers)."""
-    return (ProjectReport.prepared_by == user.id) | ProjectReport.shared_with.contains(
-        [Audience.ACCOUNT_MANAGER.value]
-    )
+async def _readable(session: AsyncSession, user: User, project_id: uuid.UUID) -> Any:
+    """Which reports of the project this member of staff reads: the team's (all of them for leads
+    and Managers; for an Account Manager their own and those shared with them) and the ones a
+    client sent to one of their roles."""
+    roles: list[str] = []
+    lead = await lead_rights_in(session, user, project_id)
+    if user.id in await project_leads(session, project_id):  # a Manager has lead rights anyway
+        roles.append(Audience.PROJECT_MANAGER.value)
+    if sees_all_projects(user):
+        roles.append(Audience.MANAGER.value)
+    if is_account_manager(user):
+        roles.append(Audience.ACCOUNT_MANAGER.value)
+    team: Any = ProjectReport.from_client.is_(False)
+    if not (lead or sees_all_projects(user)):
+        team = and_(
+            team,
+            or_(
+                ProjectReport.prepared_by == user.id,
+                ProjectReport.shared_with.contains([Audience.ACCOUNT_MANAGER.value])
+                if is_account_manager(user)
+                else false(),
+            ),
+        )
+    sent = and_(ProjectReport.from_client.is_(True), ProjectReport.shared_with.overlap(roles))
+    return or_(team, sent) if roles else team
 
 
 async def list_reports(
@@ -75,9 +108,8 @@ async def list_reports(
     conditions: list[Any] = [
         ProjectReport.project_id == project_id,
         ProjectReport.archived_at.is_(None),
+        await _readable(session, user, project_id),
     ]
-    if not await _sees_all(session, user, project_id):
-        conditions.append(_readable_by(user))
     if kind:
         conditions.append(ProjectReport.kind == kind.value)
     if shared_with:
@@ -101,15 +133,25 @@ async def get_report(
             ProjectReport.id == report_id,
             ProjectReport.project_id == project_id,
             ProjectReport.archived_at.is_(None),
+            await _readable(session, user, project_id),
         )
     )
     if report is None:
         raise not_found()
-    if not await _sees_all(session, user, project_id) and not (
-        is_account_manager(user)
-        and (report.prepared_by == user.id or Audience.ACCOUNT_MANAGER.value in report.shared_with)
-    ):
-        raise not_found()
+    return report
+
+
+async def get_team_report(
+    session: AsyncSession, user: User, project_id: uuid.UUID, report_id: uuid.UUID
+) -> ProjectReport:
+    """For edit, share and delete: a report a client sent is theirs, the team only reads it."""
+    report = await get_report(session, user, project_id, report_id)
+    if report.from_client:
+        raise AppError(
+            403,
+            "CLIENT_REPORT",
+            "This report belongs to the client. Only its author can change, share or delete it.",
+        )
     return report
 
 
@@ -121,24 +163,156 @@ async def _apply(
     data: ReportSettings,
 ) -> None:
     assert data.period_kind is not None
-    built = await builder.build(
-        session, actor, project, data.kind, data.period_start, data.period_end, data.filters
-    )
+    title = data.title
+    if data.prompt:
+        written_title, built = await _ai_build(
+            session,
+            actor,
+            project,
+            data.prompt,
+            for_client=report.from_client or data.client_data,
+        )
+        title = title or written_title
+    elif report.from_client:
+        built = await _client_build(
+            session, actor, project, data.kind, data.period_start, data.period_end, data.filters
+        )
+    else:
+        built = await builder.build(
+            session, actor, project, data.kind, data.period_start, data.period_end, data.filters
+        )
     report.kind = data.kind.value
-    report.title = data.title or builder.default_title(data.kind, data.period_kind)
+    report.title = title or builder.default_title(data.kind, data.period_kind)
     report.period_kind = data.period_kind.value
     report.period_start = data.period_start
     report.period_end = data.period_end
     report.summary = data.summary
     report.filters = data.filters.model_dump(mode="json", exclude_defaults=True)
+    report.ai = (
+        {"prompt": data.prompt, "client_data": report.from_client or data.client_data}
+        if data.prompt
+        else None
+    )
     report.content = built.model_dump(mode="json")
     report.generated_at = datetime.now(UTC)
 
 
+EVER = (date(2000, 1, 1), date(2100, 1, 1))
+AI_ACTION = "project_report.ai_requested"
+
+
+async def _ai_build(
+    session: AsyncSession, actor: User, project: Project, prompt: str, *, for_client: bool
+) -> tuple[str, ReportContent]:
+    """Other (AI): the four other types over the whole project are the data it is written from,
+    so a client's report has exactly the limits of the client's other reports."""
+    if not ai.enabled():
+        raise ai.unavailable()
+    used = await session.scalar(
+        select(func.count(AuditEvent.id)).where(
+            AuditEvent.actor_id == actor.id,
+            AuditEvent.action == AI_ACTION,
+            AuditEvent.at > datetime.now(UTC) - timedelta(days=1),
+        )
+    )
+    if (used or 0) >= get_settings().ai_reports_per_day:
+        raise AppError(
+            429, "AI_LIMIT", "You have reached the number of AI reports for today. Try tomorrow."
+        )
+    data: dict[str, Any] = {
+        "project": project.name,
+        "today": roadmap.today().isoformat(),
+        "start_date": project.start_date.isoformat() if project.start_date else None,
+        "target_end_date": project.target_end_date.isoformat() if project.target_end_date else None,
+    }
+    for kind in (
+        ReportKind.PROJECT_STATUS,
+        ReportKind.TASKS,
+        ReportKind.MILESTONES,
+        ReportKind.CHANGE_REQUESTS,
+    ):
+        start, end = (None, None) if kind == ReportKind.PROJECT_STATUS else EVER
+        built = (
+            await _client_build(session, actor, project, kind, start, end, ReportFilters())
+            if for_client
+            else await builder.build(session, actor, project, kind, start, end)
+        )
+        data[kind.value] = built.model_dump(
+            mode="json", exclude_defaults=True, exclude={"sections": {"__all__": {"colour"}}}
+        )
+    record_audit(
+        session,
+        actor,
+        AI_ACTION,
+        "project",
+        project.id,
+        project_id=project.id,
+        after={"client_data": for_client},
+    )
+    await session.commit()  # counted even when it fails, and no connection is held while waiting
+    return await ai.write(prompt, data)
+
+
+async def _client_build(
+    session: AsyncSession,
+    actor: User,
+    project: Project,
+    kind: ReportKind,
+    start: date | None,
+    end: date | None,
+    filters: ReportFilters,
+) -> ReportContent:
+    """The same types as the team's, from the data the client may see."""
+    if kind == ReportKind.PROJECT_STATUS:
+        return await client_content.project_status_content(session, project, start, end)
+    if kind == ReportKind.CHANGE_REQUESTS:
+        assert start is not None and end is not None
+        return await builder.change_requests_content(
+            session, project.id, start, end, filters, for_client=True
+        )
+    if kind == ReportKind.TASKS:
+        await _check_client_filters(session, project, filters)
+    built = await builder.build(session, actor, project, kind, start, end, filters)
+    # Hidden milestones never enter the stored report: the people it is sent to read that one.
+    return await client_view(session, project, kind, built)
+
+
+async def _assignees(session: AsyncSession, project_id: uuid.UUID) -> list[User]:
+    """People with an active task in the project: the names the task list shows."""
+    with_tasks = select(Task.assignee_id).where(
+        Task.project_id == project_id, Task.archived_at.is_(None), Task.assignee_id.is_not(None)
+    )
+    return list(
+        await session.scalars(
+            select(User).where(User.id.in_(with_tasks)).order_by(User.name, User.id)
+        )
+    )
+
+
+async def _check_client_filters(
+    session: AsyncSession, project: Project, filters: ReportFilters
+) -> None:
+    """A filter is written on the report by name, so a client may only name people who are on the
+    task list anyway, and no sprint (the portal has none)."""
+    known = {u.id for u in await _assignees(session, project.id)}
+    if filters.sprint_id is not None or not set(filters.assignee_ids) <= known:
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "The request is not valid.",
+            [{"field": "filters", "issue": "unknown", "message": "Unknown filter value."}],
+        )
+
+
 async def generate(
-    session: AsyncSession, actor: User, project: Project, data: ReportSettings
+    session: AsyncSession,
+    actor: User,
+    project: Project,
+    data: ReportSettings,
+    *,
+    from_client: bool = False,
 ) -> ProjectReport:
-    report = ProjectReport(project_id=project.id, prepared_by=actor.id)
+    report = ProjectReport(project_id=project.id, prepared_by=actor.id, from_client=from_client)
     await _apply(session, actor, report, project, data)
     session.add(report)
     await session.flush()
@@ -203,7 +377,7 @@ async def share(
     actor: User,
     project: Project,
     report: ProjectReport,
-    audiences: list[Audience],
+    audiences: Sequence[Audience],
     version: int,
 ) -> ProjectReport:
     """Set who can view it (the full list). Newly added audiences are notified."""
@@ -218,9 +392,24 @@ async def share(
             "NO_CLIENT_PORTAL",
             "Only external projects with a client can share reports with the client portal.",
         )
+    if Audience.CLIENT.value in wanted and report.ai and not report.ai["client_data"]:
+        raise AppError(
+            409,
+            "INTERNAL_DATA",
+            "This report was written from internal data. Generate it again with only the data "
+            "the client may see before you share it with the client.",
+        )
     added = set(wanted) - set(report.shared_with)
     if wanted == sorted(report.shared_with):
         return report
+    if report.from_client and added:
+        reachable = await _reachable(session, project)
+        if not all(reachable[Audience(a)] for a in added):
+            raise AppError(
+                409,
+                "NO_RECIPIENT",
+                "Nobody has this role on the project at the moment. Choose another recipient.",
+            )
     report.shared_with = wanted
     report.shared_at = datetime.now(UTC)
     report.shared_by = actor.id
@@ -234,6 +423,8 @@ async def share(
         after={"shared_with": wanted},
     )
     recipients: list[uuid.UUID] = []
+    if Audience.PROJECT_MANAGER.value in added:
+        recipients += await project_leads(session, project.id)
     if Audience.ACCOUNT_MANAGER.value in added:
         recipients += await account_managers(session, project)
     if Audience.MANAGER.value in added:
@@ -254,6 +445,22 @@ async def share(
     await _commit(session)
     await session.refresh(report)
     return report
+
+
+async def _reachable(session: AsyncSession, project: Project) -> dict[Audience, bool]:
+    """Per role a client can send to: whether an active person has it on this project."""
+    people = {
+        Audience.PROJECT_MANAGER: await project_leads(session, project.id),
+        Audience.ACCOUNT_MANAGER: await account_managers(session, project),
+        Audience.MANAGER: await managers(session),
+    }
+    everyone = {i for ids in people.values() for i in ids}
+    active = set(
+        await session.scalars(
+            select(User.id).where(User.id.in_(everyone), User.is_active.is_(True))
+        )
+    )
+    return {role: bool(active & set(ids)) for role, ids in people.items()}
 
 
 async def archive(
@@ -301,6 +508,7 @@ async def briefs(session: AsyncSession, reports: list[ProjectReport]) -> list[Re
             period_start=r.period_start,
             period_end=r.period_end,
             prepared_by=_brief(people[r.prepared_by]),
+            from_client=r.from_client,
             generated_at=r.generated_at,
             shared_with=[Audience(a) for a in r.shared_with],
             shared_at=r.shared_at,
@@ -328,6 +536,8 @@ async def report_out(session: AsyncSession, report: ProjectReport, project: Proj
         project_code=project.code,
         client_name=await client_name(session, project),
         summary=report.summary,
+        prompt=None if report.from_client or not report.ai else report.ai["prompt"],
+        client_data=not report.ai or report.ai["client_data"],
         filters=ReportFilters.model_validate(report.filters or {}),
         content=ReportContent.model_validate(report.content),
     )
@@ -405,8 +615,9 @@ async def client_view(
     session: AsyncSession, project: Project, kind: ReportKind, content: ReportContent
 ) -> ReportContent:
     """What a client may read of a report, worked out when it is read (never baked in when the
-    report was made): without internal sections, staff and task details, and with only the
-    milestones and phases that are client-visible now. The stored report stays whole."""
+    report was made): without internal sections, and with only the milestones and phases that are
+    client-visible now. A Tasks report shows the same task list as the team's, with status and
+    assignee. The stored report stays whole."""
     content = content.model_copy(
         update={
             "sections": [
@@ -414,10 +625,6 @@ async def client_view(
             ]
         }
     )
-    if kind == ReportKind.TASKS:
-        # Counts only: task titles, statuses, assignees and the filters that name people are
-        # internal. The tiles and the status distribution are aggregates.
-        return content.model_copy(update={"tables": [], "facts": []})
     if kind == ReportKind.MILESTONES:
         plan = await roadmap.build_roadmap(session, project.id)
         codes = {m.code for m in plan.milestones if m.client_visible}
@@ -486,4 +693,92 @@ async def client_report(
             session, project, ReportKind(report.kind), ReportContent.model_validate(report.content)
         ),
         generated_at=report.generated_at,
+    )
+
+
+# --- reports a client makes -------------------------------------------------------------------
+
+
+def _own(user: User, project: Project) -> Any:
+    return and_(
+        ProjectReport.project_id == project.id,
+        ProjectReport.from_client.is_(True),
+        ProjectReport.prepared_by == user.id,
+        ProjectReport.archived_at.is_(None),
+    )
+
+
+async def own_reports(session: AsyncSession, user: User, project: Project) -> list[ProjectReport]:
+    """The client's own reports, drafts and sent ones, newest first."""
+    return list(
+        await session.scalars(
+            select(ProjectReport)
+            .where(_own(user, project))
+            .order_by(ProjectReport.created_at.desc(), ProjectReport.id)
+        )
+    )
+
+
+async def own_report(
+    session: AsyncSession, user: User, project: Project, report_id: uuid.UUID
+) -> ProjectReport:
+    report = await session.scalar(
+        select(ProjectReport).where(_own(user, project), ProjectReport.id == report_id)
+    )
+    if report is None:
+        raise not_found()
+    return report
+
+
+async def own_content(
+    session: AsyncSession, project: Project, report: ProjectReport
+) -> ReportContent:
+    """The author's view: the stored report without phases and milestones that were hidden from
+    the client since."""
+    content = ReportContent.model_validate(report.content)
+    if report.kind == ReportKind.MILESTONES.value:
+        return await client_view(session, project, ReportKind.MILESTONES, content)
+    if report.kind != ReportKind.PROJECT_STATUS.value:
+        return content
+    plan = await roadmap.build_roadmap(session, project.id)
+    codes = {m.code for m in plan.milestones if m.client_visible}
+    phases = {phase.name for phase, _, _ in plan.phases if phase.client_visible}
+    sections = []
+    for section in content.sections:
+        if section.key == "schedule" and section.table is not None:
+            rows = [
+                r for r in section.table.rows if r[0] in phases or r[0].split(" ", 1)[0] in codes
+            ]
+            table = section.table.model_copy(update={"rows": rows}) if rows else None
+            section = section.model_copy(update={"table": table})
+        sections.append(section)
+    return content.model_copy(update={"sections": sections})
+
+
+async def own_report_out(
+    session: AsyncSession, report: ProjectReport, project: Project
+) -> ReportOut:
+    out = await report_out(session, report, project)
+    return out.model_copy(
+        update={
+            "content": await own_content(session, project, report),
+            "prompt": report.ai["prompt"] if report.ai else None,
+        }
+    )
+
+
+async def client_options(session: AsyncSession, project: Project) -> ClientReportOptions:
+    statuses = await session.scalars(
+        select(WorkflowStatus)
+        .where(WorkflowStatus.project_id == project.id)
+        .order_by(WorkflowStatus.position)
+    )
+    reachable = await _reachable(session, project)
+    return ClientReportOptions(
+        statuses=[ReportChoice(id=s.id, name=s.name) for s in statuses],
+        assignees=[
+            ReportChoice(id=u.id, name=u.name) for u in await _assignees(session, project.id)
+        ],
+        recipients=[role for role, found in reachable.items() if found],
+        ai=ai.enabled(),
     )

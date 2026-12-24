@@ -184,7 +184,8 @@ def test_account_manager_rights_follow_the_role_guide() -> None:
         Action.ORGANISATION_VIEW,
         Action.DASHBOARD_VIEW,
         Action.MY_TASKS,
-        Action.PREPROJECT_VIEW,  # their own records, view only (CR 1)
+        Action.PREPROJECT_VIEW,  # their own records (CR 1)
+        Action.OFFER_ADD,  # add an offer to them and send it to the PM
     }
     on_project = {
         Action.PROJECT_VIEW,

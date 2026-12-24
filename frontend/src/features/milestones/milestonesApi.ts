@@ -52,6 +52,8 @@ export interface MilestoneInput {
   at_risk?: boolean;
   client_visible?: boolean;
   deliverable?: string | null;
+  /** The approved change request behind the change; needed in a project made from a Project Offer. */
+  change_request_id?: string;
 }
 
 export const roadmapKey = (projectId: string) => ['projects', 'roadmap', projectId] as const;
@@ -83,7 +85,7 @@ export const useUpdateMilestone = (projectId: string) => {
 export const useDeleteMilestone = (projectId: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (milestoneId: string) => api<void>(`/projects/${projectId}/milestones/${milestoneId}`, { method: 'DELETE' }),
+    mutationFn: ({ id, changeRequestId }: { id: string; changeRequestId: string }) => api<void>(`/projects/${projectId}/milestones/${id}${changeRequestId && `?change_request_id=${changeRequestId}`}`, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: roadmapKey(projectId) }),
   });
 };

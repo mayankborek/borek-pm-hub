@@ -1020,6 +1020,7 @@
       },
       "Audience": {
         "enum": [
+          "project_manager",
           "account_manager",
           "client",
           "manager"
@@ -1463,6 +1464,36 @@
         "title": "Body_import_project_tasks_api_v1_projects__project_id__tasks_import_post",
         "type": "object"
       },
+      "Body_read_offer_file_api_v1_pre_projects__record_id__offer_read_file_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A PDF or Word file.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_read_offer_file_api_v1_pre_projects__record_id__offer_read_file_post",
+        "type": "object"
+      },
+      "Body_read_project_offer_file_api_v1_projects__project_id__offer_read_file_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A PDF or Word file.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_read_project_offer_file_api_v1_projects__project_id__offer_read_file_post",
+        "type": "object"
+      },
       "Body_upload_attachment_api_v1_projects__project_id__change_requests__request_id__attachments_post": {
         "properties": {
           "file": {
@@ -1531,32 +1562,9 @@
             "title": "File",
             "type": "string"
           },
-          "version": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The offer's current `version`, when it already exists.",
-            "title": "Version"
-          }
-        },
-        "required": [
-          "file"
-        ],
-        "title": "Body_upload_offer_api_v1_pre_projects__record_id__offer_upload_post",
-        "type": "object"
-      },
-      "Body_upload_project_offer_api_v1_projects__project_id__offer_upload_post": {
-        "properties": {
-          "file": {
-            "contentMediaType": "application/octet-stream",
-            "description": "A PDF or Word file.",
-            "title": "File",
+          "form": {
+            "description": "The completed form: `OfferInput` as JSON.",
+            "title": "Form",
             "type": "string"
           },
           "version": {
@@ -1574,7 +1582,29 @@
           }
         },
         "required": [
-          "file"
+          "file",
+          "form"
+        ],
+        "title": "Body_upload_offer_api_v1_pre_projects__record_id__offer_upload_post",
+        "type": "object"
+      },
+      "Body_upload_project_offer_api_v1_projects__project_id__offer_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A PDF or Word file.",
+            "title": "File",
+            "type": "string"
+          },
+          "form": {
+            "description": "The completed form: `ProjectOfferInput` as JSON.",
+            "title": "Form",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "form"
         ],
         "title": "Body_upload_project_offer_api_v1_projects__project_id__offer_upload_post",
         "type": "object"
@@ -3744,6 +3774,48 @@
         "title": "ClientReportListOut",
         "type": "object"
       },
+      "ClientReportOptions": {
+        "description": "What the client's Generate report and Send report dialogs offer.",
+        "properties": {
+          "ai": {
+            "description": "Other (AI) is available.",
+            "title": "Ai",
+            "type": "boolean"
+          },
+          "assignees": {
+            "description": "People with a task in the project.",
+            "items": {
+              "$ref": "#/components/schemas/ReportChoice"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
+          "recipients": {
+            "description": "Roles with an active person on this project, so a report can reach someone.",
+            "items": {
+              "$ref": "#/components/schemas/Audience"
+            },
+            "title": "Recipients",
+            "type": "array"
+          },
+          "statuses": {
+            "description": "Task statuses, in board order.",
+            "items": {
+              "$ref": "#/components/schemas/ReportChoice"
+            },
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "statuses",
+          "assignees",
+          "recipients",
+          "ai"
+        ],
+        "title": "ClientReportOptions",
+        "type": "object"
+      },
       "ClientReportOut": {
         "properties": {
           "achievements": {
@@ -3859,6 +3931,37 @@
           "project_name"
         ],
         "title": "ClientReportOut",
+        "type": "object"
+      },
+      "ClientReportShare": {
+        "additionalProperties": false,
+        "description": "Send a client's own report to the project team.",
+        "properties": {
+          "audiences": {
+            "description": "Who can view it: the full list (replaces the previous one; [] = nobody).",
+            "items": {
+              "enum": [
+                "project_manager",
+                "account_manager",
+                "manager"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Audiences",
+            "type": "array"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "audiences"
+        ],
+        "title": "ClientReportShare",
         "type": "object"
       },
       "ClientRequirementListOut": {
@@ -6543,6 +6646,19 @@
             "title": "At Risk",
             "type": "boolean"
           },
+          "change_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved change request behind this change. Needed in a project made from a Project Offer for everything the offer fixed (409 SCOPE_LOCKED without it).",
+            "title": "Change Request Id"
+          },
           "client_visible": {
             "default": false,
             "description": "Shown on the client's roadmap.",
@@ -7139,6 +7255,19 @@
             ],
             "title": "At Risk"
           },
+          "change_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved change request behind this change. Needed in a project made from a Project Offer for everything the offer fixed (409 SCOPE_LOCKED without it).",
+            "title": "Change Request Id"
+          },
           "client_visible": {
             "anyOf": [
               {
@@ -7626,7 +7755,7 @@
       },
       "OfferForm": {
         "additionalProperties": false,
-        "description": "The Create offer form: client, summary, scope, phases and milestones.",
+        "description": "The content of an offer as stored. Offers saved before 0049 have no project name, code or\nteam; `OfferInput` is what a new one must bring.",
         "properties": {
           "client": {
             "maxLength": 200,
@@ -7648,6 +7777,30 @@
             "maxItems": 30,
             "title": "Phases",
             "type": "array"
+          },
+          "project_code": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Code"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
           },
           "scope": {
             "anyOf": [
@@ -7672,12 +7825,99 @@
               }
             ],
             "title": "Summary"
+          },
+          "team": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Team",
+            "type": "array"
           }
         },
         "required": [
           "client"
         ],
         "title": "OfferForm",
+        "type": "object"
+      },
+      "OfferInput": {
+        "additionalProperties": false,
+        "description": "What the Account Manager or the Manager saves on a Pre-Project. The project is created from\nexactly this, without a further form, so nothing the project needs may be missing. The client\nis the Pre-Project's.",
+        "properties": {
+          "milestones": {
+            "description": "At least one.",
+            "items": {
+              "$ref": "#/components/schemas/OfferMilestone"
+            },
+            "maxItems": 100,
+            "title": "Milestones",
+            "type": "array"
+          },
+          "phases": {
+            "description": "At least one.",
+            "items": {
+              "$ref": "#/components/schemas/OfferPhase"
+            },
+            "maxItems": 30,
+            "title": "Phases",
+            "type": "array"
+          },
+          "project_code": {
+            "description": "2-20 characters, not used yet.",
+            "maxLength": 40,
+            "title": "Project Code",
+            "type": "string"
+          },
+          "project_name": {
+            "maxLength": 200,
+            "title": "Project Name",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "team": {
+            "description": "At least one person; the accepting PM leads the project in any case.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Team",
+            "type": "array"
+          }
+        },
+        "required": [
+          "phases",
+          "milestones",
+          "project_name",
+          "project_code",
+          "team"
+        ],
+        "title": "OfferInput",
         "type": "object"
       },
       "OfferMilestone": {
@@ -7728,29 +7968,19 @@
       },
       "OfferOut": {
         "properties": {
-          "can_create_project": {
-            "description": "Accepted, and the viewer is the PM.",
-            "title": "Can Create Project",
+          "can_accept": {
+            "description": "Sent, and the viewer is the PM.",
+            "title": "Can Accept",
             "type": "boolean"
           },
-          "can_edit": {
-            "title": "Can Edit",
+          "can_send": {
+            "description": "Locked, and the viewer may send it to the PM.",
+            "title": "Can Send",
             "type": "boolean"
           },
           "current_version": {
             "title": "Current Version",
             "type": "integer"
-          },
-          "extraction": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OfferForm"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Phases and milestones found in the newest uploaded file (to review)."
           },
           "form": {
             "anyOf": [
@@ -7761,7 +7991,7 @@
                 "type": "null"
               }
             ],
-            "description": "The newest version, when it was made by the form."
+            "description": "The newest version's content. Null for a file uploaded to a delivery project."
           },
           "id": {
             "format": "uuid",
@@ -7795,6 +8025,14 @@
           "status": {
             "$ref": "#/components/schemas/OfferStatus"
           },
+          "team": {
+            "description": "The team members named in `form`.",
+            "items": {
+              "$ref": "#/components/schemas/PersonBrief"
+            },
+            "title": "Team",
+            "type": "array"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -7822,9 +8060,9 @@
           "version",
           "versions",
           "form",
-          "extraction",
-          "can_edit",
-          "can_create_project",
+          "team",
+          "can_send",
+          "can_accept",
           "updated_at"
         ],
         "title": "OfferOut",
@@ -7857,12 +8095,37 @@
         "title": "OfferPhase",
         "type": "object"
       },
+      "OfferPlan": {
+        "description": "What was found in a file that is not saved yet: a proposal to complete in the form.",
+        "properties": {
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/OfferMilestone"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/OfferPhase"
+            },
+            "title": "Phases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "phases",
+          "milestones"
+        ],
+        "title": "OfferPlan",
+        "type": "object"
+      },
       "OfferSave": {
         "additionalProperties": false,
-        "description": "Create offer / Save: every save is a new version.",
+        "description": "Save and lock. Only while there is no offer, or to complete one from before the lock.",
         "properties": {
           "form": {
-            "$ref": "#/components/schemas/OfferForm"
+            "$ref": "#/components/schemas/OfferInput"
           },
           "version": {
             "anyOf": [
@@ -7895,9 +8158,20 @@
       "OfferState": {
         "description": "The Project Offer section of a Pre-Project or a delivery project: none yet, or the offer.",
         "properties": {
-          "can_edit": {
-            "description": "May upload or create the first version.",
-            "title": "Can Edit",
+          "can_add": {
+            "description": "May add the offer (none yet), or complete one from before the lock.",
+            "title": "Can Add",
+            "type": "boolean"
+          },
+          "missing": {
+            "description": "Show the warning \u201cProject Offer missing\u201d: a Pre-Project or an external project without an offer.",
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "not_sent": {
+            "default": false,
+            "description": "There is an offer, but it has not been sent to the viewer (the PM) yet.",
+            "title": "Not Sent",
             "type": "boolean"
           },
           "offer": {
@@ -7913,27 +8187,26 @@
         },
         "required": [
           "offer",
-          "can_edit"
+          "can_add",
+          "missing"
         ],
         "title": "OfferState",
         "type": "object"
       },
       "OfferStatus": {
         "enum": [
-          "draft",
+          "locked",
           "sent",
           "accepted",
-          "declined"
+          "incomplete"
         ],
         "title": "OfferStatus",
         "type": "string"
       },
-      "OfferStatusChange": {
+      "OfferStep": {
         "additionalProperties": false,
+        "description": "Send to the PM, or accept.",
         "properties": {
-          "status": {
-            "$ref": "#/components/schemas/OfferStatus"
-          },
           "version": {
             "minimum": 1.0,
             "title": "Version",
@@ -7941,10 +8214,9 @@
           }
         },
         "required": [
-          "version",
-          "status"
+          "version"
         ],
-        "title": "OfferStatusChange",
+        "title": "OfferStep",
         "type": "object"
       },
       "OfferVersionOut": {
@@ -8926,6 +9198,19 @@
         "additionalProperties": false,
         "description": "A new phase goes to the end of the roadmap (reorder with PUT /phases/order).",
         "properties": {
+          "change_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved change request behind this change. Needed in a project made from a Project Offer for everything the offer fixed (409 SCOPE_LOCKED without it).",
+            "title": "Change Request Id"
+          },
           "client_visible": {
             "default": false,
             "description": "Shown on the client's roadmap.",
@@ -9110,6 +9395,19 @@
         "additionalProperties": false,
         "description": "Send `version` plus only the fields that change.",
         "properties": {
+          "change_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved change request behind this change. Needed in a project made from a Project Offer for everything the offer fixed (409 SCOPE_LOCKED without it).",
+            "title": "Change Request Id"
+          },
           "client_visible": {
             "anyOf": [
               {
@@ -10005,6 +10303,11 @@
             "title": "Id",
             "type": "string"
           },
+          "offer_missing": {
+            "description": "Nobody has added an offer yet. False with `offer_status` null: the viewer is the PM and the offer has not been sent to them.",
+            "title": "Offer Missing",
+            "type": "boolean"
+          },
           "offer_status": {
             "anyOf": [
               {
@@ -10081,6 +10384,7 @@
           "status",
           "decision_date",
           "offer_status",
+          "offer_missing",
           "project_id",
           "updated_at"
         ],
@@ -10328,6 +10632,14 @@
             },
             "title": "Statuses",
             "type": "array"
+          },
+          "team": {
+            "description": "Who can be a team member in an offer.",
+            "items": {
+              "$ref": "#/components/schemas/PersonBrief"
+            },
+            "title": "Team",
+            "type": "array"
           }
         },
         "required": [
@@ -10335,7 +10647,8 @@
           "size_tiers",
           "statuses",
           "project_managers",
-          "account_managers"
+          "account_managers",
+          "team"
         ],
         "title": "PreProjectOptions",
         "type": "object"
@@ -10353,18 +10666,8 @@
             ]
           },
           "can_assign": {
-            "description": "Assign or change the PM and the AM.",
+            "description": "Assign the PM and set the status (Manager). Everything else is locked.",
             "title": "Can Assign",
-            "type": "boolean"
-          },
-          "can_create_project": {
-            "description": "The PM may create the project (offer accepted).",
-            "title": "Can Create Project",
-            "type": "boolean"
-          },
-          "can_edit": {
-            "description": "Edit the content and the offer (false = read only).",
-            "title": "Can Edit",
             "type": "boolean"
           },
           "client_name": {
@@ -10430,6 +10733,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "offer_missing": {
+            "description": "Nobody has added an offer yet. False with `offer_status` null: the viewer is the PM and the offer has not been sent to them.",
+            "title": "Offer Missing",
+            "type": "boolean"
           },
           "offer_status": {
             "anyOf": [
@@ -10545,6 +10853,7 @@
           "status",
           "decision_date",
           "offer_status",
+          "offer_missing",
           "project_id",
           "updated_at",
           "client_organisation_id",
@@ -10554,101 +10863,15 @@
           "source_ref",
           "version",
           "created_at",
-          "can_edit",
-          "can_assign",
-          "can_create_project"
+          "can_assign"
         ],
         "title": "PreProjectOut",
         "type": "object"
       },
       "PreProjectUpdate": {
         "additionalProperties": false,
-        "description": "Send `version` and only what changes; null clears an optional field. Changing the PM or\nthe AM is for the Manager.",
+        "description": "The details of a Pre-Project are locked. Only the PM is still assigned, by the Manager; any\nother field is refused (422).",
         "properties": {
-          "account_manager_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Manager Id"
-          },
-          "client_name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Name"
-          },
-          "client_organisation_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Organisation Id"
-          },
-          "contact_name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Name"
-          },
-          "contact_position": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Position"
-          },
-          "decision_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision Date"
-          },
-          "problem_statement": {
-            "anyOf": [
-              {
-                "maxLength": 10000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Problem Statement"
-          },
           "project_manager_id": {
             "anyOf": [
               {
@@ -10661,54 +10884,6 @@
             ],
             "title": "Project Manager Id"
           },
-          "project_type": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Project Type"
-          },
-          "second_meeting_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Second Meeting Date"
-          },
-          "size_tier": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Size Tier"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
-          },
           "version": {
             "minimum": 1.0,
             "title": "Version",
@@ -10716,7 +10891,8 @@
           }
         },
         "required": [
-          "version"
+          "version",
+          "project_manager_id"
         ],
         "title": "PreProjectUpdate",
         "type": "object"
@@ -11173,6 +11349,12 @@
             "title": "Id",
             "type": "string"
           },
+          "made_from_offer": {
+            "default": false,
+            "description": "Created from a Project Offer: its phases and milestones change only with an approved change request (409 SCOPE_LOCKED).",
+            "title": "Made From Offer",
+            "type": "boolean"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/MemberOut"
@@ -11359,6 +11541,12 @@
             "title": "Id",
             "type": "string"
           },
+          "made_from_offer": {
+            "default": false,
+            "description": "Created from a Project Offer: its phases and milestones change only with an approved change request (409 SCOPE_LOCKED).",
+            "title": "Made From Offer",
+            "type": "boolean"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/MemberOut"
@@ -11451,100 +11639,6 @@
         "title": "ProjectDetailOut",
         "type": "object"
       },
-      "ProjectFromOffer": {
-        "additionalProperties": false,
-        "description": "The reviewed preview, confirmed: the project and exactly these phases and milestones.",
-        "properties": {
-          "client_organisation_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Organisation Id"
-          },
-          "code": {
-            "maxLength": 40,
-            "title": "Code",
-            "type": "string"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "maxLength": 10000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "milestones": {
-            "items": {
-              "$ref": "#/components/schemas/OfferMilestone"
-            },
-            "maxItems": 100,
-            "title": "Milestones",
-            "type": "array"
-          },
-          "name": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "offer_version": {
-            "description": "The offer's version the PM reviewed.",
-            "minimum": 1.0,
-            "title": "Offer Version",
-            "type": "integer"
-          },
-          "phases": {
-            "items": {
-              "$ref": "#/components/schemas/OfferPhase"
-            },
-            "maxItems": 30,
-            "title": "Phases",
-            "type": "array"
-          },
-          "start_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start Date"
-          },
-          "target_end_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target End Date"
-          }
-        },
-        "required": [
-          "offer_version",
-          "code",
-          "name"
-        ],
-        "title": "ProjectFromOffer",
-        "type": "object"
-      },
       "ProjectFromOfferOut": {
         "properties": {
           "code": {
@@ -11563,13 +11657,19 @@
             "format": "uuid",
             "title": "Project Id",
             "type": "string"
+          },
+          "team": {
+            "description": "Team members, without the PM who leads the project.",
+            "title": "Team",
+            "type": "integer"
           }
         },
         "required": [
           "project_id",
           "code",
           "phases",
-          "milestones"
+          "milestones",
+          "team"
         ],
         "title": "ProjectFromOfferOut",
         "type": "object"
@@ -12006,6 +12106,73 @@
           "page_size"
         ],
         "title": "ProjectListOut",
+        "type": "object"
+      },
+      "ProjectOfferInput": {
+        "additionalProperties": false,
+        "description": "The offer of a project that exists already. Its name, code, client and team are the\nproject's; the project itself is not changed.",
+        "properties": {
+          "milestones": {
+            "description": "At least one.",
+            "items": {
+              "$ref": "#/components/schemas/OfferMilestone"
+            },
+            "maxItems": 100,
+            "title": "Milestones",
+            "type": "array"
+          },
+          "phases": {
+            "description": "At least one.",
+            "items": {
+              "$ref": "#/components/schemas/OfferPhase"
+            },
+            "maxItems": 30,
+            "title": "Phases",
+            "type": "array"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "phases",
+          "milestones"
+        ],
+        "title": "ProjectOfferInput",
+        "type": "object"
+      },
+      "ProjectOfferSave": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/ProjectOfferInput"
+          }
+        },
+        "required": [
+          "form"
+        ],
+        "title": "ProjectOfferSave",
         "type": "object"
       },
       "ProjectOut": {
@@ -13255,6 +13422,11 @@
             "title": "Created At",
             "type": "string"
           },
+          "from_client": {
+            "description": "Made by a client contact in the portal: the team can read and download it.",
+            "title": "From Client",
+            "type": "boolean"
+          },
           "generated_at": {
             "format": "date-time",
             "title": "Generated At",
@@ -13356,6 +13528,7 @@
           "period_start",
           "period_end",
           "prepared_by",
+          "from_client",
           "generated_at",
           "shared_with",
           "shared_at",
@@ -13419,6 +13592,25 @@
           "schedule_impact"
         ],
         "title": "ReportChangeRequest",
+        "type": "object"
+      },
+      "ReportChoice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ReportChoice",
         "type": "object"
       },
       "ReportClient": {
@@ -13553,6 +13745,15 @@
             },
             "title": "Tables",
             "type": "array"
+          },
+          "written": {
+            "default": [],
+            "description": "Other (AI): the written report.",
+            "items": {
+              "$ref": "#/components/schemas/WrittenSection"
+            },
+            "title": "Written",
+            "type": "array"
           }
         },
         "title": "ReportContent",
@@ -13595,6 +13796,12 @@
       "ReportEdit": {
         "additionalProperties": false,
         "properties": {
+          "client_data": {
+            "default": false,
+            "description": "With `prompt`: write only from data the client may see. Needed to share the report with the client; always on for a report a client makes.",
+            "title": "Client Data",
+            "type": "boolean"
+          },
           "filters": {
             "$ref": "#/components/schemas/ReportFilters",
             "description": "Narrow the data (see ReportFilters)."
@@ -13636,6 +13843,18 @@
               }
             ],
             "title": "Period Start"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Type other: what AI should write (at most 4000 characters).",
+            "title": "Prompt"
           },
           "summary": {
             "anyOf": [
@@ -13782,6 +14001,11 @@
       },
       "ReportOut": {
         "properties": {
+          "client_data": {
+            "description": "False only for an AI report written from the team's data: it cannot be shared with the client.",
+            "title": "Client Data",
+            "type": "boolean"
+          },
           "client_name": {
             "anyOf": [
               {
@@ -13803,6 +14027,11 @@
           },
           "filters": {
             "$ref": "#/components/schemas/ReportFilters"
+          },
+          "from_client": {
+            "description": "Made by a client contact in the portal: the team can read and download it.",
+            "title": "From Client",
+            "type": "boolean"
           },
           "generated_at": {
             "format": "date-time",
@@ -13859,6 +14088,18 @@
           "project_name": {
             "title": "Project Name",
             "type": "string"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Other (AI): what the author asked for; only for the people who can edit it.",
+            "title": "Prompt"
           },
           "shared_at": {
             "anyOf": [
@@ -13924,6 +14165,7 @@
           "period_start",
           "period_end",
           "prepared_by",
+          "from_client",
           "generated_at",
           "shared_with",
           "shared_at",
@@ -13936,6 +14178,8 @@
           "project_code",
           "client_name",
           "summary",
+          "prompt",
+          "client_data",
           "content"
         ],
         "title": "ReportOut",
@@ -14214,8 +14458,14 @@
       },
       "ReportSettings": {
         "additionalProperties": false,
-        "description": "Generate (POST) and Edit (PUT, same fields + version). Periods:\n- tasks, milestones, change_requests: `custom` with period_start and period_end;\n- project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;\n  saved as that Monday to Sunday);\n- other: `overall`; `title` and `summary` (the expert summary) are required.",
+        "description": "Generate (POST) and Edit (PUT, same fields + version). Periods:\n- tasks, milestones, change_requests: `custom` with period_start and period_end;\n- project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;\n  saved as that Monday to Sunday);\n- other: `overall`; with `prompt` AI writes the report from the project data (503\n  AI_UNAVAILABLE while it is not set up), without it `title` and `summary` are required.",
         "properties": {
+          "client_data": {
+            "default": false,
+            "description": "With `prompt`: write only from data the client may see. Needed to share the report with the client; always on for a report a client makes.",
+            "title": "Client Data",
+            "type": "boolean"
+          },
           "filters": {
             "$ref": "#/components/schemas/ReportFilters",
             "description": "Narrow the data (see ReportFilters)."
@@ -14258,6 +14508,18 @@
             ],
             "title": "Period Start"
           },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Type other: what AI should write (at most 4000 characters).",
+            "title": "Prompt"
+          },
           "summary": {
             "anyOf": [
               {
@@ -14296,7 +14558,12 @@
           "audiences": {
             "description": "Who can view it: the full list (replaces the previous one; [] = nobody).",
             "items": {
-              "$ref": "#/components/schemas/Audience"
+              "enum": [
+                "account_manager",
+                "client",
+                "manager"
+              ],
+              "type": "string"
             },
             "maxItems": 3,
             "title": "Audiences",
@@ -18453,6 +18720,20 @@
         "title": "TeamMember",
         "type": "object"
       },
+      "TeamReportOptions": {
+        "properties": {
+          "ai": {
+            "description": "Other (AI) is available.",
+            "title": "Ai",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ai"
+        ],
+        "title": "TeamReportOptions",
+        "type": "object"
+      },
       "TrendPoint": {
         "properties": {
           "percent": {
@@ -19002,6 +19283,63 @@
           "most_open_count"
         ],
         "title": "WorkloadSummary",
+        "type": "object"
+      },
+      "WrittenSection": {
+        "description": "One section of a report written by AI.",
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WrittenTable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "description": "Paragraphs separated by a blank line.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heading",
+          "text"
+        ],
+        "title": "WrittenSection",
+        "type": "object"
+      },
+      "WrittenTable": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "title": "WrittenTable",
         "type": "object"
       },
       "app__access_policy__schemas__PersonRef": {
@@ -21786,6 +22124,423 @@
         "summary": "Add Change Request Comment",
         "tags": [
           "client"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/own-reports": {
+      "get": {
+        "description": "The reports this client contact made, drafts and sent ones, newest first.",
+        "operationId": "list_own_reports_api_v1_client_projects__project_id__own_reports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Own Reports",
+        "tags": [
+          "project reports"
+        ]
+      },
+      "post": {
+        "description": "Generate report, with the same five types and settings as the project team, only from\ndata the client may see. A draft: nobody else sees it until it is sent.",
+        "operationId": "generate_own_report_api_v1_client_projects__project_id__own_reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Own Report",
+        "tags": [
+          "project reports"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/own-reports/{report_id}": {
+      "delete": {
+        "description": "Gone from every list, also for the people it was sent to.",
+        "operationId": "delete_own_report_api_v1_client_projects__project_id__own_reports__report_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Own Report",
+        "tags": [
+          "project reports"
+        ]
+      },
+      "get": {
+        "operationId": "get_own_report_api_v1_client_projects__project_id__own_reports__report_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Own Report",
+        "tags": [
+          "project reports"
+        ]
+      },
+      "put": {
+        "description": "New settings, the data is generated again. 409 REPORT_SHARED while it is sent.",
+        "operationId": "edit_own_report_api_v1_client_projects__project_id__own_reports__report_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Own Report",
+        "tags": [
+          "project reports"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/own-reports/{report_id}/pdf": {
+      "get": {
+        "operationId": "download_own_report_api_v1_client_projects__project_id__own_reports__report_id__pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Own Report",
+        "tags": [
+          "project reports"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/own-reports/{report_id}/share": {
+      "post": {
+        "description": "Send report to the Project Manager, Account Manager and/or Managers: the full list; []\nstops sharing. New recipients get a notification. 409 NO_RECIPIENT when nobody has the role\non this project.",
+        "operationId": "share_own_report_api_v1_client_projects__project_id__own_reports__report_id__share_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientReportShare"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share Own Report",
+        "tags": [
+          "project reports"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/report-options": {
+      "get": {
+        "description": "Filter values for a Tasks report and the roles a report can be sent to.",
+        "operationId": "client_report_options_api_v1_client_projects__project_id__report_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientReportOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Client Report Options",
+        "tags": [
+          "project reports"
         ]
       }
     },
@@ -24736,7 +25491,7 @@
         ]
       },
       "patch": {
-        "description": "Edit (Manager, or the record's PM). Changing the PM or the AM is the Manager's: the AM and\nthe PM then get an in-app notification.",
+        "description": "The Manager assigns the PM (who is notified, like the AM). The other details are locked: 422\nfor any of them, 403 for every other role.",
         "operationId": "update_pre_project_api_v1_pre_projects__record_id__patch",
         "parameters": [
           {
@@ -24783,102 +25538,6 @@
           }
         },
         "summary": "Update Pre Project",
-        "tags": [
-          "pre-projects"
-        ]
-      }
-    },
-    "/api/v1/pre-projects/{record_id}/create-project": {
-      "get": {
-        "description": "The editable preview for \"Create project from offer\": the phases and milestones of the\nform, or those found in the file. Only the record's PM, only for an Accepted offer.",
-        "operationId": "project_preview_api_v1_pre_projects__record_id__create_project_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "record_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Record Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectFromOffer"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Project Preview",
-        "tags": [
-          "pre-projects"
-        ]
-      },
-      "post": {
-        "description": "Confirm the reviewed preview: the project, its phases and milestones are created in one\ntransaction; the offer moves to the project and both link to each other.",
-        "operationId": "create_project_api_v1_pre_projects__record_id__create_project_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "record_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Record Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProjectFromOffer"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectFromOfferOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Create Project",
         "tags": [
           "pre-projects"
         ]
@@ -25076,7 +25735,7 @@
         ]
       },
       "put": {
-        "description": "Create offer / save as draft: every save is a new version, older ones stay available.",
+        "description": "Create offer, save and lock (Manager, the record's Account Manager). 409 OFFER_LOCKED when\nthere is one already.",
         "operationId": "save_offer_api_v1_pre_projects__record_id__offer_put",
         "parameters": [
           {
@@ -25128,10 +25787,10 @@
         ]
       }
     },
-    "/api/v1/pre-projects/{record_id}/offer/status": {
+    "/api/v1/pre-projects/{record_id}/offer/accept": {
       "post": {
-        "description": "Draft \u2192 Sent \u2192 Accepted or Declined (409 for any other move).",
-        "operationId": "change_offer_status_api_v1_pre_projects__record_id__offer_status_post",
+        "description": "Accept offer (the record's PM): creates the project with its client, dates, phases,\nmilestones and team in one transaction. 409 ALREADY_CREATED the second time.",
+        "operationId": "accept_offer_api_v1_pre_projects__record_id__offer_accept_post",
         "parameters": [
           {
             "in": "path",
@@ -25148,7 +25807,115 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OfferStatusChange"
+                "$ref": "#/components/schemas/OfferStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectFromOfferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Offer",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/offer/read-file": {
+      "post": {
+        "description": "The phases and milestones found in a file, to complete before saving. Saves nothing.",
+        "operationId": "read_offer_file_api_v1_pre_projects__record_id__offer_read_file_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_read_offer_file_api_v1_pre_projects__record_id__offer_read_file_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Offer File",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/offer/send": {
+      "post": {
+        "description": "Send to Project Manager (Manager, the record's Account Manager). The PM is notified and sees\nthe offer from now on. 409 NO_PROJECT_MANAGER while nobody is assigned.",
+        "operationId": "send_offer_api_v1_pre_projects__record_id__offer_send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferStep"
               }
             }
           },
@@ -25176,7 +25943,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Change Offer Status",
+        "summary": "Send Offer",
         "tags": [
           "pre-projects"
         ]
@@ -25184,7 +25951,7 @@
     },
     "/api/v1/pre-projects/{record_id}/offer/upload": {
       "post": {
-        "description": "Upload offer: a PDF or Word file, as the next version. Phases and milestones found in it\ncome back as `extraction` (to review; empty = fill them in by hand).",
+        "description": "Upload offer, save and lock: the file together with the completed form (see `read-file`).\nSame rules as creating an offer.",
         "operationId": "upload_offer_api_v1_pre_projects__record_id__offer_upload_post",
         "parameters": [
           {
@@ -28108,6 +28875,25 @@
               "title": "Milestone Id",
               "type": "string"
             }
+          },
+          {
+            "description": "The approved change request behind this change. Needed in a project made from a Project Offer for everything the offer fixed (409 SCOPE_LOCKED without it).",
+            "in": "query",
+            "name": "change_request_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The approved change request behind this change. Needed in a project made from a Project Offer for everything the offer fixed (409 SCOPE_LOCKED without it).",
+              "title": "Change Request Id"
+            }
           }
         ],
         "responses": {
@@ -28247,7 +29033,7 @@
     },
     "/api/v1/projects/{project_id}/offer": {
       "get": {
-        "description": "The Project Offer area of a delivery project: the Manager and the lead PM view and upload,\nthe client's Account Manager views. 403 for everyone else.",
+        "description": "The Project Offer area of a delivery project: the Manager, the lead PM and the client's\nAccount Manager. 403 for everyone else.",
         "operationId": "get_project_offer_api_v1_projects__project_id__offer_get",
         "parameters": [
           {
@@ -28287,11 +29073,117 @@
         "tags": [
           "project-offers"
         ]
+      },
+      "put": {
+        "description": "Create the offer of a delivery project that has none, save and lock (Manager, the client's\nAccount Manager). 409 OFFER_LOCKED when there is one.",
+        "operationId": "save_project_offer_api_v1_projects__project_id__offer_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectOfferSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Project Offer",
+        "tags": [
+          "project-offers"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/offer/read-file": {
+      "post": {
+        "description": "The phases and milestones found in a file, to complete before saving. Saves nothing.",
+        "operationId": "read_project_offer_file_api_v1_projects__project_id__offer_read_file_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_read_project_offer_file_api_v1_projects__project_id__offer_read_file_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Project Offer File",
+        "tags": [
+          "project-offers"
+        ]
       }
     },
     "/api/v1/projects/{project_id}/offer/upload": {
       "post": {
-        "description": "Upload or replace the offer of a delivery project (a new version; older ones stay).",
+        "description": "Upload the offer together with the completed form (see `read-file`), save and lock.",
         "operationId": "upload_project_offer_api_v1_projects__project_id__offer_upload_post",
         "parameters": [
           {
@@ -28809,6 +29701,25 @@
               "title": "Phase Id",
               "type": "string"
             }
+          },
+          {
+            "description": "The approved change request behind this change. Needed in a project made from a Project Offer for everything the offer fixed (409 SCOPE_LOCKED without it).",
+            "in": "query",
+            "name": "change_request_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The approved change request behind this change. Needed in a project made from a Project Offer for everything the offer fixed (409 SCOPE_LOCKED without it).",
+              "title": "Change Request Id"
+            }
           }
         ],
         "responses": {
@@ -28946,7 +29857,7 @@
     },
     "/api/v1/projects/{project_id}/reports": {
       "get": {
-        "description": "Newest first. Project leads and Managers see every report; the client's Account\nManager sees the ones shared with the Account Manager and their own.",
+        "description": "Newest first. Project leads and Managers see every report of the team; the client's\nAccount Manager sees the ones shared with the Account Manager and their own. Reports a client\nmade appear for the roles the client sent them to (read and download only).",
         "operationId": "list_reports_api_v1_projects__project_id__reports_get",
         "parameters": [
           {
@@ -29093,6 +30004,49 @@
           }
         },
         "summary": "Generate Report",
+        "tags": [
+          "project reports"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/reports/options": {
+      "get": {
+        "operationId": "report_options_api_v1_projects__project_id__reports_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamReportOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Options",
         "tags": [
           "project reports"
         ]

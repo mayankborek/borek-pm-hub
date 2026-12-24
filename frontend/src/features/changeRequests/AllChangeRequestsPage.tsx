@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
+import { useUrlFilter } from '@/shared/useUrlFilter';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Pill } from '@/shared/ui/Pill';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
@@ -11,21 +12,24 @@ import { useAllChangeRequests, type CrSize, type PortfolioCr } from './changeReq
 import '@/features/accountManager/am.css';
 import '@/features/portfolioHealth/portfolioHealth.css';
 
-const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'approved', 'declined'];
+const STATUSES: CrStatus[] = ['pending', 'in_review', 'approved', 'declined'];
+const FILTERS: (CrStatus | 'all')[] = ['all', ...STATUSES];
 const SIZES: CrSize[] = ['major', 'medium', 'minor'];
 const SIZE_LABEL: Record<CrSize, string> = { major: 'Major', medium: 'Medium', minor: 'Minor' };
 const PAGE_SIZE = 50;
 const day = (stamp: string | null) => (stamp ? stamp.slice(0, 10) : '–');
 
 /**
- * Read-only roll-up of every change request the signed-in Manager or Account Manager can see. One call to
+ * Read-only roll-up of every change request the signed-in Manager, Account Manager or PM (the projects they lead) can see. One call to
  * GET /change-requests: the server applies the access rules, the filters and the paging, and sends the
  * per-status counts and the number still waiting (those two ignore the filters).
  */
 export function AllChangeRequestsPage() {
   const { t } = usePrefs();
   const { user } = useAuth();
-  const [filter, setFilter] = useState<CrStatus | 'all'>('all');
+  // In the URL (?status=in_review), so a dashboard card can open the list already filtered.
+  const [status, setStatus] = useUrlFilter('status', STATUSES);
+  const filter = status || 'all';
   const [size, setSize] = useState<CrSize | ''>('');
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
@@ -40,7 +44,7 @@ export function AllChangeRequestsPage() {
     return () => clearTimeout(id);
   }, [q]);
 
-  const list = useAllChangeRequests({ status: filter === 'all' ? undefined : filter, size: size || undefined, q: search, page, page_size: PAGE_SIZE });
+  const list = useAllChangeRequests({ status: status || undefined, size: size || undefined, q: search, page, page_size: PAGE_SIZE });
 
   if (!user) return null;
   if (list.isError) return <ErrorState title="We couldn’t load the change requests" onRetry={() => void list.refetch()} />;
@@ -51,8 +55,8 @@ export function AllChangeRequestsPage() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const filtered = filter !== 'all' || size !== '' || search !== '';
 
-  const requestPath = (r: PortfolioCr) =>
-    user.role === 'manager' ? paths.managerChangeRequest(r.project.id, r.id) : paths.amChangeRequest(r.project.id, r.id);
+  const openRequest = user.role === 'manager' ? paths.managerChangeRequest : user.role === 'pm' ? paths.projectChangeRequest : paths.amChangeRequest;
+  const requestPath = (r: PortfolioCr) => openRequest(r.project.id, r.id);
 
   return (
     <div className="ph">
@@ -64,7 +68,7 @@ export function AllChangeRequestsPage() {
         <div className="ph-bar">
           <div className="ph-tabs" role="tablist" aria-label={t('Filter by status')}>
             {FILTERS.map((f) => (
-              <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'on' : undefined} onClick={() => { setFilter(f); setPage(1); }}>
+              <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'on' : undefined} onClick={() => { setStatus(f === 'all' ? '' : f); setPage(1); }}>
                 {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{f === 'all' ? everything : counts[f] ?? 0}</span>
               </button>
             ))}

@@ -7,6 +7,7 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useProject, useProjects } from './projectsApi';
 import { ReportLink } from '@/features/portfolioHealth/ProjectName';
+import { AllProjectsLink } from '@/features/dashboard/AllProjectsLink';
 import { PmIcon } from './pmIcons';
 import type { Project } from './types';
 import '@/features/changeRequests/changeRequests.css';
@@ -121,6 +122,7 @@ export function ProjectLayout() {
   const page = (
     <div className="project-page">
       <div className="project-head">
+        {isPm && <AllProjectsLink to={paths.projects} />}
         <div className="page-header">
           <div>
             <div className="proj-eyebrow">{isPm ? (project.type === 'internal' ? t('Internal project') : t('External project')) : (project.type === 'internal' ? t('Internal') : t('External'))}</div>

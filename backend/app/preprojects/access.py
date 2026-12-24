@@ -1,11 +1,14 @@
 """Who sees which Pre-Project, and who may change it (CR 1). One place, used by every endpoint.
 
 | Role            | Sees                      | Can                                         |
-| Manager         | all                       | edit, assign or change the PM, offers       |
-| Project Manager | where they are the PM     | edit, offers, create the project            |
-| Account Manager | where they are the AM     | view only                                   |
+| Manager         | all                       | assign the PM, add offers                   |
+| Project Manager | where they are the PM     | accept the offer                            |
+| Account Manager | where they are the AM     | add offers and send them to the PM          |
 | Administrator   | all, for configuration    | view only (the settings are elsewhere)      |
 | Developer, Client | none                    | none                                        |
+
+The details of a Pre-Project are locked for everyone; only the Manager still assigns the PM.
+The Manager and the PM also add documents. The PM sees an offer only once it was sent to them.
 
 The role switches (Administrator, role access and permissions) can turn the tab or the editing off
 for a role, never give a role more. Anything else is 403, also by direct URL.
@@ -60,19 +63,26 @@ def can_view(user: User, record: PreProject) -> bool:
 
 
 def can_edit(user: User, record: PreProject) -> bool:
-    """Edit the content and the offer: the Manager everywhere, a PM on their own records."""
+    """Work on the record (documents): the Manager everywhere, a PM on their own records."""
     if not can(user, Action.PREPROJECT_EDIT) or not can_view(user, record):
         return False
     return is_manager(user) or (is_project_manager(user) and record.project_manager_id == user.id)
 
 
-def can_assign(user: User, record: PreProject | None = None) -> bool:
-    """Assign or change the PM and the AM: the Manager only."""
+def can_assign(user: User) -> bool:
+    """Add a Pre-Project and assign its PM: the Manager only."""
     return is_manager(user) and can(user, Action.PREPROJECT_EDIT)
 
 
-def can_create_project(user: User, record: PreProject) -> bool:
-    """Create the delivery project from an accepted offer: the PM of the Pre-Project only."""
+def can_add_offer(user: User, record: PreProject) -> bool:
+    """Add an offer and send it to the PM: the Manager, or the record's Account Manager."""
+    if not can(user, Action.OFFER_ADD) or not can_view(user, record):
+        return False
+    return is_manager(user) or (is_account_manager(user) and record.account_manager_id == user.id)
+
+
+def can_accept_offer(user: User, record: PreProject) -> bool:
+    """Accept the offer, which creates the project: the record's PM only."""
     return (
         is_project_manager(user) and record.project_manager_id == user.id and can_edit(user, record)
     )
@@ -85,4 +95,14 @@ def require_view(user: User, record: PreProject) -> None:
 
 def require_edit(user: User, record: PreProject) -> None:
     if not can_edit(user, record):
+        raise forbidden()
+
+
+def require_add_offer(user: User, record: PreProject) -> None:
+    if not can_add_offer(user, record):
+        raise forbidden()
+
+
+def require_accept_offer(user: User, record: PreProject) -> None:
+    if not can_accept_offer(user, record):
         raise forbidden()

@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { api, ApiError, applyAuth, retryUnlessClientError } from '@/shared/api/client';
 import { env } from '@/shared/config/env';
 import { useAuth } from '@/features/auth/AuthContext';
-import type { ReportSection } from '@/features/reports/reportsStaffApi';
+import type { ReportSection, WrittenSection } from '@/features/reports/reportsStaffApi';
 import type { ClientHealth } from './types';
 
 /** GET /client/projects/{id}/reports/{rid}: the published report with its written sections. */
@@ -55,6 +55,8 @@ export interface SharedReportBrief {
   period_end: string | null;
   prepared_by: string;
   shared_at: string | null;
+  /** Staff only: the client made it and sent it to the team. */
+  from_client?: boolean;
 }
 
 export interface SharedReportDetail extends SharedReportBrief {
@@ -66,6 +68,7 @@ export interface SharedReportDetail extends SharedReportBrief {
     distribution: { label: string; category: string | null; count: number }[];
     facts: { key: string; label: string; value: string }[];
     sections?: ReportSection[];
+    written?: WrittenSection[];
     tables: { key: string; heading: string; columns: string[]; rows: string[][]; total_rows: number }[];
   };
   generated_at: string;
@@ -97,6 +100,22 @@ export function useClientSharedReports(projectId: string) {
   });
 }
 
+/** The generated reports shared with a client, for several projects at once. `isPending` until every project has answered. */
+export const useSharedReportsOf = (projectIds: string[]) =>
+  useQueries({
+    queries: projectIds.map((id) => ({
+      queryKey: ['shared-reports', 'client', id],
+      queryFn: () => api<{ items: SharedReportBrief[]; total: number }>(`/client/projects/${id}/shared-reports`),
+    })),
+    combine: (results) => ({
+      isPending: results.some((r) => r.isPending),
+      isError: results.some((r) => r.isError),
+      refetch: () => results.forEach((r) => void r.refetch()),
+      byProject: results.map((r) => r.data?.items ?? []),
+      total: results.reduce((n, r) => n + (r.data?.total ?? 0), 0),
+    }),
+  });
+
 export function useClientSharedReport(projectId: string, reportId: string | undefined) {
   const audience = useReportAudience();
   return useQuery({
@@ -125,3 +144,11 @@ export async function downloadSharedReportPdf(projectId: string, reportId: strin
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export const KIND_LABEL: Record<SharedReportBrief['kind'], string> = {
+  tasks: 'Tasks report',
+  milestones: 'Milestones report',
+  change_requests: 'Change requests report',
+  project_status: 'Project status report',
+  other: 'Report',
+};

@@ -8,9 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.common.validation import check_date, clean_optional_text, clean_text
 from app.organisations.schemas import PersonBrief
 from app.preprojects.models import OfferSource, OfferStatus
+from app.projects.schemas import clean_project_code
 
 MAX_PHASES = 30
 MAX_MILESTONES = 100
+MAX_TEAM = 100
 
 
 def _opt(max_length: int, label: str) -> Callable[[str | None], str | None]:
@@ -61,41 +63,13 @@ class PreProjectCreate(BaseModel):
 
 
 class PreProjectUpdate(BaseModel):
-    """Send `version` and only what changes; null clears an optional field. Changing the PM or
-    the AM is for the Manager."""
+    """The details of a Pre-Project are locked. Only the PM is still assigned, by the Manager; any
+    other field is refused (422)."""
 
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(ge=1)
-    client_name: str | None = Field(default=None, max_length=200)
-    client_organisation_id: uuid.UUID | None = None
-    contact_name: str | None = Field(default=None, max_length=200)
-    contact_position: str | None = Field(default=None, max_length=200)
-    account_manager_id: uuid.UUID | None = None
-    project_manager_id: uuid.UUID | None = None
-    problem_statement: str | None = Field(default=None, max_length=10_000)
-    project_type: str | None = Field(default=None, max_length=100)
-    size_tier: str | None = Field(default=None, max_length=100)
-    status: str | None = Field(default=None, max_length=100)
-    decision_date: date | None = None
-    second_meeting_date: date | None = None
-
-    @field_validator("client_name")
-    @classmethod
-    def _client(cls, value: str | None) -> str | None:
-        return None if value is None else clean_text(value, label="Client")
-
-    _contact = field_validator("contact_name", "contact_position")(_opt(200, "Value"))
-
-    @field_validator("problem_statement")
-    @classmethod
-    def _problem(cls, value: str | None) -> str | None:
-        return clean_optional_text(value, max_length=10_000, label="Problem statement")
-
-    @field_validator("decision_date", "second_meeting_date")
-    @classmethod
-    def _date(cls, value: date | None) -> date | None:
-        return check_date(value, "The date")
+    project_manager_id: uuid.UUID | None
 
 
 class PreProjectBrief(BaseModel):
@@ -110,6 +84,10 @@ class PreProjectBrief(BaseModel):
     status: str
     decision_date: date | None
     offer_status: OfferStatus | None
+    offer_missing: bool = Field(
+        description="Nobody has added an offer yet. False with `offer_status` null: the viewer is "
+        "the PM and the offer has not been sent to them."
+    )
     project_id: uuid.UUID | None
     updated_at: datetime
 
@@ -122,9 +100,9 @@ class PreProjectOut(PreProjectBrief):
     source_ref: str | None
     version: int
     created_at: datetime
-    can_edit: bool = Field(description="Edit the content and the offer (false = read only).")
-    can_assign: bool = Field(description="Assign or change the PM and the AM.")
-    can_create_project: bool = Field(description="The PM may create the project (offer accepted).")
+    can_assign: bool = Field(
+        description="Assign the PM and set the status (Manager). Everything else is locked."
+    )
 
 
 class PreProjectListOut(BaseModel):
@@ -143,6 +121,7 @@ class PreProjectOptions(BaseModel):
     statuses: list[str]
     project_managers: list[PersonBrief]
     account_managers: list[PersonBrief]
+    team: list[PersonBrief] = Field(description="Who can be a team member in an offer.")
 
 
 # --- Project Offer ----------------------------------------------------------------------------
@@ -203,21 +182,60 @@ class OfferMilestone(BaseModel):
         return value
 
 
+def _check_plan(phases: list[OfferPhase], milestones: list[OfferMilestone]) -> None:
+    names = {p.name.lower() for p in phases}
+    if len(names) != len(phases):
+        raise ValueError("Two phases have the same name.")
+    for m in milestones:
+        if m.phase and m.phase.lower() not in names:
+            raise ValueError(f"Milestone “{m.title}”: the phase “{m.phase}” is not in the list.")
+
+
 class OfferForm(BaseModel):
-    """The Create offer form: client, summary, scope, phases and milestones."""
+    """The content of an offer as stored. Offers saved before 0049 have no project name, code or
+    team; `OfferInput` is what a new one must bring."""
 
     model_config = ConfigDict(extra="forbid")
 
     client: str = Field(max_length=200)
+    project_name: str | None = Field(default=None, max_length=200)
+    project_code: str | None = Field(default=None, max_length=40)
+    team: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_TEAM)
     summary: str | None = Field(default=None, max_length=20_000)
     scope: str | None = Field(default=None, max_length=20_000)
     phases: list[OfferPhase] = Field(default_factory=list, max_length=MAX_PHASES)
     milestones: list[OfferMilestone] = Field(default_factory=list, max_length=MAX_MILESTONES)
 
-    @field_validator("client")
+    @model_validator(mode="after")
+    def _links(self) -> Self:
+        _check_plan(self.phases, self.milestones)
+        return self
+
+
+class ProjectOfferInput(BaseModel):
+    """The offer of a project that exists already. Its name, code, client and team are the
+    project's; the project itself is not changed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str | None = Field(default=None, max_length=20_000)
+    scope: str | None = Field(default=None, max_length=20_000)
+    phases: list[OfferPhase] = Field(max_length=MAX_PHASES, description="At least one.")
+    milestones: list[OfferMilestone] = Field(max_length=MAX_MILESTONES, description="At least one.")
+
+    @field_validator("phases")
     @classmethod
-    def _client(cls, value: str) -> str:
-        return clean_text(value, label="Client")
+    def _phases(cls, value: list[OfferPhase]) -> list[OfferPhase]:
+        if not value:
+            raise ValueError("Add at least one phase.")
+        return value
+
+    @field_validator("milestones")
+    @classmethod
+    def _milestones(cls, value: list[OfferMilestone]) -> list[OfferMilestone]:
+        if not value:
+            raise ValueError("Add at least one milestone.")
+        return value
 
     @field_validator("summary", "scope")
     @classmethod
@@ -226,33 +244,70 @@ class OfferForm(BaseModel):
 
     @model_validator(mode="after")
     def _links(self) -> Self:
-        names = {p.name.lower() for p in self.phases}
-        if len(names) != len(self.phases):
-            raise ValueError("Two phases have the same name.")
-        for m in self.milestones:
-            if m.phase and m.phase.lower() not in names:
-                raise ValueError(
-                    f"Milestone “{m.title}”: the phase “{m.phase}” is not in the list."
-                )
+        _check_plan(self.phases, self.milestones)
         return self
 
 
+class OfferInput(ProjectOfferInput):
+    """What the Account Manager or the Manager saves on a Pre-Project. The project is created from
+    exactly this, without a further form, so nothing the project needs may be missing. The client
+    is the Pre-Project's."""
+
+    project_name: str = Field(max_length=200)
+    project_code: str = Field(max_length=40, description="2-20 characters, not used yet.")
+    team: list[uuid.UUID] = Field(
+        max_length=MAX_TEAM,
+        description="At least one person; the accepting PM leads the project in any case.",
+    )
+
+    @field_validator("project_name")
+    @classmethod
+    def _project_name(cls, value: str) -> str:
+        return clean_text(value, label="Project name")
+
+    @field_validator("project_code")
+    @classmethod
+    def _project_code(cls, value: str) -> str:
+        return clean_project_code(value)
+
+    @field_validator("team")
+    @classmethod
+    def _team(cls, value: list[uuid.UUID]) -> list[uuid.UUID]:
+        if not value:
+            raise ValueError("Add at least one team member.")
+        return list(dict.fromkeys(value))
+
+
 class OfferSave(BaseModel):
-    """Create offer / Save: every save is a new version."""
+    """Save and lock. Only while there is no offer, or to complete one from before the lock."""
 
     model_config = ConfigDict(extra="forbid")
 
-    form: OfferForm
+    form: OfferInput
     version: int | None = Field(
         default=None, ge=1, description="The offer's version, when it already exists."
     )
 
 
-class OfferStatusChange(BaseModel):
+class ProjectOfferSave(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    form: ProjectOfferInput
+
+
+class OfferPlan(BaseModel):
+    """What was found in a file that is not saved yet: a proposal to complete in the form."""
+
+    phases: list[OfferPhase]
+    milestones: list[OfferMilestone]
+
+
+class OfferStep(BaseModel):
+    """Send to the PM, or accept."""
+
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(ge=1)
-    status: OfferStatus
 
 
 class OfferVersionOut(BaseModel):
@@ -274,12 +329,12 @@ class OfferOut(BaseModel):
     current_version: int
     version: int
     versions: list[OfferVersionOut] = Field(description="Newest first; older ones stay available.")
-    form: OfferForm | None = Field(description="The newest version, when it was made by the form.")
-    extraction: OfferForm | None = Field(
-        description="Phases and milestones found in the newest uploaded file (to review)."
+    form: OfferForm | None = Field(
+        description="The newest version's content. Null for a file uploaded to a delivery project."
     )
-    can_edit: bool
-    can_create_project: bool = Field(description="Accepted, and the viewer is the PM.")
+    team: list[PersonBrief] = Field(description="The team members named in `form`.")
+    can_send: bool = Field(description="Locked, and the viewer may send it to the PM.")
+    can_accept: bool = Field(description="Sent, and the viewer is the PM.")
     updated_at: datetime
 
 
@@ -287,35 +342,17 @@ class OfferState(BaseModel):
     """The Project Offer section of a Pre-Project or a delivery project: none yet, or the offer."""
 
     offer: OfferOut | None
-    can_edit: bool = Field(description="May upload or create the first version.")
-
-
-class ProjectFromOffer(BaseModel):
-    """The reviewed preview, confirmed: the project and exactly these phases and milestones."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    offer_version: int = Field(ge=1, description="The offer's version the PM reviewed.")
-    code: str = Field(max_length=40)
-    name: str = Field(min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=10_000)
-    start_date: date | None = None
-    target_end_date: date | None = None
-    client_organisation_id: uuid.UUID | None = None
-    phases: list[OfferPhase] = Field(default_factory=list, max_length=MAX_PHASES)
-    milestones: list[OfferMilestone] = Field(default_factory=list, max_length=MAX_MILESTONES)
-
-    @field_validator("name")
-    @classmethod
-    def _name(cls, value: str) -> str:
-        return clean_text(value, label="Name")
-
-    @model_validator(mode="after")
-    def _links(self) -> Self:
-        OfferForm(
-            client="x", phases=self.phases, milestones=self.milestones
-        )  # same checks as the form
-        return self
+    can_add: bool = Field(
+        description="May add the offer (none yet), or complete one from before the lock."
+    )
+    missing: bool = Field(
+        description="Show the warning “Project Offer missing”: a Pre-Project or an external "
+        "project without an offer."
+    )
+    not_sent: bool = Field(
+        default=False,
+        description="There is an offer, but it has not been sent to the viewer (the PM) yet.",
+    )
 
 
 class ProjectFromOfferOut(BaseModel):
@@ -323,6 +360,7 @@ class ProjectFromOfferOut(BaseModel):
     code: str
     phases: int
     milestones: int
+    team: int = Field(description="Team members, without the PM who leads the project.")
 
 
 # --- documents on a Pre-Project ---------------------------------------------------------------

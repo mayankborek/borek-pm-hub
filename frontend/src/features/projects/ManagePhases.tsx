@@ -4,6 +4,7 @@ import { api, describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useToast } from '@/shared/ui/Toast';
 import { roadmapKey } from '@/features/milestones/milestonesApi';
+import { ScopeChange, useScopeLock } from '@/features/milestones/ScopeChange';
 import { formatDate, todayIso } from './projectUi';
 
 /** Mirrors the fields of backend PhaseOut that the dialog uses. */
@@ -30,6 +31,9 @@ export function ManagePhases({ projectId, onClose }: { projectId: string; onClos
   const [form, setForm] = useState({ name: '', start_date: '', end_date: '' });
   const phases = useQuery({ queryKey: phasesKey(projectId), queryFn: () => api<Phase[]>(`/projects/${projectId}/phases`) });
   const items = phases.data ?? [];
+  const lock = useScopeLock(projectId);
+  const [requestId, setRequestId] = useState('');
+  const fixed = lock.locked && !requestId;
 
   useEffect(() => {
     manage.current?.showModal();
@@ -50,7 +54,7 @@ export function ManagePhases({ projectId, onClose }: { projectId: string; onClos
   const fail = (fallback: string) => (e: unknown) => toast.error(describeApiError(e, t(fallback)));
   const save = useMutation({
     mutationFn: () => {
-      const body = { name: form.name.trim(), start_date: form.start_date, end_date: form.end_date };
+      const body = { name: form.name.trim(), start_date: form.start_date, end_date: form.end_date, ...(requestId && { change_request_id: requestId }) };
       return editing && editing !== 'new'
         ? api(`/projects/${projectId}/phases/${editing.id}`, { method: 'PATCH', body: JSON.stringify({ ...body, version: editing.version }) })
         : api(`/projects/${projectId}/phases`, { method: 'POST', body: JSON.stringify(body) });
@@ -62,7 +66,7 @@ export function ManagePhases({ projectId, onClose }: { projectId: string; onClos
     onError: fail('Could not save the phase.'),
   });
   const remove = useMutation({
-    mutationFn: (p: Phase) => api(`/projects/${projectId}/phases/${p.id}`, { method: 'DELETE' }),
+    mutationFn: (p: Phase) => api(`/projects/${projectId}/phases/${p.id}${requestId && `?change_request_id=${requestId}`}`, { method: 'DELETE' }),
     onSuccess: () => {
       setDeleting(null);
       refresh();
@@ -96,10 +100,11 @@ export function ManagePhases({ projectId, onClose }: { projectId: string; onClos
       <dialog ref={manage} className="bl-dialog manage" aria-labelledby="manage-title" onClose={onClose}>
         <div className="dhead">
           <h2 id="manage-title">{t('Manage phases')}</h2>
-          <button type="button" className="dbtn solid" onClick={() => open('new')}>{t('+ Add phase')}</button>
+          <button type="button" className="dbtn solid" disabled={fixed} onClick={() => open('new')}>{t('+ Add phase')}</button>
           <button type="button" className="dbtn x" aria-label={t('Close')} onClick={() => manage.current?.close()}>×</button>
         </div>
         <p className="lead">{t('Phases organize the project timeline. Milestones remain linked to their tasks.')}</p>
+        <ScopeChange lock={lock} value={requestId} onChange={setRequestId} />
         <div className="scroll">
           <table className="phases">
             <thead>
@@ -112,10 +117,10 @@ export function ManagePhases({ projectId, onClose }: { projectId: string; onClos
                   <td className="dates">{formatDate(p.start_date)}  –  {formatDate(p.end_date)}</td>
                   <td>
                     <div className="acts">
-                      <button type="button" className="dbtn" aria-label={`${t('Edit')} ${p.name}`} onClick={() => open(p)}>{t('Edit')}</button>
+                      <button type="button" className="dbtn" aria-label={`${t('Edit')} ${p.name}`} disabled={fixed} onClick={() => open(p)}>{t('Edit')}</button>
                       <button type="button" className="dbtn" aria-label={`${t('Move up')} ${p.name}`} disabled={i === 0 || reorder.isPending} onClick={() => move(i, -1)}>↑</button>
                       <button type="button" className="dbtn" aria-label={`${t('Move down')} ${p.name}`} disabled={i === items.length - 1 || reorder.isPending} onClick={() => move(i, 1)}>↓</button>
-                      <button type="button" className="dbtn" aria-label={`${t('Delete')} ${p.name}`} onClick={() => setDeleting(p)}>{t('Delete')}</button>
+                      <button type="button" className="dbtn" aria-label={`${t('Delete')} ${p.name}`} disabled={fixed} onClick={() => setDeleting(p)}>{t('Delete')}</button>
                     </div>
                   </td>
                 </tr>

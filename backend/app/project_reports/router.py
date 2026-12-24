@@ -1,5 +1,6 @@
 """Generated reports (BB-21 / RD-11): Reports tab > Generate report > Report preview >
-Download / Send (share in the app) / Edit report. Clients read shared ones in the portal."""
+Download / Send (share in the app) / Edit report. Clients read shared ones in the portal
+and make their own there, with the same steps."""
 
 import uuid
 from typing import Annotated, Any
@@ -12,21 +13,24 @@ from app.auth.permissions import Action, require
 from app.client import service as client_service
 from app.common.validation import PageParam, PageSizeParam
 from app.core.database import SessionDep
-from app.project_reports import service
+from app.project_reports import ai, service
 from app.project_reports.models import Audience, ProjectReport, ReportKind
 from app.project_reports.pdf import build_pdf
 from app.project_reports.schemas import (
     ClientReportDetail,
     ClientReportListOut,
+    ClientReportOptions,
+    ClientReportShare,
     ReportContent,
     ReportEdit,
     ReportListOut,
     ReportOut,
     ReportSettings,
     ReportShare,
+    TeamReportOptions,
 )
 from app.projects.models import Project
-from app.projects.service import authorize
+from app.projects.service import authorize, ensure_writable
 from app.users.models import User
 
 router = APIRouter(tags=["project reports"])
@@ -36,7 +40,18 @@ PDF: dict[int | str, dict[str, Any]] = {
     200: {"content": {"application/pdf": {"schema": {"type": "string"}}}}
 }
 
-AUDIENCE_LABEL = {"account_manager": "Account Manager", "client": "Client", "manager": "Manager"}
+OWN = "/client/projects/{project_id}/own-reports"
+
+AUDIENCE_LABEL = {
+    "project_manager": "Project Manager",
+    "account_manager": "Account Manager",
+    "client": "Client",
+    "manager": "Manager",
+}
+
+
+def _shared_with(report: ProjectReport, nobody: str) -> str:
+    return ", ".join(AUDIENCE_LABEL[a] for a in report.shared_with) or nobody
 
 
 async def _project(
@@ -62,8 +77,7 @@ async def _pdf_response(
     report: ProjectReport,
     project: Project,
     audience: str,
-    *,
-    for_client: bool = False,
+    content: ReportContent | None = None,
 ) -> Response:
     preparer = await session.get(User, report.prepared_by)
     data = build_pdf(
@@ -76,16 +90,7 @@ async def _pdf_response(
         generated_on=report.generated_at.date(),
         audience=audience,
         summary=report.summary,
-        content=(
-            await service.client_view(
-                session,
-                project,
-                ReportKind(report.kind),
-                ReportContent.model_validate(report.content),
-            )
-            if for_client
-            else ReportContent.model_validate(report.content)
-        ),
+        content=content or ReportContent.model_validate(report.content),
         kicker=KICKERS.get(report.kind, "Project report"),
     )
     name = f"{project.code}-{report.kind}-report-{report.generated_at.date().isoformat()}.pdf"
@@ -111,8 +116,9 @@ async def list_reports(
     page: PageParam = 1,
     page_size: PageSizeParam = 50,
 ) -> ReportListOut:
-    """Newest first. Project leads and Managers see every report; the client's Account
-    Manager sees the ones shared with the Account Manager and their own."""
+    """Newest first. Project leads and Managers see every report of the team; the client's
+    Account Manager sees the ones shared with the Account Manager and their own. Reports a client
+    made appear for the roles the client sent them to (read and download only)."""
     await _project(session, user, project_id)
     reports, total = await service.list_reports(
         session,
@@ -139,6 +145,14 @@ async def generate_report(
     return await service.report_out(session, report, project)
 
 
+@router.get(STAFF + "/options", response_model=TeamReportOptions)
+async def report_options(
+    project_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> TeamReportOptions:
+    await _project(session, user, project_id)
+    return TeamReportOptions(ai=ai.enabled())
+
+
 @router.get(STAFF + "/{report_id}", response_model=ReportOut)
 async def get_report(
     project_id: uuid.UUID, report_id: uuid.UUID, user: CurrentUser, session: SessionDep
@@ -159,7 +173,7 @@ async def edit_report(
     """Edit report: new settings, the data is generated again. 409 REPORT_SHARED while it is
     shared with anyone."""
     project = await _project(session, user, project_id, writable=True)
-    report = await service.get_report(session, user, project_id, report_id)
+    report = await service.get_team_report(session, user, project_id, report_id)
     settings = ReportSettings.model_validate(body.model_dump(exclude={"version"}))
     report = await service.edit(session, user, project, report, settings, body.version)
     return await service.report_out(session, report, project)
@@ -177,7 +191,7 @@ async def share_report(
     view it (account_manager, client, manager); [] stops sharing. Newly added audiences get a
     notification. `client` needs an external project with a client."""
     project = await _project(session, user, project_id, writable=True)
-    report = await service.get_report(session, user, project_id, report_id)
+    report = await service.get_team_report(session, user, project_id, report_id)
     report = await service.share(session, user, project, report, body.audiences, body.version)
     return await service.report_out(session, report, project)
 
@@ -189,10 +203,7 @@ async def download_report(
     """Download report (A4 PDF). The footer names the audience: Internal until shared."""
     project = await _project(session, user, project_id)
     report = await service.get_report(session, user, project_id, report_id)
-    audience = (
-        ", ".join(AUDIENCE_LABEL[a] for a in report.shared_with) if report.shared_with else ""
-    ) or "Internal"
-    return await _pdf_response(session, report, project, audience)
+    return await _pdf_response(session, report, project, _shared_with(report, "Internal"))
 
 
 @router.delete(STAFF + "/{report_id}", status_code=204)
@@ -201,7 +212,7 @@ async def archive_report(
 ) -> None:
     """Delete = archive: gone from every list, also for the people it was shared with."""
     await _project(session, user, project_id, writable=True)
-    report = await service.get_report(session, user, project_id, report_id)
+    report = await service.get_team_report(session, user, project_id, report_id)
     await service.archive(session, user, report)
 
 
@@ -235,5 +246,117 @@ async def client_pdf(
 ) -> Response:
     require(user, Action.CLIENT_PORTAL)
     project = await client_service.get_project(session, user, project_id)
-    report, _ = await service.client_report(session, project, report_id)
-    return await _pdf_response(session, report, project, "Client", for_client=True)
+    report, detail = await service.client_report(session, project, report_id)
+    return await _pdf_response(session, report, project, "Client", detail.content)
+
+
+# --- client portal: the client's own reports --------------------------------------------------
+
+
+async def _own_project(
+    session: AsyncSession, user: User, project_id: uuid.UUID, *, writable: bool = False
+) -> Project:
+    require(user, Action.CLIENT_PORTAL)
+    project = await client_service.get_project(session, user, project_id)
+    if writable:
+        ensure_writable(project)
+    return project
+
+
+@router.get("/client/projects/{project_id}/report-options", response_model=ClientReportOptions)
+async def client_report_options(
+    project_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> ClientReportOptions:
+    """Filter values for a Tasks report and the roles a report can be sent to."""
+    project = await _own_project(session, user, project_id)
+    return await service.client_options(session, project)
+
+
+@router.get(OWN, response_model=ReportListOut)
+async def list_own_reports(
+    project_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> ReportListOut:
+    """The reports this client contact made, drafts and sent ones, newest first."""
+    project = await _own_project(session, user, project_id)
+    reports = await service.own_reports(session, user, project)
+    return ReportListOut(
+        items=await service.briefs(session, reports),
+        total=len(reports),
+        page=1,
+        page_size=max(len(reports), 1),
+    )
+
+
+@router.post(OWN, response_model=ReportOut, status_code=201)
+async def generate_own_report(
+    project_id: uuid.UUID, body: ReportSettings, user: CurrentUser, session: SessionDep
+) -> ReportOut:
+    """Generate report, with the same five types and settings as the project team, only from
+    data the client may see. A draft: nobody else sees it until it is sent."""
+    project = await _own_project(session, user, project_id, writable=True)
+    report = await service.generate(session, user, project, body, from_client=True)
+    return await service.own_report_out(session, report, project)
+
+
+@router.get(OWN + "/{report_id}", response_model=ReportOut)
+async def get_own_report(
+    project_id: uuid.UUID, report_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> ReportOut:
+    project = await _own_project(session, user, project_id)
+    report = await service.own_report(session, user, project, report_id)
+    return await service.own_report_out(session, report, project)
+
+
+@router.put(OWN + "/{report_id}", response_model=ReportOut)
+async def edit_own_report(
+    project_id: uuid.UUID,
+    report_id: uuid.UUID,
+    body: ReportEdit,
+    user: CurrentUser,
+    session: SessionDep,
+) -> ReportOut:
+    """New settings, the data is generated again. 409 REPORT_SHARED while it is sent."""
+    project = await _own_project(session, user, project_id, writable=True)
+    report = await service.own_report(session, user, project, report_id)
+    settings = ReportSettings.model_validate(body.model_dump(exclude={"version"}))
+    report = await service.edit(session, user, project, report, settings, body.version)
+    return await service.own_report_out(session, report, project)
+
+
+@router.post(OWN + "/{report_id}/share", response_model=ReportOut)
+async def share_own_report(
+    project_id: uuid.UUID,
+    report_id: uuid.UUID,
+    body: ClientReportShare,
+    user: CurrentUser,
+    session: SessionDep,
+) -> ReportOut:
+    """Send report to the Project Manager, Account Manager and/or Managers: the full list; []
+    stops sharing. New recipients get a notification. 409 NO_RECIPIENT when nobody has the role
+    on this project."""
+    project = await _own_project(session, user, project_id, writable=True)
+    report = await service.own_report(session, user, project, report_id)
+    report = await service.share(session, user, project, report, body.audiences, body.version)
+    return await service.own_report_out(session, report, project)
+
+
+@router.get(OWN + "/{report_id}/pdf", response_class=Response, responses=PDF)
+async def download_own_report(
+    project_id: uuid.UUID, report_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> Response:
+    project = await _own_project(session, user, project_id)
+    report = await service.own_report(session, user, project, report_id)
+    content = await service.own_content(session, project, report)
+    return await _pdf_response(
+        session, report, project, _shared_with(report, "Not sent yet"), content
+    )
+
+
+@router.delete(OWN + "/{report_id}", status_code=204)
+async def delete_own_report(
+    project_id: uuid.UUID, report_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> None:
+    """Gone from every list, also for the people it was sent to."""
+    project = await _own_project(session, user, project_id, writable=True)
+    report = await service.own_report(session, user, project, report_id)
+    await service.archive(session, user, report)

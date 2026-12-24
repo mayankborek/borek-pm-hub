@@ -210,27 +210,27 @@ async def test_visibility_is_read_when_the_client_reads_not_when_the_report_was_
     assert "Later hidden" not in text and "Later hidden" not in str(after)
 
 
-async def test_a_client_task_report_has_counts_but_no_task_titles_or_staff(
+async def test_a_shared_task_report_shows_the_client_the_task_list(
     client: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
     w = world
     w.dev.name = "Mia Chen"
     await make_task(
-        session, w.project, w.pm.id, title="Rotate the root credentials", assignee_id=w.dev.id
+        session, w.project, w.pm.id, title="Rotate the credentials", assignee_id=w.dev.id
     )
-    await make_task(session, w.project, w.pm.id, status="Done", title="Internal salary review")
+    await make_task(session, w.project, w.pm.id, status="Done", title="Payment page")
     report = await shared_report(client, w, "tasks")
 
     staff = await ok(client, w.pm, "GET", f"/projects/{w.project.id}/reports/{report['id']}")
     seen = await client_report(client, w, report["id"])
     text = await client_pdf(client, w, report["id"])
 
-    assert "Rotate the root credentials" in str(staff["content"])
-    assert seen["content"]["tables"] == [] and seen["content"]["facts"] == []
-    assert {k["key"]: k["value"] for k in seen["content"]["kpis"]}["total"] == "2"
-    for leaked in ("Rotate the root", "Internal salary", "Mia Chen"):
-        assert leaked not in text
-        assert leaked not in str(seen)
+    # The same list as the team's, with status and assignee (final changes, section 5; it
+    # replaces the counts-only view of BF-AT-14).
+    assert seen["content"] == staff["content"]
+    for shown in ("Rotate the credentials", "Payment page", "Mia Chen"):
+        assert shown in text
+        assert shown in str(seen)
 
 
 # --- BF-AT-08 / BF-AT-09: the Task and Milestone reports carry the required data ----------------

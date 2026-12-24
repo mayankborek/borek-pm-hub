@@ -139,6 +139,64 @@ def test_projects_with_a_client_become_external_when_upgrading(test_db_url: str)
     assert rows == [("CLIENT", "external", "medium", None), ("OWN", "internal", "medium", None)]
 
 
+def test_existing_offers_when_offers_become_locked(test_db_url: str) -> None:
+    """0049: the project's offers are locked, those without a project are incomplete, and the
+    audit log keeps what they were."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE audit_events, project_offers, pre_projects, projects, users CASCADE"
+    user = "'00000000-0000-4000-8000-0000000000a1'"
+    project = "'00000000-0000-4000-8000-0000000000b{}'"
+    record = "'00000000-0000-4000-8000-0000000000d{}'"
+    offers = [
+        (record.format(1), "NULL", "draft"),
+        (record.format(2), "NULL", "accepted"),
+        (record.format(3), project.format(1), "accepted"),
+        ("NULL", project.format(2), "draft"),
+    ]
+    statuses = "SELECT status FROM project_offers ORDER BY created_at"
+    command.downgrade(config, "0048")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ({user}, 'P', 'p@x', 'pm')",
+                *(
+                    "INSERT INTO projects (id, code, name, created_by) "
+                    f"VALUES ({project.format(n)}, 'P{n}', 'n', {user})"
+                    for n in (1, 2)
+                ),
+                *(
+                    "INSERT INTO pre_projects (id, code, client_name, status, created_by) "
+                    f"VALUES ({record.format(n)}, 'PP-000{n}', 'c', 'New', {user})"
+                    for n in (1, 2, 3)
+                ),
+                *(
+                    "INSERT INTO project_offers (pre_project_id, project_id, status, created_by) "
+                    f"VALUES ({pre}, {pro}, '{status}', {user})"
+                    for pre, pro, status in offers
+                ),
+            )
+        )
+        command.upgrade(config, "head")
+        after, audit = asyncio.run(
+            _run(
+                test_db_url,
+                statuses,
+                "SELECT before->>'status', after->>'status' FROM audit_events ORDER BY 1, 2",
+            )
+        )
+        command.downgrade(config, "0048")
+        back = asyncio.run(_run(test_db_url, statuses))[0]
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert after == [("incomplete",), ("incomplete",), ("accepted",), ("locked",)]
+    assert audit == [("accepted", "incomplete"), ("draft", "incomplete"), ("draft", "locked")]
+    assert back == [("draft",), ("draft",), ("accepted",), ("draft",)]
+
+
 def test_models_and_migrations_are_in_sync(test_db_url: str) -> None:
     """Fails if a model changed without a new Alembic migration."""
     command.check(alembic_config(test_db_url))
@@ -489,9 +547,9 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
     test_db_url: str,
 ) -> None:
     """Production data preservation: 0046 and 0047 only add. Every row that exists at 0045 is
-    identical afterwards (apart from the new `filters` column), the existing picklists are
-    untouched, the new picklist values belong to the administrator, and a rollback to 0045 leaves
-    the old rows as they were."""
+    identical afterwards (except the new `filters`, `from_client` and `ai` columns), the existing
+    picklists are untouched, the new picklist values belong to the administrator, and a rollback to
+    0045 leaves the old rows as they were."""
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE project_reports, milestones, projects, picklist_values, users CASCADE"
     pm, admin = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
@@ -502,7 +560,8 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
         "SELECT row_to_json(x)::text FROM milestones x ORDER BY id",
         "SELECT row_to_json(x)::text FROM picklist_values x "
         "WHERE list_key NOT LIKE 'pre_project_%' ORDER BY id",
-        "SELECT (to_jsonb(x) - 'filters')::text FROM project_reports x ORDER BY id",
+        "SELECT (to_jsonb(x) - 'filters' - 'from_client' - 'ai')::text "
+        "FROM project_reports x ORDER BY id",
     ]
     command.downgrade(config, "0045")
     try:

@@ -10,6 +10,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +38,7 @@ from app.milestones.schemas import (
 from app.notifications import events as notifications
 from app.organisations.schemas import PersonBrief
 from app.projects.models import Project, ProjectMember
+from app.projects.scope import made_from_offer, move_end
 from app.tasks.models import Task, WorkflowStatus
 from app.users.models import User
 
@@ -541,6 +543,50 @@ async def milestone_detail(session: AsyncSession, milestone: Milestone) -> Miles
 # --- phases: writing ----------------------------------------------------------------------------
 
 
+# What a Project Offer fixes. The rest (owner, at risk, reached, shown to the client, notes, the
+# order of the phases) is the PM's daily work.
+PHASE_SCOPE = ("name", "start_date", "end_date")
+MILESTONE_SCOPE = ("name", "due_date", "phase_id", "deliverable")
+
+
+def _scope_changes(
+    item: ProjectPhase | Milestone, changes: dict[str, Any], fields: tuple[str, ...]
+) -> bool:
+    return any(f in changes and changes[f] != getattr(item, f) for f in fields)
+
+
+async def _require_approval(
+    session: AsyncSession, project_id: uuid.UUID, request_id: uuid.UUID | None
+) -> str | None:
+    """In a project made from a Project Offer phases and milestones change only with an approved
+    change request. Returns its code for the audit log."""
+    if request_id is None:
+        if await made_from_offer(session, project_id):
+            raise AppError(
+                409,
+                "SCOPE_LOCKED",
+                "The phases and milestones come from the Project Offer. "
+                "Changes to scope or dates go through a change request.",
+            )
+        return None
+    code = await session.scalar(
+        select(ChangeRequest.code).where(
+            ChangeRequest.id == request_id,
+            ChangeRequest.project_id == project_id,
+            ChangeRequest.status == ChangeRequestStatus.APPROVED.value,
+        )
+    )
+    if code is None:
+        raise _invalid(
+            "change_request_id", "not_approved", "Pick an approved change request of this project."
+        )
+    return code
+
+
+def _because(code: str | None) -> dict[str, str]:
+    return {"change_request": code} if code else {}
+
+
 async def create_phase(
     session: AsyncSession,
     actor: User,
@@ -549,6 +595,7 @@ async def create_phase(
     *,
     commit: bool = True,
 ) -> ProjectPhase:
+    approval = await _require_approval(session, project_id, data.change_request_id)
     last = await session.scalar(
         select(func.max(ProjectPhase.position)).where(
             ProjectPhase.project_id == project_id, ProjectPhase.archived_at.is_(None)
@@ -558,7 +605,7 @@ async def create_phase(
         project_id=project_id,
         position=(last or 0) + 1,
         created_by=actor.id,
-        **data.model_dump(),
+        **data.model_dump(exclude={"change_request_id"}),
     )
     session.add(phase)
     await session.flush()
@@ -569,7 +616,7 @@ async def create_phase(
         "phase",
         phase.id,
         project_id=project_id,
-        after={"name": phase.name},
+        after={"name": phase.name} | _because(approval),
     )
     if commit:
         await session.commit()
@@ -587,7 +634,10 @@ async def update_phase(
     phase = await get_phase(session, project_id, phase_id)
     if data.version != phase.version:
         raise _version_conflict("phase")
-    changes = data.model_dump(exclude={"version"}, exclude_unset=True)
+    changes = data.model_dump(exclude={"version", "change_request_id"}, exclude_unset=True)
+    approval = None
+    if _scope_changes(phase, changes, PHASE_SCOPE):
+        approval = await _require_approval(session, project_id, data.change_request_id)
     start = changes.get("start_date", phase.start_date)
     end = changes.get("end_date", phase.end_date)
     if end < start:
@@ -601,7 +651,7 @@ async def update_phase(
         "phase",
         phase.id,
         project_id=project_id,
-        after={"changed": sorted(changes)},
+        after={"changed": sorted(changes), **_because(approval)},
     )
     await _commit(session, "phase")
     await session.refresh(phase)
@@ -624,11 +674,16 @@ async def reorder_phases(
 
 
 async def archive_phase(
-    session: AsyncSession, actor: User, project_id: uuid.UUID, phase_id: uuid.UUID
+    session: AsyncSession,
+    actor: User,
+    project_id: uuid.UUID,
+    phase_id: uuid.UUID,
+    change_request_id: uuid.UUID | None = None,
 ) -> None:
     """Archive the phase. Its milestones are kept (Mayank 09.12.2026: nothing may be lost): they
     leave the phase and stay on the roadmap without one, with their tasks, dates and state."""
     phase = await get_phase(session, project_id, phase_id)
+    approval = await _require_approval(session, project_id, change_request_id)
     kept = list(
         await session.scalars(
             select(Milestone)
@@ -657,7 +712,7 @@ async def archive_phase(
         phase.id,
         project_id=project_id,
         before={"name": phase.name},
-        after={"milestones_moved_out": [m.code for m in kept]},
+        after={"milestones_moved_out": [m.code for m in kept], **_because(approval)},
     )
     await _commit(session, "phase")
 
@@ -719,6 +774,7 @@ async def create_milestone(
     *,
     commit: bool = True,
 ) -> Milestone:
+    approval = await _require_approval(session, project_id, data.change_request_id)
     if data.phase_id:
         await _check_phase(session, project_id, data.phase_id)
     if data.owner_id:
@@ -728,10 +784,11 @@ async def create_milestone(
         code=await _next_code(session, project_id),
         created_by=actor.id,
         shared_at=datetime.now(UTC) if data.client_visible else None,
-        **data.model_dump(),
+        **data.model_dump(exclude={"change_request_id"}),
     )
     session.add(milestone)
     await session.flush()
+    moved = await move_end(session, project_id, milestone.due_date) if approval else {}
     record_audit(
         session,
         actor,
@@ -739,7 +796,7 @@ async def create_milestone(
         "milestone",
         milestone.id,
         project_id=project_id,
-        after={"code": milestone.code, "name": milestone.name},
+        after={"code": milestone.code, "name": milestone.name} | _because(approval) | moved,
     )
     await notifications.milestone_changed(
         session, actor, milestone, was_visible=False, old_due=milestone.due_date, was_done=False
@@ -760,7 +817,10 @@ async def update_milestone(
     milestone = await get_milestone(session, project_id, milestone_id)
     if data.version != milestone.version:
         raise _version_conflict("milestone")
-    changes = data.model_dump(exclude={"version"}, exclude_unset=True)
+    changes = data.model_dump(exclude={"version", "change_request_id"}, exclude_unset=True)
+    approval = None
+    if _scope_changes(milestone, changes, MILESTONE_SCOPE):
+        approval = await _require_approval(session, project_id, data.change_request_id)
     if changes.get("phase_id"):
         await _check_phase(session, project_id, changes["phase_id"])
     if changes.get("owner_id"):
@@ -781,7 +841,10 @@ async def update_milestone(
         setattr(milestone, field, value)
     if milestone.client_visible != was_visible:
         milestone.shared_at = datetime.now(UTC) if milestone.client_visible else None
-    after: dict[str, object] = {"changed": sorted(changes)}
+    after: dict[str, object] = {"changed": sorted(changes), **_because(approval)}
+    if approval and milestone.due_date != old_due:  # "revised", as when the request moves the date
+        milestone.original_due_date = milestone.original_due_date or old_due
+        after |= await move_end(session, project_id, milestone.due_date)
     if done is not None:
         after["done"] = done
     record_audit(
@@ -852,10 +915,15 @@ async def sync_completion(
 
 
 async def archive_milestone(
-    session: AsyncSession, actor: User, project_id: uuid.UUID, milestone_id: uuid.UUID
+    session: AsyncSession,
+    actor: User,
+    project_id: uuid.UUID,
+    milestone_id: uuid.UUID,
+    change_request_id: uuid.UUID | None = None,
 ) -> None:
     """Archived, not deleted. Its tasks lose the link (they stay as they are otherwise)."""
     milestone = await get_milestone(session, project_id, milestone_id)
+    approval = await _require_approval(session, project_id, change_request_id)
     await session.execute(
         update(Task)
         .where(Task.milestone_id == milestone.id)
@@ -871,5 +939,6 @@ async def archive_milestone(
         milestone.id,
         project_id=project_id,
         before={"code": milestone.code, "name": milestone.name},
+        after=_because(approval) or None,
     )
     await _commit(session, "milestone")

@@ -2,8 +2,12 @@
 
 Every rule on who sees or changes what lives in `access` (Pre-Projects) and `project_access`
 (offers on delivery projects); every endpoint calls them. Everything the spec lists is written to
-the audit log: views, edits, PM assignments, document access, offer create / upload / edit /
+the audit log: views, edits, PM assignments, document access, offer create / upload / send /
 download and the creation of the project.
+
+An offer is locked the moment it is saved: `_lock_new_version` is the only place that writes its
+content, and `_writable_offer` lets nobody there once an offer exists. The one exception are offers
+from before the lock that hold too little to make a project from (status `incomplete`).
 """
 
 import uuid
@@ -18,16 +22,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.audit.service import record_audit
-from app.auth.permissions import PRE_PROJECT_AM_ROLE, PRE_PROJECT_PM_ROLE
-from app.common.enums import GlobalRole, OrganisationType, ProjectType
+from app.auth.permissions import (
+    PRE_PROJECT_AM_ROLE,
+    PRE_PROJECT_PM_ROLE,
+    account_manager_condition,
+    is_account_manager,
+    is_project_manager,
+    works_on_tasks_condition,
+)
+from app.common.enums import GlobalRole, OrganisationType, ProjectRole, ProjectType
 from app.core import storage
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.milestones import service as milestones
 from app.milestones.schemas import MilestoneCreate, PhaseCreate
-from app.notifications.service import notify
+from app.notifications.service import managers, notify
+from app.organisations import service as organisations
 from app.organisations.models import Organisation
-from app.organisations.schemas import PersonBrief
+from app.organisations.schemas import OrganisationCreate, PersonBrief
 from app.picklists.models import PicklistKey, PicklistValue
 from app.preprojects import access, extract, project_access
 from app.preprojects.models import (
@@ -38,8 +50,11 @@ from app.preprojects.models import (
     ProjectOfferVersion,
 )
 from app.preprojects.schemas import (
+    MAX_TEAM,
     OfferForm,
+    OfferInput,
     OfferOut,
+    OfferPlan,
     OfferState,
     OfferVersionOut,
     PreProjectBrief,
@@ -47,12 +62,12 @@ from app.preprojects.schemas import (
     PreProjectOptions,
     PreProjectOut,
     PreProjectUpdate,
-    ProjectFromOffer,
     ProjectFromOfferOut,
+    ProjectOfferInput,
 )
 from app.projects import service as project_service
-from app.projects.models import Project
-from app.projects.schemas import NewClientIn, ProjectCreate
+from app.projects.models import Project, ProjectMember
+from app.projects.schemas import MemberIn, ProjectCreate
 from app.tasks.details import content_type_for, store_upload
 from app.users.models import User
 
@@ -71,13 +86,6 @@ DEFAULT_VALUES: dict[PicklistKey, list[str]] = {
 }
 OFFER_EXTENSIONS = frozenset({".pdf", ".docx", ".doc"})
 NOTIFICATION_SETTING = "projects"
-# What may move to what: Draft → Sent → Accepted or Declined.
-NEXT_STATUS = {
-    OfferStatus.DRAFT: {OfferStatus.SENT},
-    OfferStatus.SENT: {OfferStatus.ACCEPTED, OfferStatus.DECLINED},
-    OfferStatus.ACCEPTED: set(),
-    OfferStatus.DECLINED: set(),
-}
 
 
 def not_found() -> AppError:
@@ -105,6 +113,11 @@ def _invalid(field: str, issue: str, message: str) -> AppError:
 
 def _person(user: User) -> PersonBrief:
     return PersonBrief(id=user.id, name=user.name, email=user.email)
+
+
+def _hidden_from(user: User, status: str) -> bool:
+    """The PM sees an offer only once it was sent to them."""
+    return is_project_manager(user) and status == OfferStatus.LOCKED.value
 
 
 def _plain(value: Any) -> Any:
@@ -159,6 +172,14 @@ async def _people_with_role(session: AsyncSession, role: GlobalRole) -> list[Per
     return [_person(u) for u in users]
 
 
+async def _team_candidates(session: AsyncSession, ids: list[uuid.UUID] | None = None) -> list[User]:
+    """Active people who can be team members in an offer: the roles that do project work."""
+    query = select(User).where(User.is_active.is_(True), works_on_tasks_condition())
+    if ids is not None:
+        query = query.where(User.id.in_(ids))
+    return list(await session.scalars(query.order_by(User.name, User.email)))
+
+
 async def options(session: AsyncSession) -> PreProjectOptions:
     return PreProjectOptions(
         project_types=await picklist(session, PicklistKey.PRE_PROJECT_TYPE),
@@ -166,6 +187,7 @@ async def options(session: AsyncSession) -> PreProjectOptions:
         statuses=await picklist(session, PicklistKey.PRE_PROJECT_STATUS),
         project_managers=await _people_with_role(session, PRE_PROJECT_PM_ROLE),
         account_managers=await _people_with_role(session, PRE_PROJECT_AM_ROLE),
+        team=[_person(u) for u in await _team_candidates(session)],
     )
 
 
@@ -187,6 +209,11 @@ async def _users(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid
     return {u.id: u for u in await session.scalars(select(User).where(User.id.in_(wanted)))}
 
 
+async def names_of(session: AsyncSession, ids: list[uuid.UUID]) -> list[str]:
+    people = await _users(session, set(ids))
+    return [people[i].name for i in ids if i in people]
+
+
 # --- reading ----------------------------------------------------------------------------------
 
 
@@ -203,7 +230,9 @@ async def _offer_statuses(
     return {pid: OfferStatus(status) for pid, status in rows.all() if pid is not None}
 
 
-async def _briefs(session: AsyncSession, records: list[PreProject]) -> list[PreProjectBrief]:
+async def _briefs(
+    session: AsyncSession, user: User, records: list[PreProject]
+) -> list[PreProjectBrief]:
     people = await _users(
         session, {r.account_manager_id for r in records} | {r.project_manager_id for r in records}
     )
@@ -211,6 +240,10 @@ async def _briefs(session: AsyncSession, records: list[PreProject]) -> list[PreP
 
     def who(user_id: uuid.UUID | None) -> PersonBrief | None:
         return _person(people[user_id]) if user_id in people else None
+
+    def shown(record_id: uuid.UUID) -> OfferStatus | None:
+        status = offers.get(record_id)
+        return None if status is None or _hidden_from(user, status) else status
 
     return [
         PreProjectBrief(
@@ -224,7 +257,8 @@ async def _briefs(session: AsyncSession, records: list[PreProject]) -> list[PreP
             size_tier=r.size_tier,
             status=r.status,
             decision_date=r.decision_date,
-            offer_status=offers.get(r.id),
+            offer_status=shown(r.id),
+            offer_missing=r.id not in offers,
             project_id=r.project_id,
             updated_at=r.updated_at,
         )
@@ -268,7 +302,7 @@ async def list_records(
         session, user, "pre_project.listed", "pre_project", user.id, after={"shown": len(rows)}
     )
     await session.commit()
-    return await _briefs(session, rows), total
+    return await _briefs(session, user, rows), total
 
 
 async def get_record(session: AsyncSession, record_id: uuid.UUID) -> PreProject:
@@ -279,7 +313,7 @@ async def get_record(session: AsyncSession, record_id: uuid.UUID) -> PreProject:
 
 
 async def _out(session: AsyncSession, user: User, record: PreProject) -> PreProjectOut:
-    brief = (await _briefs(session, [record]))[0]
+    brief = (await _briefs(session, user, [record]))[0]
     return PreProjectOut(
         **brief.model_dump(),
         client_organisation_id=record.client_organisation_id,
@@ -289,11 +323,7 @@ async def _out(session: AsyncSession, user: User, record: PreProject) -> PreProj
         source_ref=record.source_ref,
         version=record.version,
         created_at=record.created_at,
-        can_edit=access.can_edit(user, record),
         can_assign=access.can_assign(user),
-        can_create_project=access.can_create_project(user, record)
-        and brief.offer_status == OfferStatus.ACCEPTED
-        and record.project_id is None,
     )
 
 
@@ -398,78 +428,30 @@ async def _notify_assignment(
 async def update_record(
     session: AsyncSession, actor: User, record_id: uuid.UUID, data: PreProjectUpdate
 ) -> PreProjectOut:
+    """The details are locked. Only the PM is still assigned, by the Manager."""
     record = await get_record(session, record_id)
-    access.require_edit(actor, record)
+    access.require_view(actor, record)
+    if not access.can_assign(actor):
+        raise access.forbidden()
     if data.version != record.version:
         raise _conflict()
-    changes = data.model_dump(exclude={"version"}, exclude_unset=True)
-    for required in ("client_name", "status"):
-        if required in changes and changes[required] is None:
-            raise _invalid(required, "required", "This cannot be empty.")
-    assigning = {"project_manager_id", "account_manager_id"} & changes.keys()
-    if assigning and not access.can_assign(actor):
-        raise access.forbidden()
-    if "account_manager_id" in changes:
+    old_pm = record.project_manager_id
+    if data.project_manager_id != old_pm:
         await _check_person(
-            session,
-            changes["account_manager_id"],
-            PRE_PROJECT_AM_ROLE,
-            "account_manager_id",
+            session, data.project_manager_id, PRE_PROJECT_PM_ROLE, "project_manager_id"
         )
-    if "project_manager_id" in changes:
-        await _check_person(
-            session, changes["project_manager_id"], PRE_PROJECT_PM_ROLE, "project_manager_id"
-        )
-    await _check_value(
-        session,
-        PicklistKey.PRE_PROJECT_TYPE,
-        changes.get("project_type"),
-        "project_type",
-        record.project_type,
-    )
-    await _check_value(
-        session,
-        PicklistKey.PRE_PROJECT_SIZE,
-        changes.get("size_tier"),
-        "size_tier",
-        record.size_tier,
-    )
-    await _check_value(
-        session, PicklistKey.PRE_PROJECT_STATUS, changes.get("status"), "status", record.status
-    )
-    if changes.get("client_organisation_id") and (
-        await session.get(Organisation, changes["client_organisation_id"]) is None
-    ):
-        raise _invalid("client_organisation_id", "unknown", "Pick an existing client.")
-
-    old_pm, old_am = record.project_manager_id, record.account_manager_id
-    before = {k: _plain(getattr(record, k)) for k in changes}
-    for field, value in changes.items():
-        setattr(record, field, value)
-    after = {k: _plain(getattr(record, k)) for k in changes}
-    assignment = ("project_manager_id", "account_manager_id")
-    content = [k for k in changes if k not in assignment]
-    if content:
-        record_audit(
-            session,
-            actor,
-            "pre_project.updated",
-            "pre_project",
-            record.id,
-            before={k: before[k] for k in content},
-            after={k: after[k] for k in content},
-        )
-    if old_pm != record.project_manager_id or old_am != record.account_manager_id:
+        record.project_manager_id = data.project_manager_id
+        am = _plain(record.account_manager_id)
         record_audit(
             session,
             actor,
             "pre_project.pm_assigned",
             "pre_project",
             record.id,
-            before={"project_manager_id": _plain(old_pm), "account_manager_id": _plain(old_am)},
+            before={"project_manager_id": _plain(old_pm), "account_manager_id": am},
             after={
                 "project_manager_id": _plain(record.project_manager_id),
-                "account_manager_id": _plain(record.account_manager_id),
+                "account_manager_id": am,
             },
         )
         await _notify_assignment(session, actor, record, old_pm)
@@ -486,12 +468,19 @@ async def _offer_of(
     *,
     pre_project_id: uuid.UUID | None = None,
     project_id: uuid.UUID | None = None,
+    lock: bool = False,
 ) -> ProjectOffer | None:
-    if pre_project_id is not None:
-        return await session.scalar(
-            select(ProjectOffer).where(ProjectOffer.pre_project_id == pre_project_id)
-        )
-    return await session.scalar(select(ProjectOffer).where(ProjectOffer.project_id == project_id))
+    """With `lock` the row is held until the commit, so two people acting at the same moment are
+    handled one after the other and the second one sees what the first one did."""
+    where = (
+        ProjectOffer.pre_project_id == pre_project_id
+        if pre_project_id is not None
+        else ProjectOffer.project_id == project_id
+    )
+    query = select(ProjectOffer).where(where)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return await session.scalar(query)
 
 
 async def _versions(session: AsyncSession, offer: ProjectOffer) -> list[ProjectOfferVersion]:
@@ -509,17 +498,18 @@ def _has_plan(plan: dict[str, Any] | None) -> bool:
 
 
 async def offer_out(
-    session: AsyncSession, offer: ProjectOffer, *, can_edit: bool, can_create: bool
+    session: AsyncSession, offer: ProjectOffer, *, can_send: bool = False, can_accept: bool = False
 ) -> OfferOut:
     versions = await _versions(session, offer)
-    people = await _users(session, {v.created_by for v in versions})
     newest = versions[0] if versions else None
+    form = OfferForm.model_validate(newest.form) if newest and newest.form else None
+    shown: set[uuid.UUID | None] = {v.created_by for v in versions}
+    people = await _users(session, shown.union(form.team if form else []))
 
     def author(user_id: uuid.UUID) -> PersonBrief:
         user = people.get(user_id)
         return _person(user) if user else PersonBrief(id=user_id, name="", email="")
 
-    locked = offer.status == OfferStatus.ACCEPTED.value
     return OfferOut(
         id=offer.id,
         pre_project_id=offer.pre_project_id,
@@ -540,31 +530,31 @@ async def offer_out(
             )
             for v in versions
         ],
-        form=OfferForm.model_validate(newest.form) if newest and newest.form else None,
-        extraction=OfferForm.model_validate(newest.extraction)
-        if newest and newest.extraction
-        else None,
-        can_edit=can_edit and not locked,
-        can_create_project=can_create and locked,
+        form=form,
+        team=[_person(people[i]) for i in form.team if i in people] if form else [],
+        can_send=can_send and offer.status == OfferStatus.LOCKED.value,
+        can_accept=can_accept and offer.status == OfferStatus.SENT.value,
         updated_at=offer.updated_at,
     )
 
 
 async def _state(session: AsyncSession, user: User, record: PreProject) -> OfferState:
     offer = await _offer_of(session, pre_project_id=record.id)
-    moved = record.project_id is not None
-    can_edit = access.can_edit(user, record) and not moved
+    can_add = access.can_add_offer(user, record)
     if offer is None:
-        return OfferState(offer=None, can_edit=can_edit)
+        return OfferState(offer=None, can_add=can_add, missing=True)
     await session.refresh(offer)
+    if _hidden_from(user, offer.status):
+        return OfferState(offer=None, can_add=False, missing=False, not_sent=True)
     return OfferState(
         offer=await offer_out(
             session,
             offer,
-            can_edit=can_edit,
-            can_create=access.can_create_project(user, record) and not moved,
+            can_send=can_add,
+            can_accept=access.can_accept_offer(user, record),
         ),
-        can_edit=can_edit,
+        can_add=can_add and offer.status == OfferStatus.INCOMPLETE.value,
+        missing=False,
     )
 
 
@@ -589,53 +579,58 @@ async def _writable_offer(
     session: AsyncSession,
     actor: User,
     *,
-    record: PreProject | None,
-    project: Project | None,
+    record: PreProject | None = None,
+    project: Project | None = None,
     version: int | None,
-) -> tuple[ProjectOffer, bool]:
-    """The offer a version is added to (a new one when there is none yet), and whether it is new."""
+) -> ProjectOffer:
+    """The offer to write to: a new one when there is none yet, or one from before the lock that
+    has to be completed. Every other offer is locked, for every role."""
     offer = await _offer_of(
         session,
         pre_project_id=record.id if record else None,
         project_id=project.id if project else None,
+        lock=True,
     )
     if offer is None:
         offer = ProjectOffer(
             pre_project_id=record.id if record else None,
             project_id=project.id if project else None,
-            status=OfferStatus.DRAFT.value,
+            status=OfferStatus.LOCKED.value,
             created_by=actor.id,
         )
         session.add(offer)
-        await session.flush()
-        return offer, True
-    if version is not None and version != offer.version:
-        raise _conflict()
-    if offer.status == OfferStatus.ACCEPTED.value:
+        try:
+            await session.flush()
+        except IntegrityError:  # someone else added the offer at the same moment
+            await session.rollback()
+            raise _conflict() from None
+        return offer
+    if offer.status != OfferStatus.INCOMPLETE.value:
         raise AppError(
             409,
-            "OFFER_ACCEPTED",
-            "An accepted offer cannot change: it is the basis of the project.",
+            "OFFER_LOCKED",
+            "This offer can't be changed. Changes to scope or dates go through a change request.",
         )
-    return offer, False
+    if version is not None and version != offer.version:
+        raise _conflict()
+    return offer
 
 
-async def _add_version(
+async def _lock_new_version(
     session: AsyncSession,
     actor: User,
     offer: ProjectOffer,
     *,
-    source: OfferSource,
     form: OfferForm | None = None,
     file: tuple[str, str, int] | None = None,
     extraction: OfferForm | None = None,
 ) -> ProjectOfferVersion:
-    """Every save is a new version; the older ones stay. New content makes the offer a draft."""
+    """Save the content as the next version and lock the offer. Older versions stay."""
     number = offer.current_version + 1
     version = ProjectOfferVersion(
         offer_id=offer.id,
         number=number,
-        source=source.value,
+        source=(OfferSource.UPLOADED if file else OfferSource.CREATED).value,
         form=form.model_dump(mode="json") if form else None,
         extraction=extraction.model_dump(mode="json") if extraction else None,
         created_by=actor.id,
@@ -645,76 +640,57 @@ async def _add_version(
         version.content_type = content_type_for(file[0])
     session.add(version)
     offer.current_version = number
-    offer.status = OfferStatus.DRAFT.value
+    offer.status = OfferStatus.LOCKED.value
     await session.flush()
     return version
 
 
+async def _check_code_is_free(session: AsyncSession, code: str, offer: ProjectOffer) -> None:
+    """The project is created with this code later, so it must be free now."""
+    if await project_service.code_taken(session, code, offer_id=offer.id):
+        raise AppError(
+            409,
+            "DUPLICATE_CODE",
+            f"The project code {code} is already used by a project or another offer.",
+            [{"field": "project_code", "issue": "duplicate", "message": "Already used."}],
+        )
+
+
+async def _check_team(session: AsyncSession, ids: list[uuid.UUID]) -> None:
+    if len(await _team_candidates(session, ids)) != len(set(ids)):
+        raise _invalid("team", "unknown_user", "Pick active people who can work on projects.")
+
+
 async def save_offer(
-    session: AsyncSession, actor: User, record_id: uuid.UUID, form: OfferForm, version: int | None
-) -> OfferState:
-    """Create offer / save: the form as a new version (draft)."""
-    record = await get_record(session, record_id)
-    access.require_edit(actor, record)
-    if record.project_id is not None:
-        raise AppError(409, "OFFER_MOVED", "The offer belongs to the project now.")
-    offer, created = await _writable_offer(
-        session, actor, record=record, project=None, version=version
-    )
-    saved = await _add_version(session, actor, offer, source=OfferSource.CREATED, form=form)
-    record_audit(
-        session,
-        actor,
-        "offer.created" if created else "offer.updated",
-        "offer",
-        offer.id,
-        after={"pre_project": record.code, "version": saved.number, "source": "created"},
-    )
-    await _commit(session)
-    return await _state(session, actor, record)
-
-
-async def _store_offer_file(
-    session: AsyncSession,
-    actor: User,
-    offer: ProjectOffer,
-    upload: UploadFile,
-    client: str,
-) -> ProjectOfferVersion:
-    """Keep the file as the offer's next version and read the phases and milestones in it."""
-    stored = await store_upload(upload)
-    data = storage.path_for(stored[1]).read_bytes()
-    found = extract.parse(extract.lines_of(stored[0], data), client=client)
-    return await _add_version(
-        session, actor, offer, source=OfferSource.UPLOADED, file=stored, extraction=found
-    )
-
-
-def _check_file_type(upload: UploadFile) -> None:
-    if PurePath(upload.filename or "").suffix.lower() not in OFFER_EXTENSIONS:
-        raise AppError(415, "UNSUPPORTED_FILE_TYPE", "Upload a PDF or a Word file.")
-
-
-async def upload_to_record(
     session: AsyncSession,
     actor: User,
     record_id: uuid.UUID,
-    upload: UploadFile,
+    data: OfferInput,
     version: int | None,
+    upload: UploadFile | None = None,
 ) -> OfferState:
+    """Save and lock: the completed form, and with `upload` the file it was made from."""
     record = await get_record(session, record_id)
-    access.require_edit(actor, record)
-    if record.project_id is not None:
-        raise AppError(409, "OFFER_MOVED", "The offer belongs to the project now.")
-    _check_file_type(upload)
-    offer, created = await _writable_offer(
-        session, actor, record=record, project=None, version=version
+    access.require_add_offer(actor, record)
+    if upload is not None:
+        _check_file_type(upload)
+    offer = await _writable_offer(session, actor, record=record, version=version)
+    await _check_code_is_free(session, data.project_code, offer)
+    await _check_team(session, data.team)
+    # Stored last: a refused form leaves no file behind.
+    file, found = await _store_offer_file(upload, record.client_name)
+    saved = await _lock_new_version(
+        session,
+        actor,
+        offer,
+        form=OfferForm(client=record.client_name, **data.model_dump()),
+        file=file,
+        extraction=found,
     )
-    saved = await _store_offer_file(session, actor, offer, upload, record.client_name)
     record_audit(
         session,
         actor,
-        "offer.uploaded",
+        "offer.uploaded" if file else "offer.created",
         "offer",
         offer.id,
         after={"pre_project": record.code, "version": saved.number, "file": saved.file_name},
@@ -723,14 +699,60 @@ async def upload_to_record(
     return await _state(session, actor, record)
 
 
+def _check_file_type(upload: UploadFile) -> None:
+    if PurePath(upload.filename or "").suffix.lower() not in OFFER_EXTENSIONS:
+        raise AppError(415, "UNSUPPORTED_FILE_TYPE", "Upload a PDF or a Word file.")
+
+
+async def _store_offer_file(
+    upload: UploadFile | None, client: str
+) -> tuple[tuple[str, str, int] | None, OfferForm | None]:
+    if upload is None:
+        return None, None
+    file = await store_upload(upload)
+    content = storage.path_for(file[1]).read_bytes()
+    return file, extract.parse(extract.lines_of(file[0], content), client=client)
+
+
+async def read_file(
+    session: AsyncSession, actor: User, record_id: uuid.UUID, upload: UploadFile, max_mb: int
+) -> OfferPlan:
+    record = await get_record(session, record_id)
+    access.require_add_offer(actor, record)
+    return await _found_in(upload, max_mb)
+
+
+async def read_project_file(
+    session: AsyncSession, actor: User, project_id: uuid.UUID, upload: UploadFile, max_mb: int
+) -> OfferPlan:
+    project = await project_access.get_project(session, project_id)
+    await project_access.require_upload(session, actor, project)
+    return await _found_in(upload, max_mb)
+
+
+async def _found_in(upload: UploadFile, max_mb: int) -> OfferPlan:
+    """The phases and milestones found in a file, for the form. Nothing is saved."""
+    _check_file_type(upload)
+    data = await upload.read(max_mb * 1024 * 1024 + 1)
+    if len(data) > max_mb * 1024 * 1024:
+        raise AppError(413, "FILE_TOO_LARGE", f"Files can be at most {max_mb} MB.")
+    found = extract.parse(extract.lines_of(upload.filename or "", data))
+    return OfferPlan(
+        phases=found.phases if found else [], milestones=found.milestones if found else []
+    )
+
+
 async def project_offer(session: AsyncSession, user: User, project_id: uuid.UUID) -> OfferState:
-    """The Project Offer area of a delivery project (view, upload / replace)."""
+    """The Project Offer area of a delivery project (view; upload while there is none)."""
     project = await project_access.get_project(session, project_id)
     await project_access.require_view(session, user, project)
-    can_upload = await project_access.can_upload(session, user, project)
     offer = await _offer_of(session, project_id=project.id)
     if offer is None:
-        return OfferState(offer=None, can_edit=can_upload)
+        return OfferState(
+            offer=None,
+            can_add=await project_access.can_upload(session, user, project),
+            missing=project.project_type == ProjectType.EXTERNAL.value,
+        )
     record_audit(
         session,
         user,
@@ -741,30 +763,49 @@ async def project_offer(session: AsyncSession, user: User, project_id: uuid.UUID
         after={"project": project.code},
     )
     await session.commit()
-    return OfferState(
-        offer=await offer_out(session, offer, can_edit=can_upload, can_create=False),
-        can_edit=can_upload,
-    )
+    return OfferState(offer=await offer_out(session, offer), can_add=False, missing=False)
 
 
-async def upload_to_project(
+async def save_project_offer(
     session: AsyncSession,
     actor: User,
     project_id: uuid.UUID,
-    upload: UploadFile,
-    version: int | None,
+    data: ProjectOfferInput,
+    upload: UploadFile | None = None,
 ) -> OfferState:
+    """Save and lock the offer of a project that exists already. The project stays as it is; its
+    name, code, client and team are copied into the offer."""
     project = await project_access.get_project(session, project_id)
     await project_access.require_upload(session, actor, project)
-    _check_file_type(upload)
-    offer, created = await _writable_offer(
-        session, actor, record=None, project=project, version=version
+    if upload is not None:
+        _check_file_type(upload)
+    offer = await _writable_offer(session, actor, project=project, version=None)
+    client = (
+        await session.get(Organisation, project.client_organisation_id)
+        if project.client_organisation_id
+        else None
     )
-    saved = await _store_offer_file(session, actor, offer, upload, "")
+    client_name = client.name if client else ""
+    team = await session.scalars(
+        select(ProjectMember.user_id)
+        .join(User, User.id == ProjectMember.user_id)
+        .where(ProjectMember.project_id == project.id, works_on_tasks_condition())
+        .order_by(User.name, User.email)
+        .limit(MAX_TEAM)
+    )
+    form = OfferForm(
+        client=client_name,
+        project_name=project.name,
+        project_code=project.code,
+        team=list(team),
+        **data.model_dump(),
+    )
+    file, found = await _store_offer_file(upload, client_name)
+    saved = await _lock_new_version(session, actor, offer, form=form, file=file, extraction=found)
     record_audit(
         session,
         actor,
-        "offer.uploaded",
+        "offer.uploaded" if file else "offer.created",
         "offer",
         offer.id,
         project_id=project.id,
@@ -774,34 +815,75 @@ async def upload_to_project(
     return await project_offer(session, actor, project.id)
 
 
-async def change_status(
-    session: AsyncSession, actor: User, record_id: uuid.UUID, version: int, status: OfferStatus
-) -> OfferState:
-    """Draft → Sent → Accepted or Declined."""
-    record = await get_record(session, record_id)
-    access.require_edit(actor, record)
-    offer = await _offer_of(session, pre_project_id=record.id)
-    if offer is None:
-        raise _offer_not_found()
-    if version != offer.version:
-        raise _conflict()
-    current = OfferStatus(offer.status)
-    if status not in NEXT_STATUS[current] or offer.current_version < 1:
-        raise AppError(
-            409, "OFFER_STATUS", f"An offer that is {current.value} cannot become {status.value}."
-        )
-    offer.status = status.value
+async def _step(
+    session: AsyncSession,
+    actor: User,
+    record: PreProject,
+    offer: ProjectOffer,
+    status: OfferStatus,
+    recipients: list[uuid.UUID | None],
+    **params: str,
+) -> None:
+    """Move the offer to its next status: audit log and notifications (not committed)."""
+    before, offer.status = offer.status, status.value
     record_audit(
         session,
         actor,
         "offer.status_changed",
         "offer",
         offer.id,
-        before={"status": current.value},
-        after={"status": status.value},
+        before={"status": before},
+        after={"status": status.value} | params,
     )
+    # Linked to the Pre-Project and without a project: the Account Manager of a Pre-Project does
+    # not always follow the client's projects, and would then never see the notification.
+    await notify(
+        session,
+        actor,
+        f"offer.{status.value}",
+        entity_type="pre_project",
+        entity_id=record.id,
+        project_id=None,
+        params={"code": record.code, "client": record.client_name} | params,
+        recipients=[(i, NOTIFICATION_SETTING) for i in recipients if i is not None],
+    )
+
+
+async def send_offer(
+    session: AsyncSession, actor: User, record_id: uuid.UUID, version: int
+) -> OfferState:
+    """Locked → sent: from now on the PM sees the offer."""
+    record = await get_record(session, record_id)
+    access.require_add_offer(actor, record)
+    offer = await _offer_of(session, pre_project_id=record.id, lock=True)
+    if offer is None:
+        raise _offer_not_found()
+    if offer.status != OfferStatus.LOCKED.value:
+        raise AppError(409, "OFFER_STATUS", "The offer was already sent.")
+    if version != offer.version:
+        raise _conflict()
+    if record.project_manager_id is None:
+        raise AppError(
+            409, "NO_PROJECT_MANAGER", "A Manager has to assign a Project Manager first."
+        )
+    await _step(session, actor, record, offer, OfferStatus.SENT, [record.project_manager_id])
     await _commit(session)
     return await _state(session, actor, record)
+
+
+async def _sent_offer(
+    session: AsyncSession, actor: User, record: PreProject, version: int
+) -> ProjectOffer:
+    """The offer the PM accepts, its row held so that a second click waits."""
+    access.require_accept_offer(actor, record)
+    offer = await _offer_of(session, pre_project_id=record.id, lock=True)
+    if offer is not None and offer.status == OfferStatus.ACCEPTED.value:
+        raise AppError(409, "ALREADY_CREATED", "The project was already created from this offer.")
+    if offer is None or offer.status != OfferStatus.SENT.value:
+        raise AppError(409, "OFFER_NOT_SENT", "There is no offer to accept.")
+    if version != offer.version:
+        raise _conflict()
+    return offer
 
 
 async def get_version(
@@ -811,7 +893,7 @@ async def get_version(
     offer = await session.get(ProjectOffer, offer_id)
     if offer is None:
         raise _offer_not_found()
-    record, project = await authorize_offer(session, user, offer, write=False)
+    record, project = await authorize_offer(session, user, offer)
     version = await session.scalar(
         select(ProjectOfferVersion).where(
             ProjectOfferVersion.offer_id == offer.id, ProjectOfferVersion.number == number
@@ -833,114 +915,99 @@ async def get_version(
 
 
 async def authorize_offer(
-    session: AsyncSession, user: User, offer: ProjectOffer, *, write: bool
+    session: AsyncSession, user: User, offer: ProjectOffer
 ) -> tuple[PreProject | None, Project | None]:
-    """Who may read or change an offer: while it sits on a Pre-Project, that record's rules; once
-    there is a delivery project, the project's (Manager, its lead PM, the client's AM)."""
+    """Who may read an offer: while it sits on a Pre-Project, that record's rules (the PM once it
+    was sent); once there is a delivery project, the project's (Manager, its lead PM, the client's
+    AM), and still the Account Manager of the Pre-Project."""
     record = await session.get(PreProject, offer.pre_project_id) if offer.pre_project_id else None
     if offer.project_id is not None:
         project = await project_access.get_project(session, offer.project_id)
-        if write:
-            await project_access.require_upload(session, user, project)
-        else:
+        if not (record and is_account_manager(user) and access.can_view(user, record)):
             await project_access.require_view(session, user, project)
         return record, project
     assert record is not None
-    if write:
-        access.require_edit(user, record)
-    else:
-        access.require_view(user, record)
+    access.require_view(user, record)
+    if _hidden_from(user, offer.status):
+        raise access.forbidden()
     return record, None
 
 
-# --- create the project from an accepted offer ------------------------------------------------
+# --- the PM accepts: the project is created -----------------------------------------------------
+
+# Between saving an offer and accepting it someone in it can be deactivated. The offer is locked, so
+# the message says what to do instead.
+_OUTDATED = (
+    "The project cannot be created from this offer: a team member or the client is no longer "
+    "active. An Administrator has to activate them again."
+)
 
 
-async def _accepted_offer(session: AsyncSession, actor: User, record: PreProject) -> ProjectOffer:
-    if not access.can_create_project(actor, record):
-        raise access.forbidden()
-    offer = await _offer_of(session, pre_project_id=record.id)
-    if offer is None or offer.status != OfferStatus.ACCEPTED.value:
-        raise AppError(409, "OFFER_NOT_ACCEPTED", "The offer must be accepted first.")
-    if record.project_id is not None:
-        raise AppError(409, "ALREADY_CREATED", "The project was already created from this offer.")
-    return offer
-
-
-async def project_preview(
-    session: AsyncSession, actor: User, record_id: uuid.UUID
-) -> ProjectFromOffer:
-    """The editable preview: what the project would get, from the form or from the file."""
-    record = await get_record(session, record_id)
-    offer = await _accepted_offer(session, actor, record)
-    newest = (await _versions(session, offer))[0]
-    source = newest.form or newest.extraction
-    plan = OfferForm.model_validate(source) if source else None
-    phases = plan.phases if plan else []
-    milestone_list = plan.milestones if plan else []
-    days = [d for p in phases for d in (p.start_date, p.end_date)]
-    days += [m.due_date for m in milestone_list]
-    return ProjectFromOffer(
-        offer_version=offer.version,
-        code="",
-        name=record.client_name,
-        description=record.problem_statement,
-        start_date=min(days) if days else None,
-        target_end_date=max(days) if days else None,
-        client_organisation_id=record.client_organisation_id,
-        phases=phases,
-        milestones=milestone_list,
-    )
-
-
-async def create_project_from_offer(
-    session: AsyncSession,
-    actor: User,
-    record_id: uuid.UUID,
-    data: ProjectFromOffer,
-    settings: Settings,
-) -> ProjectFromOfferOut:
-    """One transaction: the project with its phases and milestones, the offer and the link both
-    ways. When anything fails nothing is left behind."""
-    record = await get_record(session, record_id)
-    offer = await _accepted_offer(session, actor, record)
-    if data.offer_version != offer.version:
-        raise _conflict()
-    # A Pre-Project is a client deal: the project is an external one for that client. An existing
-    # client of the same name is reused; otherwise the client is made together with the project.
-    organisation_id = data.client_organisation_id or record.client_organisation_id
-    if organisation_id is None:
-        organisation_id = await session.scalar(
-            select(Organisation.id)
-            .where(
-                func.lower(Organisation.name) == record.client_name.strip().lower(),
-                Organisation.type == OrganisationType.CLIENT.value,
-            )
-            .order_by(Organisation.created_at, Organisation.id)  # the oldest, always the same
-            .limit(1)
+async def _client_of(session: AsyncSession, actor: User, record: PreProject) -> uuid.UUID:
+    """A Pre-Project is a client deal. An existing client of the same name is reused; otherwise
+    the client is made together with the project and gets the record's Account Manager, who could
+    not open the new project otherwise."""
+    if record.client_organisation_id is not None:
+        return record.client_organisation_id
+    existing = await session.scalar(
+        select(Organisation.id)
+        .where(
+            func.lower(Organisation.name) == record.client_name.strip().lower(),
+            Organisation.type == OrganisationType.CLIENT.value,
         )
+        .order_by(Organisation.created_at, Organisation.id)  # the oldest, always the same
+        .limit(1)
+    )
+    if existing is not None:
+        return existing
+    followers = await session.scalars(
+        select(User.id).where(
+            User.id == record.account_manager_id,
+            User.is_active.is_(True),
+            account_manager_condition(),
+        )
+    )
+    made = await organisations.insert_organisation(
+        session,
+        actor,
+        OrganisationCreate(name=record.client_name, account_manager_ids=list(followers)),
+    )
+    return made.id
+
+
+async def accept_offer(
+    session: AsyncSession, actor: User, record_id: uuid.UUID, version: int, settings: Settings
+) -> ProjectFromOfferOut:
+    """The PM accepts: the project with its client, dates, phases, milestones and team is made from
+    the offer in one transaction. When any part fails nothing is created and the offer stays
+    unaccepted. The row lock in `_sent_offer` makes a second click wait and then get a 409."""
+    record = await get_record(session, record_id)
+    offer = await _sent_offer(session, actor, record, version)
+    form = OfferForm.model_validate((await _versions(session, offer))[0].form)
+    assert form.project_name and form.project_code  # only complete offers can be sent
+    days = [d for p in form.phases for d in (p.start_date, p.end_date)]
+    days += [m.due_date for m in form.milestones]
+    team = [i for i in form.team if i != actor.id]
     try:
         project, _ = await project_service.create_project(
             session,
-            actor,
+            actor,  # leads the project
             ProjectCreate(
-                code=data.code,
-                name=data.name,
-                description=data.description,
-                start_date=data.start_date,
-                target_end_date=data.target_end_date,
+                code=form.project_code,
+                name=form.project_name,
+                description=record.problem_statement,
+                start_date=min(days),
+                target_end_date=max(days),
                 type=ProjectType.EXTERNAL,
-                client_organisation_id=organisation_id,
-                new_client=(
-                    None if organisation_id else NewClientIn(name=record.client_name, contact=None)
-                ),
+                client_organisation_id=await _client_of(session, actor, record),
+                members=[MemberIn(user_id=i, project_role=ProjectRole.DEVELOPER) for i in team],
             ),
             settings,
             commit=False,
+            offer_id=offer.id,
         )
-        record.client_organisation_id = project.client_organisation_id
         phase_ids: dict[str, uuid.UUID] = {}
-        for phase in data.phases:
+        for phase in form.phases:
             created = await milestones.create_phase(
                 session,
                 actor,
@@ -949,7 +1016,7 @@ async def create_project_from_offer(
                 commit=False,
             )
             phase_ids[phase.name.lower()] = created.id
-        for ms in data.milestones:
+        for ms in form.milestones:
             await milestones.create_milestone(
                 session,
                 actor,
@@ -962,8 +1029,26 @@ async def create_project_from_offer(
                 ),
                 commit=False,
             )
-        offer.project_id = project.id  # the offer moves to the project; the Pre-Project link stays
+        record.client_organisation_id = project.client_organisation_id
         record.project_id = project.id
+        offer.project_id = project.id  # the offer moves to the project; the Pre-Project link stays
+        await _step(
+            session,
+            actor,
+            record,
+            offer,
+            OfferStatus.ACCEPTED,
+            [record.account_manager_id, *await managers(session)],
+            project=project.code,
+            name=project.name,
+        )
+        out = ProjectFromOfferOut(
+            project_id=project.id,
+            code=project.code,
+            phases=len(form.phases),
+            milestones=len(form.milestones),
+            team=len(team),
+        )
         record_audit(
             session,
             actor,
@@ -971,26 +1056,16 @@ async def create_project_from_offer(
             "offer",
             offer.id,
             project_id=project.id,
-            after={
-                "pre_project": record.code,
-                "project": project.code,
-                "phases": len(data.phases),
-                "milestones": len(data.milestones),
-            },
+            after={"pre_project": record.code, "project": out.code}
+            | out.model_dump(include={"phases", "milestones", "team"}),
         )
-        created_id, created_code = project.id, project.code  # read before the commit expires them
         await session.commit()
-    except ValidationError as error:  # a code or date the project itself refuses
+    except (AppError, ValidationError) as error:
         await session.rollback()
-        raise _invalid(
-            "code", "invalid", "The project data is not valid: check code and dates."
-        ) from error
+        if isinstance(error, AppError) and error.code != "VALIDATION_ERROR":
+            raise
+        raise AppError(409, "OFFER_OUTDATED", _OUTDATED) from error
     except BaseException:
         await session.rollback()
         raise
-    return ProjectFromOfferOut(
-        project_id=created_id,
-        code=created_code,
-        phases=len(data.phases),
-        milestones=len(data.milestones),
-    )
+    return out

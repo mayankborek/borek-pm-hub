@@ -2,8 +2,10 @@
 
 A report is generated from the project's data for a type and a reporting period, kept as a
 snapshot (`content`) so it never changes after it was shared, previewed, downloaded as PDF and
-shared inside the app with the Account Manager, the client portal and/or the Managers. Separate
-from the hand-written status reports (app/reporting)."""
+shared inside the app with the Account Manager, the client portal and/or the Managers. Client
+contacts make their own reports too (`from_client`) and send them to the Project Manager, the
+Account Manager and/or the Managers. Separate from the hand-written status reports
+(app/reporting)."""
 
 import uuid
 from datetime import date, datetime
@@ -11,6 +13,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -44,6 +47,7 @@ class PeriodKind(StrEnum):
 
 
 class Audience(StrEnum):
+    PROJECT_MANAGER = "project_manager"  # only for reports a client made
     ACCOUNT_MANAGER = "account_manager"
     CLIENT = "client"
     MANAGER = "manager"
@@ -61,7 +65,8 @@ class ProjectReport(IdMixin, TimestampMixin, Base):
         CheckConstraint("(period_start IS NULL) = (period_end IS NULL)", name="period_pair"),
         CheckConstraint("period_end IS NULL OR period_end >= period_start", name="period_order"),
         CheckConstraint(
-            "shared_with <@ ARRAY['account_manager', 'client', 'manager']::varchar[]",
+            "shared_with <@ "
+            "ARRAY['account_manager', 'client', 'manager', 'project_manager']::varchar[]",
             name="shared_with",
         ),
         Index("ix_project_reports_project_id_created_at", "project_id", "created_at"),
@@ -79,12 +84,20 @@ class ProjectReport(IdMixin, TimestampMixin, Base):
     filters: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
+    # Written by AI (kind other): {"prompt": ..., "client_data": true when only data the client may
+    # see was used}. Null for every other report.
+    ai: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # The figures and tables as generated (see schemas.ReportContent). Never recomputed.
     content: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     prepared_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
+    # Made by a client contact in the portal: only from data the client may see, and private to
+    # that person until they send it (then its audiences read it, nobody else at Borek does).
+    from_client: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     shared_with: Mapped[list[str]] = mapped_column(
         ARRAY(String(20)), nullable=False, default=list, server_default=text("'{}'")
     )

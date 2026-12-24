@@ -8,6 +8,7 @@ change what the next user sees, and the whole matrix stays fast.
 """
 
 import io
+import json
 import uuid
 import zipfile
 from collections.abc import AsyncIterator, Iterator
@@ -19,6 +20,7 @@ from typing import Any
 import httpx
 import pytest
 import pytest_asyncio
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -89,8 +91,9 @@ LIST_USERS = PROJECT_PEOPLE | ACCOUNT_MANAGERS
 # Pre-Projects (CR 1): the record of the matrix has `pm_lead` as its PM and `am_own` as its AM.
 PRE_PROJECT_TAB = {"admin", "manager"} | PMS | ACCOUNT_MANAGERS
 PRE_PROJECT_READERS = {"admin", "manager", "pm_lead", "am_own"}
-PRE_PROJECT_EDITORS = {"manager", "pm_lead"}
-OFFER_ON_PROJECT = {"manager", "pm_lead", "am_own"}  # view; the upload is the first two
+PRE_PROJECT_EDITORS = {"manager", "pm_lead"}  # documents
+OFFER_ADDERS = {"manager", "am_own"}  # add an offer and send it; the PM accepts it
+OFFER_ON_PROJECT = {"manager", "pm_lead", "am_own"}  # view
 
 # No role rule to test: open to everyone, or to anyone signed in.
 NO_ROLE_RULE = {
@@ -141,6 +144,7 @@ class Case:
     expected: dict[str, str]
     body: dict[str, Any] | None = None
     files: dict[str, Any] | None = None
+    data: dict[str, Any] | None = None  # form fields sent with the files
     params: dict[str, Any] = field(default_factory=dict)
 
 
@@ -157,12 +161,20 @@ def cases(w: World) -> list[Case]:
     txt = {"file": ("a.txt", b"hello", "text/plain")}
     entry = {"kind": "spend", "amount": "1", "entry_date": "2026-11-06", "description": "x"}
     p = "/projects/{project_id}"
+    own = "/client/projects/{project_id}/own-reports"
     t = "/tasks/{task_id}"
     pp = "/pre-projects"
     record = f"{pp}/{{record_id}}"
-    plan = {"client": "Matrix client", "phases": [], "milestones": []}
+    plan = {
+        "project_name": "From offer",
+        "project_code": "PPX",
+        "team": [v["dev_other"]],
+        "phases": [{"name": "Build", "start_date": "2027-01-04", "end_date": "2027-02-26"}],
+        "milestones": [{"title": "Go-live", "due_date": "2027-02-26"}],
+    }
+    project_plan = {k: plan[k] for k in ("phases", "milestones")}
     docx = {"file": ("offer.docx", _docx(), "application/octet-stream")}
-    create = {"offer_version": 1, "code": "PPX", "name": "From offer"}
+    step = {"version": 999}
     return [
         # projects
         Case("GET", "/projects", everywhere(LIST_USERS)),
@@ -356,6 +368,41 @@ def cases(w: World) -> list[Case]:
         Case(
             "GET",
             "/client/projects/{project_id}/shared-reports/{generated_report_id}/pdf",
+            everywhere({"client"}),
+        ),
+        Case("GET", "/client/projects/{project_id}/report-options", everywhere({"client"})),
+        Case("GET", own, everywhere({"client"})),
+        Case(
+            "POST",
+            own,
+            everywhere({"client"}),
+            {"kind": "project_status"},
+        ),
+        Case(
+            "GET",
+            f"{own}/{{own_report_id}}",
+            everywhere({"client"}),
+        ),
+        Case(
+            "PUT",
+            f"{own}/{{own_report_id}}",
+            everywhere({"client"}),
+            {"version": 999, "kind": "project_status"},
+        ),
+        Case(
+            "POST",
+            f"{own}/{{own_report_id}}/share",
+            everywhere({"client"}),
+            {"version": 999, "audiences": []},
+        ),
+        Case(
+            "GET",
+            f"{own}/{{own_report_id}}/pdf",
+            everywhere({"client"}),
+        ),
+        Case(
+            "DELETE",
+            f"{own}/{{own_report_id}}",
             everywhere({"client"}),
         ),
         Case("GET", "/client/projects/{project_id}/change-requests", everywhere({"client"})),
@@ -604,6 +651,7 @@ def cases(w: World) -> list[Case]:
             inside_project(REPORTERS),
             {"kind": "project_status", "period_kind": "overall"},
         ),
+        Case("GET", f"{p}/reports/options", inside_project(REPORTERS)),
         Case("GET", f"{p}/reports/{{generated_report_id}}", inside_project(REPORTERS)),
         Case(
             "PUT",
@@ -741,8 +789,8 @@ def cases(w: World) -> list[Case]:
         Case(
             "PATCH",
             record,
-            everywhere(PRE_PROJECT_EDITORS),
-            {"version": 999, "status": "Qualified"},
+            everywhere({"manager"}),
+            {"version": 999, "project_manager_id": None},
         ),
         Case("GET", f"{record}/documents", everywhere(PRE_PROJECT_READERS)),
         Case(
@@ -754,16 +802,17 @@ def cases(w: World) -> list[Case]:
         # the stored file is not on disk in the matrix (FILE_MISSING counts as passed)
         Case("GET", f"{record}/documents/{{document_id}}/file", everywhere(PRE_PROJECT_READERS)),
         Case("GET", f"{record}/offer", everywhere(PRE_PROJECT_READERS)),
-        Case("PUT", f"{record}/offer", everywhere(PRE_PROJECT_EDITORS), {"form": plan}),
-        Case("POST", f"{record}/offer/upload", everywhere(PRE_PROJECT_EDITORS), files=docx),
+        Case("PUT", f"{record}/offer", everywhere(OFFER_ADDERS), {"form": plan}),
+        Case("POST", f"{record}/offer/read-file", everywhere(OFFER_ADDERS), files=docx),
         Case(
             "POST",
-            f"{record}/offer/status",
-            everywhere(PRE_PROJECT_EDITORS),
-            {"version": 999, "status": "sent"},
+            f"{record}/offer/upload",
+            everywhere(OFFER_ADDERS),
+            files=docx,
+            data={"form": json.dumps(plan)},
         ),
-        Case("GET", f"{record}/create-project", everywhere({"pm_lead"})),
-        Case("POST", f"{record}/create-project", everywhere({"pm_lead"}), create),
+        Case("POST", f"{record}/offer/send", everywhere(OFFER_ADDERS), step),
+        Case("POST", f"{record}/offer/accept", everywhere({"pm_lead"}), step),
         Case(
             "GET",
             "/offers/{offer_id}/versions/{file_number}/file",
@@ -775,7 +824,15 @@ def cases(w: World) -> list[Case]:
             everywhere(PRE_PROJECT_READERS),
         ),
         Case("GET", f"{p}/offer", everywhere(OFFER_ON_PROJECT)),
-        Case("POST", f"{p}/offer/upload", everywhere(LEADS), files=docx),
+        Case("PUT", f"{p}/offer", everywhere(OFFER_ADDERS), {"form": project_plan}),
+        Case("POST", f"{p}/offer/read-file", everywhere(OFFER_ADDERS), files=docx),
+        Case(
+            "POST",
+            f"{p}/offer/upload",
+            everywhere(OFFER_ADDERS),
+            files=docx,
+            data={"form": json.dumps(project_plan)},
+        ),
     ]
 
 
@@ -998,7 +1055,16 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
             prepared_by=ids["pm_lead"],
             shared_with=["account_manager", "client"],
         )
-        s.add(generated)
+        own_report = ProjectReport(
+            project_id=project.id,
+            kind="project_status",
+            title="Client report",
+            period_kind="overall",
+            generated_at=datetime.now(UTC),
+            prepared_by=ids["client"],
+            from_client=True,
+        )
+        s.add_all([generated, own_report])
         pre_project = PreProject(
             code="PP-0001",
             client_name="Matrix client",
@@ -1035,6 +1101,7 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
             "reservation_id": reservation.id,
             "sprint_id": sprint.id,
             "generated_report_id": generated.id,
+            "own_report_id": own_report.id,
             "record_id": pre_project.id,
             "document_id": document.id,
             "second_task_id": second.id,
@@ -1101,6 +1168,7 @@ def _route_of(path: str) -> str:
     return (
         path.replace("{draft_id}", "{report_id}")
         .replace("{generated_report_id}", "{report_id}")
+        .replace("{own_report_id}", "{report_id}")
         .replace("{member_id}", "{user_id}")
         .replace("{cr_attachment_id}", "{attachment_id}")
         .replace("{risk_id}", "{item_id}")
@@ -1166,7 +1234,12 @@ async def test_every_kind_of_user_gets_the_expected_answer_on_every_route(
             try:
                 if case.files:
                     response = await http.request(
-                        case.method, path, headers=headers, files=case.files, params=case.params
+                        case.method,
+                        path,
+                        headers=headers,
+                        files=case.files,
+                        data=case.data,
+                        params=case.params,
                     )
                 else:
                     response = await http.request(
@@ -1197,24 +1270,34 @@ async def test_every_kind_of_user_gets_the_expected_answer_on_every_route(
         await holder.session.close()
         assert cr_file.status_code == 201, cr_file.text
         world.values["cr_attachment_id"] = cr_file.json()["id"]
-        # An offer with a file (version 1) and one made with the form (version 2).
-        holder.session = _session_on(world.connection)
-        offer_file = await http.post(
-            f"{API}/pre-projects/{world.values['record_id']}/offer/upload",
-            headers={HEADER: world.values["pm_lead"]},
+        # An offer with a file (version 1) and one made with the form (version 2), sent to the PM.
+        record = f"{API}/pre-projects/{world.values['record_id']}/offer"
+        plan = next(c.body for c in cases(world) if c.method == "PUT" and c.path.endswith("/offer"))
+        assert plan is not None
+
+        async def offer_step(method: str, tail: str, actor: str, **kwargs: Any) -> dict[str, Any]:
+            holder.session = _session_on(world.connection)
+            headers = {HEADER: world.values[actor]}
+            response = await http.request(method, record + tail, headers=headers, **kwargs)
+            await holder.session.close()
+            assert response.status_code in (200, 201), response.text
+            return response.json()["offer"]
+
+        offer = await offer_step(
+            "POST",
+            "/upload",
+            "am_own",
             files={"file": ("offer.docx", _docx(), "application/octet-stream")},
+            data={"form": json.dumps(plan["form"])},
         )
-        await holder.session.close()
-        assert offer_file.status_code == 201, offer_file.text
-        offer = offer_file.json()["offer"]
-        holder.session = _session_on(world.connection)
-        offer_form = await http.put(
-            f"{API}/pre-projects/{world.values['record_id']}/offer",
-            headers={HEADER: world.values["pm_lead"]},
-            json={"form": {"client": "Matrix client"}, "version": offer["version"]},
+        offer = await offer_step("POST", "/send", "am_own", json={"version": offer["version"]})
+        # Only an offer from before the lock takes a second version.
+        await world.connection.execute(
+            text("UPDATE project_offers SET status = 'incomplete', version = version + 1")
         )
-        await holder.session.close()
-        assert offer_form.status_code == 200, offer_form.text
+        offer["version"] += 1
+        offer = await offer_step("PUT", "", "am_own", json=plan | {"version": offer["version"]})
+        await offer_step("POST", "/send", "am_own", json={"version": offer["version"]})
         world.values["offer_id"] = offer["id"]
         world.values["file_number"] = "1"
         world.values["pdf_number"] = "2"

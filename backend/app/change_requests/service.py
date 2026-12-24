@@ -43,6 +43,7 @@ from app.notifications import events as notifications
 from app.organisations.schemas import PersonBrief
 from app.projects.membership import overview_project_ids
 from app.projects.models import Project
+from app.projects.scope import move_end
 from app.tasks.details import content_type_for, store_upload
 from app.tasks.models import Task, WorkflowStatus
 from app.users.models import User
@@ -443,6 +444,9 @@ async def decide(
             milestone.original_due_date = milestone.due_date
         old_due = milestone.due_date
         milestone.due_date = request.requested_date
+        end = await move_end(session, project_id, request.requested_date)
+        if end:
+            moved |= end
         await notifications.milestone_changed(
             session,
             actor,

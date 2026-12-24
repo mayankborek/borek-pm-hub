@@ -4,14 +4,18 @@ import { ApiError } from '@/shared/api/client';
 import { useToast } from '@/shared/ui/Toast';
 import { HEALTH_LABEL } from './labels';
 import { downloadReportPdf, downloadSharedReportPdf, useClientReport, useClientSharedReport, useClientSharedReports, type SharedReportDetail } from './reportsApi';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { paths } from '@/app/routes';
+import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { usePortalPaths } from './portalPaths';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { longDate, paddedDate, pct } from './format';
 import { Icon } from './icons';
 import { useProjectContext } from './ClientProjectLayout';
 import { EmptyCard } from './ui';
-import { ReportSections } from '@/features/reports/ReportSections';
+import { ReportSections, WrittenSections } from '@/features/reports/ReportSections';
+import { KIND_LABEL as REPORT_LABEL, ReportDialog, ReportPreview, periodText } from '@/features/reports/ProjectReportsPages';
+import { useReportOptions, useStaffReports, type ReportKind } from '@/features/reports/reportsStaffApi';
 import './clientScreens.css';
 
 const backIcon = (
@@ -20,37 +24,106 @@ const backIcon = (
   </svg>
 );
 
+/** One line of the report library: a report the client made, or one the project team shared with them. */
+interface LibraryRow {
+  id: string;
+  title: string;
+  kind: ReportKind;
+  period: string;
+  by: string;
+  created: string | null;
+  draft: boolean;
+  to: string;
+}
+
+/** Reports tab: the client's own reports with the ones the team shared, then the published status reports. */
 export function ClientReportsPage() {
   const pp = usePortalPaths();
-  const isClient = useAuth().user?.role === 'client';
   const toast = useToast();
+  const navigate = useNavigate();
   const { project } = useProjectContext();
   const { t, lang } = usePrefs();
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'all' | 'draft' | 'shared'>('all');
+  const [generating, setGenerating] = useState(false);
+  const own = useStaffReports(project.id, 'client');
   const sharedList = useClientSharedReports(project.id);
 
+  if (own.isError || sharedList.isError) return <ErrorState title="We couldn’t load the reports" onRetry={() => { void own.refetch(); void sharedList.refetch(); }} />;
+  if (!own.data || !sharedList.data) return <LoadingState title="Loading reports" />;
+
+  const rows: LibraryRow[] = [
+    ...own.data.items.map((r) => ({
+      id: r.id, title: r.title, kind: r.kind, period: periodText(r, t('Overall')), by: r.prepared_by.name,
+      created: r.created_at, draft: r.shared_with.length === 0, to: paths.clientOwnReport(project.id, r.id),
+    })),
+    ...sharedList.data.items.map((r) => ({
+      id: r.id, title: r.title, kind: r.kind, period: periodText(r, t('Overall')), by: r.prepared_by,
+      created: r.shared_at, draft: false, to: pp.report(project.id, r.id),
+    })),
+  ].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''));
   const q = search.trim().toLowerCase();
-  const shown = project.reports.filter((r) => !q || r.title.toLowerCase().includes(q));
-  const shared = (sharedList.data?.items ?? []).filter((r) => !q || r.title.toLowerCase().includes(q));
-  const total = project.reports.length + (sharedList.data?.total ?? 0);
+  const shown = rows.filter((r) => (filter === 'all' || r.draft === (filter === 'draft')) && (!q || `${r.title} ${t(REPORT_LABEL[r.kind])}`.toLowerCase().includes(q)));
+  const published = project.reports.filter((r) => !q || r.title.toLowerCase().includes(q));
+  const drafts = rows.filter((r) => r.draft).length;
+  const tabs = [['all', 'All reports', rows.length], ['draft', 'Drafts', drafts], ['shared', 'Shared', rows.length - drafts]] as const;
 
   return (
     <>
-      <section className="cx-rh">
-        <h1>{t('Reports')}</h1>
-        <p>{t('View reports shared with you by your Project Manager.')}</p>
+      <section className="rep" aria-label={t('Reports')} style={{ marginTop: 20 }}>
+        <div className="rep-head">
+          <div>
+            <h2>{t('Reports')}</h2>
+            <p>{t('Create, review and share project updates in one place.')}</p>
+          </div>
+          <button type="button" className="btn" onClick={() => setGenerating(true)}>+ {t('Generate report')}</button>
+        </div>
+
+        <div className="req-filters rep-filters" role="tablist" aria-label={t('Filter reports')}>
+          {tabs.map(([f, label, n]) => (
+            <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'req-on' : undefined} onClick={() => setFilter(f)}>
+              {t(label)} <span>{n}</span>
+            </button>
+          ))}
+          <input className="input rep-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search reports…')} aria-label={t('Search reports')} />
+        </div>
+
+        {shown.length === 0 ? (
+          <EmptyState
+            title={rows.length === 0 ? 'No reports yet' : 'No reports match'}
+            text={rows.length === 0 ? 'Generate a report and send it to your project team.' : 'Try another filter or search.'}
+          />
+        ) : (
+          <div className="rep-lib">
+            <div className="rep-libh"><b>{t('Report library')}</b><span>{project.name}</span></div>
+            <div className="rep-cols"><span>{t('Report')}</span><span>{t('Reporting period')}</span><span>{t('Created')}</span><span>{t('Status')}</span><span /></div>
+            {shown.map((r) => (
+              <div className="rep-row" key={r.id}>
+                <div className="rep-name">
+                  <span className="rep-ico" aria-hidden="true">▤</span>
+                  <div>
+                    <div className="rep-ttl">{r.title}</div>
+                    <div className="rep-sub">{t(REPORT_LABEL[r.kind])} · {t('Created by {name}', { name: r.by })}</div>
+                  </div>
+                </div>
+                <span>{r.period}</span>
+                <span>{r.created ? paddedDate(lang, r.created.slice(0, 10)) : '–'}</span>
+                <span><span className={r.draft ? 'rep-draft' : 'rep-draft rep-shared'}><i />{t(r.draft ? 'Draft' : 'Shared')}</span></span>
+                <Link className="rep-open" to={r.to}>{t('Open report')} →</Link>
+              </div>
+            ))}
+            <div className="rep-libf">
+              <span>{t(shown.length === 1 ? '1 report' : '{n} reports', { n: shown.length })}</span>
+              <span>{t('Only you see a draft until you send it.')}</span>
+            </div>
+          </div>
+        )}
+        {generating && <ReportDialog projectId={project.id} projectName={project.name} side="client" onClose={() => setGenerating(false)} onCreated={(r) => navigate(paths.clientOwnReport(project.id, r.id))} />}
       </section>
-      <div className="cx-rf">
-        <span className="cx-rchip">{t('All reports')} <span>{total}</span></span>
-        <label className="cx-search">
-          <Icon name="search" className="cx-ico cx-14" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search reports…')} aria-label={t('Search reports')} />
-        </label>
-      </div>
-      {!total && !sharedList.isPending && <EmptyCard />}
+
       {!!project.reports.length && (
-        <section className="cx-card cx-lib" aria-label={t('Report library')}>
-          <div className="cx-lhd"><b>{t('Report library')}</b><span>{project.name}</span></div>
+        <section className="cx-card cx-lib" aria-label={t('Published status reports')} style={{ marginTop: 32 }}>
+          <div className="cx-lhd"><b>{t('Published status reports')}</b><span>{project.name}</span></div>
           <div className="cx-cols">
             <span>{t('Report')}</span>
             <span>{t('Report date')}</span>
@@ -58,7 +131,7 @@ export function ClientReportsPage() {
             <span>{t('Status')}</span>
             <span />
           </div>
-          {shown.map((r) => (
+          {published.map((r) => (
             <div className="cx-rr" key={r.id}>
               <div className="cx-nm2">
                 <span className="cx-ib"><Icon name="file" className="cx-ico cx-18" /></span>
@@ -70,57 +143,29 @@ export function ClientReportsPage() {
               <div className="cx-d">{paddedDate(lang, r.reportDate)}</div>
               <div className="cx-d">{paddedDate(lang, r.publishedAt.slice(0, 10))}</div>
               <div><span className="cx-st"><i />{t('Published')}</span></div>
-              <button type="button" className="cx-btn cx-dl" onClick={() => {
-                if (!isClient) return window.print();
-                downloadReportPdf(project.id, r.id, r.reportDate).catch(() => toast.error(t('The report could not be downloaded.')));
-              }}>
+              <button type="button" className="cx-btn cx-dl" onClick={() => downloadReportPdf(project.id, r.id, r.reportDate).catch(() => toast.error(t('The report could not be downloaded.')))}>
                 <Icon name="download" className="cx-ico cx-14" /> {t('Download')}
               </button>
             </div>
           ))}
-          <div className="cx-cnt">{t('{n} reports', { n: shown.length })}</div>
-        </section>
-      )}
-      {!!shared.length && (
-        <section className="cx-card cx-lib" aria-label={t('Shared reports')} style={{ marginTop: 16 }}>
-          <div className="cx-lhd"><b>{t('Shared reports')}</b><span>{project.name}</span></div>
-          <div className="cx-cols">
-            <span>{t('Report')}</span>
-            <span>{t('Period')}</span>
-            <span>{t('Shared')}</span>
-            <span>{t('Prepared by')}</span>
-            <span />
-          </div>
-          {shared.map((r) => (
-            <div className="cx-rr" key={r.id}>
-              <div className="cx-nm2">
-                <span className="cx-ib"><Icon name="file" className="cx-ico cx-18" /></span>
-                <div>
-                  <div className="cx-t"><Link to={pp.report(project.id, r.id)}>{r.title}</Link></div>
-                  <div className="cx-s">{t(KIND_LABEL[r.kind])}</div>
-                </div>
-              </div>
-              <div className="cx-d">{periodLabel(lang, r, t('Overall'))}</div>
-              <div className="cx-d">{r.shared_at ? paddedDate(lang, r.shared_at.slice(0, 10)) : '–'}</div>
-              <div className="cx-d">{r.prepared_by}</div>
-              <button type="button" className="cx-btn cx-dl" onClick={() => downloadSharedReportPdf(project.id, r.id, r.title, !isClient).catch(() => toast.error(t('The report could not be downloaded.')))}>
-                <Icon name="download" className="cx-ico cx-14" /> {t('Download')}
-              </button>
-            </div>
-          ))}
+          <div className="cx-cnt">{t(published.length === 1 ? '1 report' : '{n} reports', { n: published.length })}</div>
         </section>
       )}
     </>
   );
 }
 
-const KIND_LABEL: Record<SharedReportDetail['kind'], string> = {
-  tasks: 'Tasks report',
-  milestones: 'Milestones report',
-  change_requests: 'Change requests report',
-  project_status: 'Project status report',
-  other: 'Report',
-};
+/** A report the client made: preview, download, send, edit and delete. */
+export function ClientOwnReportPage() {
+  const { project } = useProjectContext();
+  const options = useReportOptions(project.id, true).data;
+  const unavailable = options ? (['project_manager', 'account_manager', 'manager'] as const).filter((a) => !options.recipients.includes(a)) : [];
+  return (
+    <div style={{ marginTop: 20 }}>
+      <ReportPreview projectId={project.id} projectName={project.name} side="client" backTo={paths.clientReports(project.id)} unavailable={[...unavailable]} />
+    </div>
+  );
+}
 
 const periodLabel = (lang: Parameters<typeof longDate>[0], r: { period_start: string | null; period_end: string | null }, overall: string) =>
   r.period_start && r.period_end ? `${longDate(lang, r.period_start)} – ${longDate(lang, r.period_end)}` : overall;
@@ -174,13 +219,14 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
           </div>
         )}
         <ReportSections sections={c.sections ?? []} />
+        <WrittenSections sections={c.written ?? []} />
         {c.tables.map((tb) => (
           <div key={tb.key} style={{ overflowX: 'auto' }}>
             <div className="cp-lbl">{t(tb.heading)}</div>
             <table style={{ width: '100%', marginTop: 12, fontSize: 'var(--fs-12)', textAlign: 'left' }}>
               <thead><tr>{tb.columns.map((col) => <th key={col}>{t(col)}</th>)}</tr></thead>
               <tbody>
-                {tb.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}
+                {tb.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{/^\d{4}-\d{2}-\d{2}$/.test(cell) ? paddedDate(lang, cell) : cell}</td>)}</tr>)}
               </tbody>
             </table>
           </div>
@@ -190,13 +236,14 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
             <Icon name="download" className="cx-ico cx-14" /> {t('Download')}
           </button>
         </div>
-        <div className="cp-note">{t('Shared with your client organisation. Internal comments and working drafts are excluded.')}</div>
+        {!report.from_client && <div className="cp-note">{t('Shared with your client organisation. Internal comments and working drafts are excluded.')}</div>}
       </div>
     </div>
   );
 }
 
-export function ClientReportPage() {
+/** One report. `backTo` replaces the project's Reports tab as the way back. */
+export function ClientReportPage({ backTo }: { backTo?: string }) {
   const pp = usePortalPaths();
   const { reportId } = useParams();
   const { project } = useProjectContext();
@@ -211,7 +258,7 @@ export function ClientReportPage() {
   if (!report) {
     // Stop loading on any failure: 403 reads as Access denied, 404 (and an unusable id) as Not found, anything else as a failed load. No retry loop.
     const status = shared.error instanceof ApiError ? shared.error.status : 0;
-    const back = <Link to={pp.reports(project.id)}>{t('Back to reports')}</Link>;
+    const back = <Link to={backTo ?? pp.reports(project.id)}>{t('Back to reports')}</Link>;
     if (status === 403) return <EmptyCard title="Access denied" text="You do not have access to this report." action={back} />;
     if (status === 0 && shared.isError) return <EmptyCard title="Could not load this report" text="The report could not be loaded. Please try again later." action={back} />;
     return <EmptyCard title="Report not found" text="This report does not exist or has not been shared with you." action={back} />;
@@ -219,7 +266,7 @@ export function ClientReportPage() {
 
   return (
     <div className="cp-rd">
-      <Link className="cp-back" to={pp.reports(project.id)}>
+      <Link className="cp-back" to={backTo ?? pp.reports(project.id)}>
         {backIcon}
         {t('Back')}
       </Link>

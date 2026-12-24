@@ -65,8 +65,16 @@ KNOWN_DIFFERENCES = {
     ("POST", "/projects/{project_id}/finance/entries"),
     ("DELETE", "/projects/{project_id}/finance/entries/{entry_id}"),
     ("POST", "/pre-projects"),
-    ("GET", "/pre-projects/{record_id}/create-project"),
-    ("POST", "/pre-projects/{record_id}/create-project"),
+    ("PATCH", "/pre-projects/{record_id}"),  # assign the PM, set the status
+    # The Manager adds an offer and sends it; the PM accepts it.
+    ("PUT", "/pre-projects/{record_id}/offer"),
+    ("POST", "/pre-projects/{record_id}/offer/read-file"),
+    ("POST", "/pre-projects/{record_id}/offer/upload"),
+    ("POST", "/pre-projects/{record_id}/offer/send"),
+    ("POST", "/pre-projects/{record_id}/offer/accept"),
+    ("POST", "/projects/{project_id}/offer/upload"),
+    ("POST", "/projects/{project_id}/offer/read-file"),
+    ("PUT", "/projects/{project_id}/offer"),
 }
 # The routes this change is about: a Manager must have exactly the project lead's answer.
 SCREEN_PREFIXES = (

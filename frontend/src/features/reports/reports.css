@@ -10,7 +10,7 @@
 .rep-lib { border: 1px solid var(--line); background: var(--surface); overflow-x: auto; }
 .rep-libh { display: flex; justify-content: space-between; align-items: center; padding: 0 20px; height: 56px; font-size: var(--fs-13); }
 .rep-libh span, .rep-sub, .rep-libf { color: var(--muted); font-size: var(--fs-12); }
-.rep-cols, .rep-row { display: grid; grid-template-columns: minmax(240px, 2.4fr) 1fr 1fr 1fr auto; gap: 12px; align-items: center; padding: 0 20px; min-width: 720px; }
+.rep-cols, .rep-row { display: grid; grid-template-columns: minmax(240px, 2.4fr) 1fr 1fr 1fr 110px; gap: 12px; align-items: center; padding: 0 20px; min-width: 720px; }
 .rep-cols { height: 42px; background: var(--surface-2); font-size: var(--fs-11); color: var(--muted); }
 .rep-row { min-height: 80px; border-bottom: 1px solid var(--line); font-size: var(--fs-13); }
 .rep-name { display: flex; gap: 14px; align-items: center; }
@@ -162,3 +162,15 @@
 .rep-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .rep-checks label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 .rep-filter-label { color: var(--muted); font-size: var(--fs-12); margin-bottom: 4px; display: block; }
+.rep-sec table { width: 100%; border-collapse: collapse; font-size: var(--fs-12); }
+.rep-sec th { padding: 10px 12px; text-align: left; font-weight: 500; color: var(--muted); }
+.rep-sec td { padding: 10px 12px; border-top: 1px solid var(--line); }
+/* The client, Account Manager and Manager shells draw .btn as an outline button; here the main action stays filled. */
+.am .rep .btn:not(.secondary) { background: var(--btn-primary); border-color: transparent; color: #fff; }
+.am .rep .btn:not(.secondary):disabled { background: var(--disabled); }
+
+/* Other (AI) */
+.rep-written { white-space: pre-line; overflow-wrap: anywhere; }
+.rep-hint { display: block; margin-top: 6px; font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+.rep-check { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 8px; font-weight: 400; }
+.rep-check input { width: auto; margin-top: 3px; }

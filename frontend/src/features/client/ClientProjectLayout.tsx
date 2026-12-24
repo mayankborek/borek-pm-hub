@@ -8,6 +8,7 @@ import { useClientPortal } from './clientPortalApi';
 import type { ClientProject } from './types';
 import { Icon } from './icons';
 import { EmptyCard, PortalPending } from './ui';
+import { AllProjectsLink } from '@/features/dashboard/AllProjectsLink';
 import './clientScreens.css';
 import '@/features/manager/managerOverview.css';
 
@@ -97,7 +98,7 @@ export function ClientProjectLayout() {
         [pp.reports(project.id), 'Reports'],
         // The offer of the project: the Manager views and uploads it (client users never see this tab)
         ...(isManager ? ([[paths.managerOffer(project.id), 'Project Offer']] as Tab[]) : []),
-        // Managers use the Change Requests page on the sidebar instead of a per-project tab
+        // Managers use the Change Requests tab of the Dashboard instead of a per-project tab
         ...(isManager ? [] : ([[pp.changeRequests(project.id), 'Change Requests']] as Tab[])),
         [pp.people(project.id), isManager ? 'Stakeholders' : 'Contacts'],
       ];
@@ -113,6 +114,7 @@ export function ClientProjectLayout() {
   return (
     <>
       <Wrap {...(isManager ? { className: 'cp mo-head' } : {})}>
+        {isManager && <AllProjectsLink to={pp.projects} />}
         {isManager && <p className="mo-eyebrow">{project.category}</p>}
         <ProjectSwitcher current={project} projects={data.projects} />
         <nav className="cx-tabs" aria-label={t('Project sections')}>

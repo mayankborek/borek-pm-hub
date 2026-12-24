@@ -8,11 +8,14 @@ own changes (`notify` drops the actor).
 
 Types (the frontend builds the text from type + params):
 - project.member_added  (params: code, name, project_role) to the person added
+- offer.sent (to the PM) / .accepted (to the Account Manager and every Manager)
+  (params: code, client; project, name), written in app/preprojects/service.py
 - task.assigned / task.unassigned / task.updated / task.blocked / task.commented /
   task.mentioned / task.attachment_added  (params: key, title, ...)
 - change_request.submitted / .review_started / .decided / .commented  (params: code, title, ...)
 - status_report.published  (params: title, report_date, health)
-- project_report.shared  (params: title, kind) to the audiences newly added (app/project_reports)
+- project_report.shared  (params: title, kind) to the audiences newly added,
+  by the team or by a client who sends their own report (app/project_reports)
 - milestone.moved / .done / .shared / .late  (params: code, name, due_date, previous_due_date,
   days_late); moved/done/late go to leads + Managers, moved/done/shared to the client (shared
   milestones only)

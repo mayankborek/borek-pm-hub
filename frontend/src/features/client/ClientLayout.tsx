@@ -12,8 +12,11 @@ import './clientPortal.css';
 import './slateRounded.css';
 
 /** The design titles every project tab "Client Portal", except Overview and a single report. */
+/** The dashboard and the lists its number cards open. */
+const LISTS: string[] = [paths.clientHome, paths.clientAwaitingInput, paths.clientAllMilestones, paths.clientAllReports];
+
 function titleFor(pathname: string) {
-  if (pathname === paths.clientHome) return 'Dashboard';
+  if (LISTS.includes(pathname)) return 'Dashboard';
   if (pathname.startsWith(paths.clientProfile)) return 'Profile';
   if (pathname === paths.clientProjects) return 'Projects';
   if (/^\/client\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
@@ -36,7 +39,7 @@ export function ClientLayout() {
             <img className="logo" src={flowLogo} alt="Borek Flow" />
           </Link>
           <nav className="nav" aria-label={t('Main')}>
-            <NavLink to={paths.clientHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
+            <NavLink to={paths.clientHome} end className={LISTS.includes(pathname) ? 'active' : undefined}>{t('Dashboard')}</NavLink>
             <NavLink to={paths.clientProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Projects')}</NavLink>
           </nav>
           <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />

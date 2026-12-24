@@ -8,6 +8,7 @@ import flowLogo from '@/assets/borek-flow-nav-white.svg';
 import solutionsLogo from '@/assets/borek-solutions-nav-white.svg';
 import { UserMenu } from '@/features/client/UserMenu';
 import { Notifications } from '@/features/client/Notifications';
+import { AM_TABS, DashboardTabs, isDashboardPage } from '@/features/dashboard/DashboardTabs';
 import './am.css';
 import '@/features/client/clientPortal.css';
 import '@/features/client/slateRounded.css';
@@ -16,12 +17,10 @@ const SETTINGS: string[] = [paths.amProfile, paths.amSecurity, paths.amNotificat
 
 /** Top bar title per screen (borek-flow-portal): Home, Projects, a project's Overview, Profile. */
 function titleFor(pathname: string) {
-  if (pathname === paths.amHome) return 'Dashboard';
+  if (isDashboardPage(AM_TABS, pathname)) return 'Dashboard';
   if (SETTINGS.includes(pathname)) return 'Profile';
-  if (pathname === paths.amProjects) return 'Projects';
   if (pathname === paths.amTasks) return 'Task List';
-  if (pathname === paths.amPortfolioHealth) return 'Project Health';
-  if (pathname === paths.amAllChangeRequests) return 'Change Requests';
+  if (pathname.startsWith(`${paths.amPortfolioHealth}/`)) return 'Project Health';
   if (pathname.startsWith(paths.amPreProjects)) return 'Pre-Projects';
   if (/^\/account-manager\/projects\/[^/]+\/offer\/?$/.test(pathname)) return 'Project Offer';
   if (/^\/account-manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
@@ -55,13 +54,15 @@ export function Toast({ children }: { children: ReactNode }) {
   );
 }
 
-/** Account Manager shell (design.html): sidebar (Dashboard, Project Health, Change Requests), titled top bar with bell and profile. */
+/** Account Manager shell (design.html): sidebar (Dashboard, Pre-Projects; Projects, Project Health and Change Requests are Dashboard tabs), titled top bar with bell and profile. */
 export function AccountManagerLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { t } = usePrefs();
   const preProjects = usePreProjectsTab();
   if (!user) return null;
+  // Everything but Pre-Projects and the account pages is reached from the Dashboard tabs.
+  const underDashboard = !pathname.startsWith(paths.amPreProjects) && !SETTINGS.includes(pathname);
 
   return (
     <div className="am am-slate am-client">
@@ -72,10 +73,8 @@ export function AccountManagerLayout() {
               <img className="logo" src={flowLogo} alt="Borek Flow" />
             </Link>
             <nav className="nav" aria-label={t('Main')}>
-              <NavLink to={paths.amHome} end className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Dashboard')}</NavLink>
-              {/* Task List and Projects are hidden from the sidebar (Rina, 10.12.2026); their routes still work. */}
-              <NavLink to={paths.amPortfolioHealth} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Project Health')}</NavLink>
-              <NavLink to={paths.amAllChangeRequests} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Change Requests')}</NavLink>
+              <Link to={paths.amHome} className={underDashboard ? 'active' : undefined} aria-current={pathname === paths.amHome ? 'page' : undefined}>{t('Dashboard')}</Link>
+              {/* Task List is hidden from the sidebar (Rina, 10.12.2026); its route still works. */}
               {preProjects && <NavLink to={paths.amPreProjects} className={({ isActive }) => (isActive ? 'active' : undefined)}>{t('Pre-Projects')}</NavLink>}
             </nav>
             <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />
@@ -92,6 +91,7 @@ export function AccountManagerLayout() {
             </header>
             <main className="content">
               <div className="fit">
+                <DashboardTabs tabs={AM_TABS} />
                 <Outlet />
               </div>
             </main>

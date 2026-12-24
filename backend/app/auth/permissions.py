@@ -22,6 +22,9 @@ class Action(StrEnum):
     # decided per record (app.preprojects.access); these say whether the role has the tab at all.
     PREPROJECT_VIEW = "preproject:view"
     PREPROJECT_EDIT = "preproject:edit"
+    # Add, lock and send a Project Offer: the Manager and the client's Account Manager. The PM
+    # only accepts it (PREPROJECT_EDIT on their own record).
+    OFFER_ADD = "offer:add"
     PROJECT_CREATE = "project:create"
     PROJECT_UPDATE = "project:update"
     PROJECT_ARCHIVE = "project:archive"
@@ -171,6 +174,7 @@ _PM_WITHOUT_PROJECT = frozenset(
 # Oversight across projects and money: never part of a project lead's rights.
 NOT_FOR_LEADS = frozenset(
     {
+        Action.OFFER_ADD,
         Action.PORTFOLIO_VIEW,
         Action.ACCESS_OVERVIEW,
         Action.FINANCE_MANAGE,
@@ -192,6 +196,7 @@ _ACCOUNT_MANAGER_ANYWHERE = frozenset(
         Action.DASHBOARD_VIEW,
         Action.MY_TASKS,
         Action.PREPROJECT_VIEW,  # only the ones they are the AM of, never to edit
+        Action.OFFER_ADD,  # on the Pre-Projects they are the AM of, and their clients' projects
     }
 )
 _ACCOUNT_MANAGER_ON_PROJECT = frozenset(

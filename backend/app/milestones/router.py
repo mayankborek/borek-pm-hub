@@ -6,14 +6,16 @@ client, Managers). Project leads and Managers change it (MILESTONE_MANAGE). Clie
 """
 
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action
 from app.core.database import SessionDep
 from app.milestones import service
 from app.milestones.schemas import (
+    CHANGE_REQUEST,
     MilestoneCreate,
     MilestoneDetailOut,
     MilestoneOut,
@@ -27,6 +29,8 @@ from app.milestones.schemas import (
 from app.projects.service import authorize
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["milestones"])
+
+ChangeRequestParam = Annotated[uuid.UUID | None, Query(description=CHANGE_REQUEST)]
 
 
 @router.get("/roadmap", response_model=RoadmapOut)
@@ -98,12 +102,16 @@ async def update_phase(
 
 @router.delete("/phases/{phase_id}", status_code=204)
 async def archive_phase(
-    project_id: uuid.UUID, phase_id: uuid.UUID, user: CurrentUser, session: SessionDep
+    project_id: uuid.UUID,
+    phase_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    change_request_id: ChangeRequestParam = None,
 ) -> None:
     """Archives the phase (the row stays). Its milestones are kept and become milestones
     without a phase, with their tasks, dates and state unchanged."""
     await authorize(session, user, project_id, Action.MILESTONE_MANAGE, writable=True)
-    await service.archive_phase(session, user, project_id, phase_id)
+    await service.archive_phase(session, user, project_id, phase_id, change_request_id)
 
 
 # --- milestones ---------------------------------------------------------------------------------
@@ -165,8 +173,12 @@ async def update_milestone(
 
 @router.delete("/milestones/{milestone_id}", status_code=204)
 async def archive_milestone(
-    project_id: uuid.UUID, milestone_id: uuid.UUID, user: CurrentUser, session: SessionDep
+    project_id: uuid.UUID,
+    milestone_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    change_request_id: ChangeRequestParam = None,
 ) -> None:
     """Archives it; its tasks lose the link. The row stays."""
     await authorize(session, user, project_id, Action.MILESTONE_MANAGE, writable=True)
-    await service.archive_milestone(session, user, project_id, milestone_id)
+    await service.archive_milestone(session, user, project_id, milestone_id, change_request_id)

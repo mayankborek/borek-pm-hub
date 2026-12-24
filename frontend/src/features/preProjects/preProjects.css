@@ -14,13 +14,13 @@
 .pp-table .pp-first a:hover { color: var(--link); text-decoration: underline; }
 .pp-table .pp-first small { display: block; color: var(--muted); font-size: var(--fs-11); }
 .pp-badge { display: inline-block; padding: 3px 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: var(--fs-12); font-weight: 600; white-space: nowrap; }
-.pp-offer-draft { color: var(--muted); }
+.pp-offer-locked { color: var(--ink); }
 .pp-offer-sent { color: var(--link); }
 .pp-offer-accepted { color: var(--ok); }
-.pp-offer-declined { color: var(--err); }
+.pp-offer-returned { color: var(--err); }
 .pp-pager { display: flex; align-items: center; gap: 12px; justify-content: flex-end; }
-.pp-readonly, .pp-note { margin: 0; padding: 10px 14px; background: var(--surface-2); border-left: 3px solid var(--muted); font-size: var(--fs-13); }
-.pp-card { background: var(--surface); border: 1px solid var(--line); padding: 20px 24px; display: grid; gap: 14px; }
+.pp-note { margin: 0; padding: 10px 14px; background: var(--surface-2); border-left: 3px solid var(--muted); font-size: var(--fs-13); }
+.pp-card { background: var(--surface); border: 1px solid var(--line); padding: 20px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .pp-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .pp-card-head h3 { margin: 0; font-size: var(--fs-11); letter-spacing: .06em; text-transform: uppercase; }
 .pp-dl { margin: 0; display: grid; gap: 0; }
@@ -32,7 +32,7 @@
 .pp-form label, .pp-modal label, .pp-list form { display: grid; gap: 4px; font-size: var(--fs-12); color: var(--muted); font-weight: 600; }
 .pp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .pp-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-.pp-actions.pp-left { justify-content: flex-start; }
+.pp-actions.pp-left { justify-content: flex-start; align-items: center; }
 .pp-link { background: none; border: 0; padding: 0; color: var(--link); cursor: pointer; font: inherit; font-size: var(--fs-13); }
 .pp-link:hover { text-decoration: underline; }
 .pp-versions h4 { margin: 0 0 6px; font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -47,7 +47,7 @@
 .pp-plan legend { padding: 0 6px; color: var(--muted); font-size: var(--fs-12); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .pp-row { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px; align-items: center; }
 .pp-row-ms { grid-template-columns: 2fr 1.2fr 1fr 1.5fr auto; }
-@media (max-width: 720px) { .pp-row, .pp-row-ms { grid-template-columns: 1fr; } .pp-dl > div { grid-template-columns: 1fr; } .pp-versions li { grid-template-columns: 40px 1fr; } }
+@media (max-width: 720px) { .pp-row, .pp-row-ms { grid-template-columns: 1fr; } .pp-dl > div { grid-template-columns: 1fr; } .pp-versions li { grid-template-columns: 40px minmax(0, 1fr); row-gap: 2px; } .pp-versions li > :not(b) { grid-column: 2; justify-self: start; } .pp-versions li span { white-space: normal; overflow-wrap: anywhere; } }
 .pp-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .pp-list h4 { margin: 0 0 8px; font-size: var(--fs-13); }
 .pp-list ul { list-style: none; margin: 0 0 8px; padding: 0; }
@@ -67,3 +67,33 @@
 .pp .pp-filters { flex-wrap: wrap; min-width: 0; }
 .pp .pp-filters .input, .pp .pp-filters select { min-width: 0; width: 100%; }
 @media (min-width: 801px) { .pp .pp-filters .input, .pp .pp-filters select { width: auto; min-width: 200px; } }
+
+/* Locked offers and details. */
+.pp-icon { flex: none; }
+.pp-locked { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: var(--fs-13); font-weight: 600; }
+.pp-lock { display: flex; gap: 10px; margin: 0; padding: 12px 14px; background: var(--warn-bg); color: var(--ink); font-size: var(--fs-13); }
+.pp-lock div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pp-lock p { margin: 4px 0 0; }
+.pp-missing { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 3px 10px; background: var(--warn-bg); color: var(--ink); font-size: var(--fs-12); font-weight: 600; white-space: nowrap; }
+.pp-assign { grid-template-columns: minmax(0, 420px) auto; justify-content: start; align-items: end; }
+.pp-decide { display: grid; gap: 10px; }
+.pp-decide p { margin: 0; font-size: var(--fs-13); }
+.pp-modal-small { width: min(520px, 100%); }
+.pp-modal p { margin: 0; }
+.pp-team { display: grid; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); }
+.pp-team legend { padding: 0 6px; color: var(--muted); font-size: var(--fs-12); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.pp-team small { color: var(--muted); font-size: var(--fs-12); }
+.pp-team ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.pp-team li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: var(--fs-13); }
+.pp-team li button { width: 24px; height: 24px; background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
+.pp-planview { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+.pp-planview h4 { margin: 0 0 6px; font-size: var(--fs-12); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.pp-planview ul { list-style: none; margin: 0; padding: 0; }
+.pp-planview li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-13); overflow-wrap: anywhere; }
+.pp-planview li b { font-weight: 600; }
+.pp-planview li span { color: var(--muted); }
+.pp-planview li small { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-12); }
+@media (max-width: 720px) { .pp-assign { grid-template-columns: 1fr; justify-content: stretch; } }
+/* The Manager and Account Manager shell draws every button as secondary; the main action here must stand out. */
+.am .pp .btn:not(.secondary) { background: var(--btn-primary); border-color: var(--btn-primary); color: #fff; }
+.pp .btn:not(.secondary):disabled { opacity: .5; }

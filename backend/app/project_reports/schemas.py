@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -11,6 +11,9 @@ from app.portfolio_health.report_schemas import ReportSection
 from app.project_reports.models import Audience, PeriodKind, ReportKind
 
 MAX_PERIOD_DAYS = 3 * 366
+# Who a report can go to: the team's reports (project leads read every one anyway) and a client's.
+TeamAudience = Literal[Audience.ACCOUNT_MANAGER, Audience.CLIENT, Audience.MANAGER]
+ClientAudience = Literal[Audience.PROJECT_MANAGER, Audience.ACCOUNT_MANAGER, Audience.MANAGER]
 
 
 # --- content (the snapshot) -------------------------------------------------------------------
@@ -42,6 +45,19 @@ class Table(BaseModel):
     total_rows: int = Field(description="Rows before the cut at MAX_ROWS.")
 
 
+class WrittenTable(BaseModel):
+    columns: list[str]
+    rows: list[list[str]]
+
+
+class WrittenSection(BaseModel):
+    """One section of a report written by AI."""
+
+    heading: str
+    text: str = Field(description="Paragraphs separated by a blank line.")
+    table: WrittenTable | None = None
+
+
 class ReportContent(BaseModel):
     """What the report shows, generic so the preview and the PDF render every type the same
     way: KPI tiles, a status distribution, label/value facts and tables."""
@@ -54,6 +70,7 @@ class ReportContent(BaseModel):
         description="Project status: the six sections of the Project Health report, in order.",
     )
     tables: list[Table] = []
+    written: list[WrittenSection] = Field(default=[], description="Other (AI): the written report.")
 
 
 # --- input ------------------------------------------------------------------------------------
@@ -103,7 +120,8 @@ class ReportSettings(BaseModel):
     - tasks, milestones, change_requests: `custom` with period_start and period_end;
     - project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;
       saved as that Monday to Sunday);
-    - other: `overall`; `title` and `summary` (the expert summary) are required."""
+    - other: `overall`; with `prompt` AI writes the report from the project data (503
+      AI_UNAVAILABLE while it is not set up), without it `title` and `summary` are required."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -120,6 +138,14 @@ class ReportSettings(BaseModel):
     filters: ReportFilters = Field(
         default_factory=ReportFilters, description="Narrow the data (see ReportFilters)."
     )
+    prompt: str | None = Field(
+        default=None, description="Type other: what AI should write (at most 4000 characters)."
+    )
+    client_data: bool = Field(
+        default=False,
+        description="With `prompt`: write only from data the client may see. Needed to share the "
+        "report with the client; always on for a report a client makes.",
+    )
 
     _clean_title = field_validator("title")(_title)
 
@@ -132,6 +158,11 @@ class ReportSettings(BaseModel):
     @classmethod
     def _clean_summary(cls, value: str | None) -> str | None:
         return clean_optional_text(value, max_length=20_000, label="summary")
+
+    @field_validator("prompt")
+    @classmethod
+    def _clean_prompt(cls, value: str | None) -> str | None:
+        return clean_optional_text(value, max_length=4_000, label="prompt")
 
     @model_validator(mode="after")
     def _period(self) -> Self:
@@ -168,8 +199,14 @@ class ReportSettings(BaseModel):
                 raise ValueError("period_end must not be before period_start.")
             if (self.period_end - self.period_start).days > MAX_PERIOD_DAYS:
                 raise ValueError("The reporting period can be at most 3 years.")
-        if self.kind == ReportKind.OTHER and (not self.title or not self.summary):
-            raise ValueError("A report of type other needs a title and a summary.")
+        if self.kind != ReportKind.OTHER and self.prompt:
+            raise ValueError("Only a report of type other takes a prompt.")
+        if (
+            self.kind == ReportKind.OTHER
+            and not self.prompt
+            and (not self.title or not self.summary)
+        ):
+            raise ValueError("A report of type other needs a prompt, or a title and a summary.")
         used = set(self.filters.model_dump(exclude_defaults=True))
         allowed_filters = {
             ReportKind.TASKS: {"status_ids", "assignee_ids", "unassigned", "sprint_id"},
@@ -193,7 +230,19 @@ class ReportShare(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(ge=1)
-    audiences: list[Audience] = Field(
+    audiences: list[TeamAudience] = Field(
+        max_length=3,
+        description="Who can view it: the full list (replaces the previous one; [] = nobody).",
+    )
+
+
+class ClientReportShare(BaseModel):
+    """Send a client's own report to the project team."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(ge=1)
+    audiences: list[ClientAudience] = Field(
         max_length=3,
         description="Who can view it: the full list (replaces the previous one; [] = nobody).",
     )
@@ -211,6 +260,9 @@ class ReportBrief(BaseModel):
     period_start: date | None
     period_end: date | None
     prepared_by: PersonBrief
+    from_client: bool = Field(
+        description="Made by a client contact in the portal: the team can read and download it."
+    )
     generated_at: datetime
     shared_with: list[Audience]
     shared_at: datetime | None = Field(description="Last time the audiences were changed.")
@@ -226,6 +278,13 @@ class ReportOut(ReportBrief):
     project_code: str
     client_name: str | None
     summary: str | None
+    prompt: str | None = Field(
+        description="Other (AI): what the author asked for; only for the people who can edit it."
+    )
+    client_data: bool = Field(
+        description="False only for an AI report written from the team's data: it cannot be "
+        "shared with the client."
+    )
     content: ReportContent
 
 
@@ -234,6 +293,26 @@ class ReportListOut(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class ReportChoice(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class ClientReportOptions(BaseModel):
+    """What the client's Generate report and Send report dialogs offer."""
+
+    statuses: list[ReportChoice] = Field(description="Task statuses, in board order.")
+    assignees: list[ReportChoice] = Field(description="People with a task in the project.")
+    recipients: list[Audience] = Field(
+        description="Roles with an active person on this project, so a report can reach someone."
+    )
+    ai: bool = Field(description="Other (AI) is available.")
+
+
+class TeamReportOptions(BaseModel):
+    ai: bool = Field(description="Other (AI) is available.")
 
 
 class ClientReportBrief(BaseModel):

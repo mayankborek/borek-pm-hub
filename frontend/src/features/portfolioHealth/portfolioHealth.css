@@ -167,3 +167,14 @@
 
 /* Narrow screens: the table scrolls inside its own box instead of widening the page. */
 @media (max-width:860px){ .ph-table{display:block;overflow-x:auto} }
+
+/* Change Requests: status filter, size and search in one wrapping row */
+.ph-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; }
+.ph-bar .ph-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-right: auto; }
+.ph-bar .ph-tabs button { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }
+.ph-bar .ph-tabs button:hover { color: var(--ink); }
+.ph-bar .ph-tabs button.on { border-color: var(--link); color: var(--link); font-weight: 600; }
+.ph-bar .ph-tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.ph-bar select.input { width: auto; min-width: 140px; }
+.ph-card h3 { margin: 0; }
+.ph-card h3 small { font-size: var(--fs-12); font-weight: 400; color: var(--muted); }

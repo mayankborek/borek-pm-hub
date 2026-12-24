@@ -19,3 +19,4 @@ fpdf2==2.8.1  # PDF task list export (BB-05)
 httpx==0.28.1  # Microsoft Graph sendMail (invite + password reset emails)
 phonenumbers==9.0.43  # phone numbers valid per country, stored as E.164 (BE-04)
 pypdf==5.1.0  # reads uploaded offers (phases and milestones) and the generated PDFs in tests
+anthropic==2.25.0  # writes the "Other (AI)" reports

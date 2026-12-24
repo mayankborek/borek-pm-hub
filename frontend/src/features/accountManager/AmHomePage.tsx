@@ -10,6 +10,7 @@ import type { ClientProject } from '@/features/client/types';
 import type { TaskStats } from '@/features/projects/taskStatsApi';
 import { STATUS_LABEL } from '@/features/projects/projectUi';
 import '@/features/client/clientScreens.css';
+import '@/shared/ui/cardLink.css';
 
 const isExternal = (p: ClientProject) => Boolean(p.organisation);
 
@@ -47,38 +48,38 @@ export function AmHomePage() {
       </section>
 
       <section className="cx-stats" aria-label={t('Summary')}>
-        <div className="cx-card cx-stat">
+        <Link className="cx-card cx-stat card-link" to={paths.amProjects}>
           <div className="cx-l">{t('Total projects')}</div>
           <Icon name="folder" className="cx-ico cx-stat-ico" />
           <div className="cx-n">{projects.length}</div>
           <div className="cx-s">{t('{a} external · {b} internal', { a: external, b: projects.length - external })}</div>
-        </div>
-        <div className="cx-card cx-stat">
+        </Link>
+        <Link className="cx-card cx-stat card-link" to={`${paths.amProjects}?status=active`}>
           <div className="cx-l">{t('Active projects')}</div>
           <Icon name="layers" className="cx-ico cx-stat-ico cx-blue" strokeWidth={1.5} />
           <div className="cx-n">{active}</div>
           <div className="cx-s">{t('Projects in progress')}</div>
-        </div>
-        <div className="cx-card cx-stat">
+        </Link>
+        <Link className="cx-card cx-stat card-link" to={paths.amBlockedTasks}>
           <div className="cx-l">{t('Blocked tasks')}</div>
           <Icon name="flag" className="cx-ico cx-stat-ico cx-orange" strokeWidth={1.5} />
           <div className="cx-n">{blockedCount}</div>
           <div className="cx-s">{blocked[0] ? blocked[0].task.title : t('Nothing blocked')}</div>
-        </div>
-        <div className="cx-card cx-stat">
+        </Link>
+        <Link className="cx-card cx-stat card-link" to={paths.amOverdueTasks}>
           <div className="cx-l">{t('Overdue tasks')}</div>
           <Icon name="clock" className="cx-ico cx-stat-ico cx-red" />
           <div className="cx-n">{overdueCount}</div>
           <div className="cx-s">{t('Open tasks past due · {date}', { date: dayMonth(lang, today) })}</div>
-        </div>
+        </Link>
       </section>
 
       <section className="cx-lower cx-actions">
         <article className="cx-card cx-lcard">
           <div className="cx-hd"><h3>{t('Needs attention')}</h3></div>
           {attention.map(({ p, task }) => (
-            <div className="cx-upd" key={`${p.id}-${task.id}`}>
-              <div className="cx-t">{task.title}</div>
+            <div className="cx-upd panel-link" key={`${p.id}-${task.id}`}>
+              <div className="cx-t"><Link className="card-link-cover" to={paths.amProject(p.id)}>{task.title}</Link></div>
               <div className="cx-s">{t(task.category === 'blocked' ? 'Blocked' : 'Overdue')} · {p.name} · {task.dueDate ? t('Due {date}', { date: dayMonth(lang, task.dueDate) }) : t('No due date')}</div>
             </div>
           ))}
@@ -88,8 +89,8 @@ export function AmHomePage() {
         <article className="cx-card cx-lcard">
           <div className="cx-hd"><h3>{t('Your next actions')}</h3></div>
           {upcoming.map(({ p, m }) => (
-            <div className="cx-upd" key={`${p.id}-${m.id}`}>
-              <div className="cx-t">{m.name} · {dayMonth(lang, m.dueDate)}</div>
+            <div className="cx-upd panel-link" key={`${p.id}-${m.id}`}>
+              <div className="cx-t"><Link className="card-link-cover" to={paths.amMilestones(p.id)}>{m.name} · {dayMonth(lang, m.dueDate)}</Link></div>
               <div className="cx-s">{p.name}</div>
             </div>
           ))}
@@ -107,11 +108,11 @@ export function AmHomePage() {
           const next = nextMilestone(p, today);
           const completion = p.taskStats?.progress_percent ?? null;
           return (
-            <article className="cx-card cx-pcard" key={p.id}>
+            <article className="cx-card cx-pcard card-link-area" key={p.id}>
               <div className="cx-hd">
                 <span className="cx-picon"><Icon name={isExternal(p) ? 'briefcase' : 'layers'} className="cx-ico cx-22" strokeWidth={1.6} /></span>
                 <div>
-                  <h3><Link to={paths.amProject(p.id)}>{p.name}</Link></h3>
+                  <h3><Link className="card-link-cover" to={paths.amProject(p.id)}>{p.name}</Link></h3>
                   <div className="cx-co">{p.organisation ?? organisation}</div>
                 </div>
               </div>

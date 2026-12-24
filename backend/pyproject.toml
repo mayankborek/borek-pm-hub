@@ -11,6 +11,7 @@ select = ["E", "F", "I", "UP", "B"]
 "alembic/versions/*" = ["E501"]
 # the world fixture is imported from test_milestones and then used as a parameter
 "tests/test_acceptance_defects.py" = ["F811"]
+"tests/test_client_reports.py" = ["F811"]
 
 [tool.mypy]
 python_version = "3.12"
