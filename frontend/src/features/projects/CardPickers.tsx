@@ -90,14 +90,20 @@ function CardMenu({ label, trigger, options, empty }: { label: string; trigger: 
   );
 }
 
-export function CardPriority({ task, editable, onChange }: { task: Task; editable: boolean; onChange: (p: TaskPriority) => void }) {
+export function CardPriority({ task, editable, onChange, showLabel }: { task: Task; editable: boolean; onChange: (p: TaskPriority) => void; showLabel?: boolean }) {
   const { t } = usePrefs();
   const current = PRIORITY_OPTIONS.find((o) => o.value === task.priority) ?? PRIORITY_OPTIONS[2];
-  const icon = <img src={current.icon} alt={t(current.label)} title={t(current.label)} width={16} height={16} />;
+  const icon = showLabel ? (
+    <span className={`kb-prio is-${current.value}`}>
+      {t(current.label)}
+    </span>
+  ) : (
+    <img src={current.icon} alt={t(current.label)} title={t(current.label)} width={16} height={16} />
+  );
   if (!editable) return icon;
   return (
     <CardMenu
-      label={t('Priority')}
+      label={showLabel ? `${t('Priority')}: ${t(current.label)}` : t('Priority')}
       trigger={icon}
       options={PRIORITY_OPTIONS.map((o) => ({
         key: o.value,

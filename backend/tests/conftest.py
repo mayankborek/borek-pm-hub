@@ -114,7 +114,16 @@ async def make_project(session: AsyncSession, created_by: uuid.UUID, code: str =
     project = Project(code=code, name="Test project", created_by=created_by)
     session.add(project)
     await session.flush()
-    await statuses.create_defaults(session, project.id)  # like POST /projects does
+    # Like POST /projects does, plus the two columns many tests use as a team's own additions.
+    rows = await statuses.create_defaults(session, project.id)
+    for row in rows[3:]:
+        row.position += 2
+    await session.flush()
+    session.add_all(
+        WorkflowStatus(project_id=project.id, name=name, category="in_progress", position=position)
+        for position, name in ((3, "Code review"), (4, "Testing"))
+    )
+    await session.flush()
     creator = await session.get(User, created_by)
     if creator is not None and creator.global_role in (GlobalRole.PM, GlobalRole.MANAGER):
         session.add(  # like POST /projects does: the creator leads the project

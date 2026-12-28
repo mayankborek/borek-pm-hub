@@ -1,0 +1,212 @@
+/* The PM's pages inside a project: header, tabs and one look for cards, buttons, fields and tables on every tab.
+   The tabs' own sheets hold the layout; Managers, Account Managers and clients share those and keep their look. */
+/* The gutter keeps the page from shifting between tabs with and without a scrollbar. */
+.shell.pm .content:has(.pm-project) { padding: 32px; scrollbar-gutter: stable; }
+.shell.pm .content:has(.pm-project) > .fit { max-width: none; }
+
+.shell.pm .project-page.pm-project {
+  padding: 0; height: auto; min-height: 0;
+
+  /* ---- Header and tabs ---- */
+  .project-head .page-title { margin: 0; font-size: 24px; font-weight: 650; line-height: 32px; letter-spacing: -.025em; }
+  .pm-project-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 18px; }
+  .tabs { flex-wrap: nowrap; gap: 24px; margin: 20px 0 22px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tab { flex: none; padding: 4px 0 11px; border-bottom: 2px solid transparent; font-size: 13px; line-height: 20px; white-space: nowrap; }
+  .tab:hover { color: var(--ink); text-decoration: none; }
+  .tab.active { border-bottom-color: var(--link); font-weight: 600; }
+  .tab:focus-visible { outline: none; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--link) 12%, transparent); color: var(--ink); }
+
+  /* The page scrolls, not a box inside it. The Board keeps its own height so its columns can scroll. */
+  &:has(> .kanban) { height: calc(100dvh - 70px - 64px); min-height: 520px; }
+  .dov { margin-top: 0; }
+
+  /* ---- Shared pieces ---- */
+  .btn, .ps-btn, .ps-actions .ps-btn, .pa-btn, .rql-btn, .dmc-btn, .mem-back, .ma-back {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 0; height: 38px; padding: 0 16px;
+    border-radius: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none;
+  }
+  .card, .state, .ms, .rep-lib, .rep-paper, .rep-edit, .rep-send, .req-card, .req-form, .acc-card, .crq-panel, .pp-card, .pp-header, .dmc-card, .ps-card, .pa-panel, .ma-card, .ca-panel, .rql-table, .closed-arch {
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
+  }
+  .rep-modal, .ms-dialog, .pp-modal { border-radius: 14px; }
+  .input, .dmc-search, .dmc-composer textarea, .ps-f :is(input, select, textarea), .rep :is(textarea, select, input:not([type=checkbox], [type=radio])), .rep-modal :is(textarea, select, input:not([type=checkbox], [type=radio])),
+  .req-form :is(textarea, input:not([type=radio])), .crq-form :is(input, textarea), .crq-impact :is(input:not([type=checkbox]), textarea), .crq-decide textarea {
+    border: 1px solid var(--line); border-radius: 8px; font-size: 13px;
+  }
+  .form-alert, .pp-lock, .pp-note, .pp-readonly, .crw-error { border-radius: 8px; }
+
+  /* ---- Every tab: title and its buttons, then a card with one bar on top ---- */
+  .pm-tab-head, .dmc > h2 { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 38px; margin: 0 0 14px; padding: 0; }
+  .pm-tab-head h2 { margin: 0; }
+  .pm-tab-head h2, .dmc > h2 { color: var(--ink); font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -.015em; }
+  .pm-tab-card { display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 3%); overflow: hidden; }
+  .pm-tab-card > :not(:first-child) { border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+  :is(.pm-tab-bar, .pa-top, .ca-panel header, .dmc-card-head) { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; height: auto; box-sizing: border-box; margin: 0; padding: 0 20px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+  :is(.pm-tab-bar, .dmc-card-head) h3 { margin: 0; color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 600; }
+  :is(.pm-tab-bar span, .pa-count) { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; }
+
+  /* Filters and sub-tabs: the same grey switch as on the dashboard */
+  .pm-tab-card > .req-filters:not(.rep-filters), .rep-tabs, .pa-subtabs { display: flex; align-items: center; gap: 2px; width: fit-content; max-width: 100%; margin: 0; padding: 3px; box-sizing: border-box; border: 0; border-radius: 8px; background: var(--bf-bg); overflow-x: auto; scrollbar-width: none; }
+  .pm-tab-card > .req-filters:not(.rep-filters) { max-width: calc(100% - 40px); margin: 11px 20px; }
+  .pa-subtabs { margin-bottom: 18px; border: 1px solid var(--line); background: var(--surface); }
+  .req-filters button, .pa-subtabs a { flex: none; min-width: 0; height: auto; padding: 7px 11px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 16px; white-space: nowrap; }
+  .req-filters button.req-on { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); color: var(--ink); font-weight: 600; }
+  .pa-subtabs a.active { min-width: 0; background: var(--bf-bg); color: var(--ink); font-weight: 600; }
+  .req-filters button span, .req-filters button.req-on span { margin-left: 4px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+  :is(.req-filters button, .pa-subtabs a):focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+
+  /* Nothing to show: the same short message everywhere */
+  .state { min-height: 0; padding: 56px 20px; gap: 6px; }
+  .state h3 { font-size: 14px; line-height: 20px; }
+  .state p { font-size: 12px; line-height: 18px; }
+
+  /* Tables */
+  .rql-table th, .pa-wrap th { height: 38px; padding: 0 20px; background: none; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11.5px; font-weight: 500; }
+  .rql-table td, .pa-wrap td { padding: 0 20px; color: var(--muted); font-size: 12.5px; }
+
+  /* ---- Backlog ---- */
+  .bl2 { position: relative; gap: 18px; padding: 0; }
+  .bl2 .bl-toolbar { position: absolute; top: 0; right: 0; z-index: 5; }
+  .bl2 .bl-toolbar .btn { height: 34px; font-size: 12.5px; }
+  .bl2 .task-filters { padding-right: 160px; min-height: 34px; }
+  .bl2 table { min-width: 980px; }
+  .bl2 .c-act { width: 200px; }
+  .bl2 .bl-acts { position: relative; z-index: 1; padding-right: 18px; text-align: right; }
+  .bl2 .row-act { border-radius: 7px; }
+  .bl2 .row-act + .row-act { margin-left: 6px; }
+  .bl2 .sheet { box-shadow: 0 1px 2px rgb(0 0 0 / 3%); }
+
+  /* ---- Change requests and requirements ---- */
+  .req { display: block; }
+  .req-list { gap: 0; }
+  .req-list .req-card { border: 0; border-radius: 0; box-shadow: none; }
+  .req-list .req-card + .req-card { border-top: 1px solid var(--line); }
+  .crq-ico { border-radius: 8px; }
+  .crq-main b { font-size: 13px; }
+  .crq-await { padding-top: 0; border-top: 0; font-size: 11.5px; }
+  .crq-review .crq-panel h3, .crq-review h2 { color: var(--ink); }
+  .rql { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 20px; align-items: center; margin-top: 28px; }
+  .rql > * { grid-column: 1 / -1; }
+  .rql-intro { grid-column: 1; grid-row: 1; margin: 0; }
+  .rql-actions { grid-column: 2; grid-row: 1; margin: 0; gap: 10px; }
+  .rql .req-form { margin: 0; max-width: none; }
+  .rql-table { margin: 0; }
+  .rql-table td { height: 52px; }
+  .rql-table td:first-child { font-size: 13px; font-weight: 600; }
+  .rql-btn.outline { border-color: var(--line); }
+
+  /* ---- Milestones ---- */
+  .ms { padding: 0 20px 20px; }
+  .ms .pm-tab-bar { margin: 0 -20px; }
+  .ms-actions { margin: 0; gap: 10px; }
+  .ms-progress { margin-top: 18px; }
+  .ms-legend { margin-top: 24px; padding-top: 18px; gap: 10px 24px; border-top: 1px solid var(--line); }
+  .ms-note { margin-top: 12px; }
+  .ms-empty { margin: 0; padding: 56px 0 36px; font-size: 12px; text-align: center; }
+  .ms-empty ~ :is(.ms-legend, .ms-note) { display: none; }
+
+  /* ---- Reports ---- */
+  .rep { gap: 0; }
+  .rep-filters { justify-content: space-between; gap: 8px 12px; min-height: 58px; box-sizing: border-box; padding: 11px 20px; }
+  .rep-search, .dmc-search { width: 240px; height: 34px; margin: 0; padding: 0 12px 0 34px !important; font-size: 12px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%237a8099' stroke-width='1.6'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m10 10 3 3'/%3E%3C/svg%3E") no-repeat 12px center; }
+  .rep-libh { display: none; }
+  .rep-cols { height: 38px; background: none; border-bottom: 1px solid var(--line); font-size: 11.5px; font-weight: 500; }
+  .rep-row { min-height: 62px; color: var(--muted); font-size: 12.5px; }
+  .rep-ttl { color: var(--ink); font-size: 13px; font-weight: 600; }
+  .rep-ico { width: 32px; height: 32px; border-radius: 8px; }
+  .rep-draft { border-radius: 6px; }
+  .rep-libf { padding: 13px 20px; border-top: 1px solid var(--line); }
+  .rep-libf, .rep-libf span { font-size: 11.5px; }
+
+  /* ---- Data Management Center ---- */
+  .dmc { position: relative; margin-top: 0; font-size: 13px; }
+  .dmc-cols { gap: 20px; }
+  .dmc-card { padding: 0; }
+  .dmc-card .state { margin: 0; border: 0; box-shadow: none; }
+  /* "Add documents" sits on the title row, like the main button of every other tab. */
+  .dmc-docs .dmc-card-head .dmc-btn { position: absolute; top: 0; right: 0; }
+  .dmc-docs { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .dmc-docs > * { grid-column: 1 / -1; }
+  .dmc-docs .dmc-card-head { grid-row: 1; }
+  .dmc-search { grid-row: 1; grid-column: 2; align-self: center; margin-right: 20px; }
+  .dmc-docs .dmc-hint { order: 1; margin: 0; padding: 13px 20px; border-top: 1px solid var(--line); font-size: 11.5px; }
+  .dmc-uploads { margin: 16px 20px; border-radius: 8px; }
+  .dmc-table { margin: 0; }
+  .dmc-table b { font-size: 13px; }
+  .dmc-table small { font-size: 11px; }
+  .dmc-table td, .dmc-link { font-size: 12.5px; }
+  @container (min-width: 641px) {
+    .dmc-table th { height: 38px; padding: 0 12px 0 0; font-size: 11.5px; font-weight: 500; }
+    .dmc-table td { height: 62px; box-sizing: border-box; padding: 10px 12px 10px 0; vertical-align: middle; }
+    .dmc-table :is(th, td):first-child { padding-left: 20px; }
+    .dmc-table .dmc-acts { padding-right: 20px; }
+  }
+  @container (max-width: 640px) {
+    .dmc-table tr { padding: 12px 20px; }
+    .dmc-search { grid-row: auto; grid-column: 1 / -1; width: auto; margin: 12px 20px; }
+  }
+  .dmc-more { padding: 13px 20px; }
+  .dmc-log-wrap { margin: 0; }
+  .dmc-log { padding: 18px 20px; box-sizing: border-box; }
+  .dmc-log .state { margin: auto; }
+  .dmc-composer { margin: 0; padding: 16px 20px 20px; border-top: 1px solid var(--line); }
+  .dmc-bubble { border-radius: 8px; }
+
+  /* ---- Project offer ---- */
+  .pp-project { margin-top: 0; }
+  .pp-embedded { gap: 0; max-width: none; }
+  .pp-embedded .pp-card-head h3 { display: none; }
+  .pp-embedded .pp-card-head:not(:has(.pp-badge)) { display: none; }
+  .pp-embedded .pp-card:has(> .pp-missing) { justify-items: center; padding: 56px 20px; }
+  .pp-embedded .pp-missing { justify-self: center; }
+  .pp-card-head h3 { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .pp-missing { border-radius: 6px; }
+
+  /* ---- Settings ---- */
+  .ps .ps-locked { margin: 0 0 18px; }
+  .ps-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
+  .ps-card { padding: 20px; }
+  .ps-sched { margin-top: 20px; }
+  .ps-card h3 { font-size: 14px; line-height: 20px; font-weight: 600; }
+  .ps-f { margin-top: 16px; font-size: 12px; font-weight: 500; }
+  .ps-f :is(input, select) { height: 38px; margin-top: 6px; }
+  .ps-f textarea { margin-top: 6px; }
+  .ps-actions { gap: 10px; margin-top: 18px; }
+  .pa-panel { margin-top: 0; }
+  .pa-top { justify-content: flex-start; }
+  .pa-chip { padding: 3px 8px; font-size: 11px; }
+  .pa-wrap td { height: 62px; }
+  .pa-who { gap: 12px; }
+  .pa-who strong { color: var(--ink); font-size: 13px; }
+  .pa-who small { margin-top: 2px; font-size: 11.5px; }
+  .pa-av { width: 32px; height: 32px; font-size: 11px; }
+  .pa-badge { padding: 4px 8px; font-size: 11px; }
+  .pa-remove { font-size: 12.5px; }
+  .pa-foot { padding: 13px 20px; font-size: 11.5px; }
+  .ca-panel { margin-top: 20px; }
+  .ca-panel li { padding: 0 20px; }
+  .ca-panel header span:last-child, .ca-k { display: none; }
+  .ca-panel li { height: 62px; }
+  .ca-panel .pa-who strong { font-size: 13px; }
+  .ca-sq { width: 32px; height: 32px; border-radius: 50%; }
+  .ca-v { font-size: 12.5px; }
+  .ma-card { margin-top: 0; padding: 20px; }
+  .ma-head strong { font-size: 16px; }
+  .ma-head small { font-size: 12.5px; }
+  .ma-facts div { height: auto; padding: 12px 16px; }
+  .ma-facts dd { margin-top: 4px; font-size: 13.5px; }
+  .ma-back { margin-top: 18px; }
+
+  @media (max-width: 1100px) {
+    .ps-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .rql-intro, .rql-actions { grid-column: 1 / -1; grid-row: auto; }
+    .rql-actions { justify-content: flex-start; }
+    .bl2 .bl-toolbar { position: static; justify-content: flex-start; }
+    .bl2 .task-filters { padding-right: 0; }
+  }
+}
+@media (max-width: 860px) {
+  .shell.pm .content:has(.pm-project) { padding: 16px; }
+}

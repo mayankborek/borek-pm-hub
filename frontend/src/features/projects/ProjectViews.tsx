@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { useStaffPaths } from '@/app/staffPaths';
 import { usesPmScreens } from '@/features/auth/roles';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { QuickCreateTask } from '@/features/tasks/QuickCreateTask';
+import { useTaskLink } from '@/features/tasks/taskLink';
 import { Avatar, PRIORITY_LABEL, TaskFilters } from '@/features/tasks/TaskParts';
 import { Avatar as DevAvatar } from '@/features/developer/devUi';
 import { PRIORITY_OPTIONS } from '@/features/tasks/PrioritySelect';
@@ -19,13 +19,16 @@ import { MemberPicker, initialsOf } from './MemberPicker';
 import { useAddMember, useRemoveMember } from './projectsApi';
 import { useProjectContext } from './ProjectLayout';
 import { formatDate } from './projectUi';
+import { dotColor } from './statusDot';
 import './backlog.css';
 
 const PER_PAGE = 10;
 
-/** One task table of the Backlog tab (borek-flow-backlog.html): Task, Status, Due date, Priority, Assignee. */
-function TaskTable({ tasks, label, actions = [], empty }: { tasks: Task[]; label: string; actions?: { text: string; onClick: (t: Task) => void; busy?: string; disabled?: boolean }[]; empty?: string }) {
-  const sp = useStaffPaths();
+interface RowAction { text: string; onClick: (t: Task) => void; busy?: string; disabled?: boolean }
+
+/** The Manager's task table of the Backlog tab (borek-flow-backlog.html): Task, Status, Due date, Priority, Assignee. */
+function TaskTable({ tasks, label, actions = [] }: { tasks: Task[]; label: string; actions?: RowAction[] }) {
+  const taskLink = useTaskLink();
   const { t: tr } = usePrefs();
   return (
     <div className="scroll">
@@ -45,22 +48,72 @@ function TaskTable({ tasks, label, actions = [], empty }: { tasks: Task[]; label
           </tr>
         </thead>
         <tbody>
-          {tasks.length === 0 && empty && (
-            <tr className="empty"><td colSpan={5 + (actions.length > 0 ? 1 : 0)}>{empty}</td></tr>
-          )}
           {tasks.map((k) => {
             const pri = PRIORITY_OPTIONS.find((o) => o.value === k.priority) ?? PRIORITY_OPTIONS[2];
             return (
               <tr key={k.id}>
-                <th scope="row"><Link to={sp.task(k.id)}>{k.key} · {k.title}</Link></th>
+                <th scope="row"><Link {...taskLink(k.id)}>{k.key} · {k.title}</Link></th>
                 <td className={`cat-${k.status.category} st-${k.status.name.toLowerCase().replace(/\s+/g, '-')}`}>{tr(k.status.name)}</td>
-                <td>{k.due_date ? <time dateTime={k.due_date}>{formatDate(k.due_date, !!empty)}</time> : '—'}</td>
+                <td>{k.due_date ? <time dateTime={k.due_date}>{formatDate(k.due_date)}</time> : '—'}</td>
                 <td className={`pr-${k.priority}`}><span className="pri"><img src={pri.icon} alt="" width={16} height={16} />{tr(PRIORITY_LABEL[k.priority])}</span></td>
                 <td>
                   {k.assignee ? <span className="who"><Avatar user={k.assignee} round />{k.assignee.name}</span> : tr('Unassigned')}
                 </td>
                 {actions.length > 0 && (
                   <td>
+                    {actions.map((a) => (
+                      <button key={a.text} type="button" className="row-act" disabled={a.disabled || a.busy === k.id} onClick={() => a.onClick(k)}>{a.text}</button>
+                    ))}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Task table for PMs and developers: status and priority coloured like the Board, and the whole row opens the task. */
+function WorkTable({ tasks, label, empty, dots, actions = [] }: { tasks: Task[]; label: string; empty: string; dots: Map<string, string>; actions?: RowAction[] }) {
+  const taskLink = useTaskLink();
+  const { t: tr } = usePrefs();
+  const today = new Date().toLocaleDateString('sv-SE'); // local yyyy-mm-dd
+  if (tasks.length === 0) return <p className="bl-empty">{empty}</p>;
+  return (
+    <div className="scroll">
+      <table aria-label={label}>
+        <colgroup>
+          <col className="c-key" /><col /><col className="c-status" /><col className="c-pri" /><col className="c-due" /><col className="c-who" />
+          {actions.length > 0 && <col className="c-act" />}
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">{tr('Key')}</th>
+            <th scope="col">{tr('Task')}</th>
+            <th scope="col">{tr('Status')}</th>
+            <th scope="col">{tr('Priority')}</th>
+            <th scope="col">{tr('Due date')}</th>
+            <th scope="col">{tr('Assignee')}</th>
+            {actions.length > 0 && <th scope="col"><span className="sr-only">{tr('Actions')}</span></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {tasks.map((k) => {
+            const done = k.status.category === 'done';
+            return (
+              <tr key={k.id} className={done ? 'is-done' : undefined}>
+                <td className="bl-key">{k.key}</td>
+                <th scope="row"><Link {...taskLink(k.id)} title={k.title}>{k.title}</Link></th>
+                <td><span className="bl-status" style={{ '--dot': dots.get(k.status.id) ?? '#94a3b8' } as CSSProperties}>{tr(k.status.name)}</span></td>
+                <td><span className={`bl-prio is-${k.priority}`}>{tr(PRIORITY_LABEL[k.priority])}</span></td>
+                <td className={!done && k.due_date && k.due_date < today ? 'late' : undefined}>
+                  {k.due_date ? <time dateTime={k.due_date}>{formatDate(k.due_date, true)}</time> : '—'}
+                </td>
+                <td>{k.assignee ? <span className="who"><Avatar user={k.assignee} round />{k.assignee.name}</span> : tr('Unassigned')}</td>
+                {actions.length > 0 && (
+                  <td className="bl-acts">
                     {actions.map((a) => (
                       <button key={a.text} type="button" className="row-act" disabled={a.disabled || a.busy === k.id} onClick={() => a.onClick(k)}>{a.text}</button>
                     ))}
@@ -103,6 +156,8 @@ export function ProjectListPage() {
   const { user } = useAuth();
   const isPm = usesPmScreens(user?.role);
   const dev = !isPm;
+  // PMs and developers share the new look; Managers keep the plain sheets.
+  const modern = dev || user?.role === 'pm';
   const [backlogPage, setBacklogPage] = useState(1);
   const url = useUrlFilter();
   const { filter, setFilter, clear } = url;
@@ -130,6 +185,7 @@ export function ProjectListPage() {
 
   // A planned task starts in the first "To do" status, else the first non-Backlog status on the Board.
   const boardStatuses = [...(statuses ?? [])].filter((s) => s.category !== 'backlog').sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const dots = new Map(boardStatuses.map((s, i) => [s.id, dotColor(boardStatuses, i)]));
   const target = boardStatuses.find((s) => s.category === 'todo') ?? boardStatuses[0];
   const backlogStatus = [...(statuses ?? [])].filter((s) => s.category === 'backlog').sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
 
@@ -171,9 +227,11 @@ export function ProjectListPage() {
   if (isError) return <ErrorState title="We couldn’t load tasks" text="Check your connection and try again." onRetry={() => void refetch()} />;
 
   const filtered = isFiltered(applied);
+  const boardActions = isPm ? [{ text: tr('Move to Backlog'), onClick: moveToBacklog, busy }, { text: tr('Delete'), onClick: removeTask }] : [];
+  const backlogActions = isPm ? [{ text: tr('Move to Board'), onClick: moveToBoard, busy }, { text: tr('Delete'), onClick: removeTask }] : [];
   const backlogPages = Math.max(1, Math.ceil(backlog.length / PER_PAGE));
   const backlogCurrent = Math.min(backlogPage, backlogPages);
-  const backlogShown = dev ? backlog.slice((backlogCurrent - 1) * PER_PAGE, backlogCurrent * PER_PAGE) : backlog;
+  const backlogShown = backlog.slice((backlogCurrent - 1) * PER_PAGE, backlogCurrent * PER_PAGE);
 
   return (
     <div className="task-list-page bl2">
@@ -222,25 +280,42 @@ export function ProjectListPage() {
         statuses={statuses}
       />
       <section className="sheet" aria-label={tr('Board')}>
-        <h2>{tr('Board')}</h2>
-        {board.length === 0 && !dev ? (
+        <div className="bl-head">
+          <h2>{tr('Board')}</h2>
+          {modern && <span className="bl-count">{board.length}</span>}
+        </div>
+        {modern ? (
+          <WorkTable tasks={shown} label={tr('Board')} dots={dots} actions={boardActions} empty={tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')} />
+        ) : board.length === 0 ? (
           <p className="sheet-empty">{tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')}</p>
         ) : (
-          <TaskTable tasks={shown} label={tr('Board')} empty={dev ? tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.') : undefined} actions={isPm ? [{ text: tr('Move to Backlog'), onClick: moveToBacklog, busy }, { text: tr('Delete'), onClick: removeTask }] : []} />
+          <TaskTable tasks={shown} label={tr('Board')} actions={boardActions} />
         )}
-        <SheetPager label={tr('Pagination')} page={current} total={board.length} size={PER_PAGE} dev={dev} onPage={setPage} />
+        {(!modern || board.length > PER_PAGE) && <SheetPager label={tr('Pagination')} page={current} total={board.length} size={PER_PAGE} dev={modern} onPage={setPage} />}
       </section>
       <section className="sheet backlog" aria-label={tr('Backlog')}>
-        <h2>{tr('Backlog')}</h2>
-        {backlog.length === 0 && !dev ? (
+        <div className="bl-head">
+          <h2>{tr('Backlog')}</h2>
+          {modern && <span className="bl-count">{backlog.length}</span>}
+          {modern && (
+            <button type="button" className="bl-create" onClick={() => setCreating(true)}>
+              <span aria-hidden="true">＋</span> {tr('Create task')}
+            </button>
+          )}
+        </div>
+        {modern ? (
+          <WorkTable tasks={backlogShown} label={tr('Backlog')} dots={dots} actions={backlogActions} empty={tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.')} />
+        ) : backlog.length === 0 ? (
           <p className="sheet-empty">{tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.')}</p>
         ) : (
-          <TaskTable tasks={backlogShown} label={tr('Backlog')} empty={dev ? tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.') : undefined} actions={isPm ? [{ text: tr('Move to Board'), onClick: moveToBoard, busy }, { text: tr('Delete'), onClick: removeTask }] : []} />
+          <TaskTable tasks={backlog} label={tr('Backlog')} actions={backlogActions} />
         )}
-        <button type="button" className="create-task" onClick={() => setCreating(true)}>
-          <span aria-hidden="true">＋</span> {tr('Create task')}
-        </button>
-        {dev && <SheetPager label={tr('Backlog pages')} page={backlogCurrent} total={backlog.length} size={PER_PAGE} dev onPage={setBacklogPage} />}
+        {!modern && (
+          <button type="button" className="create-task" onClick={() => setCreating(true)}>
+            <span aria-hidden="true">＋</span> {tr('Create task')}
+          </button>
+        )}
+        {modern && backlog.length > PER_PAGE && <SheetPager label={tr('Backlog pages')} page={backlogCurrent} total={backlog.length} size={PER_PAGE} dev onPage={setBacklogPage} />}
       </section>
       {importing && <JiraImportDialog projects={[project]} defaultProjectId={project.id} onClose={() => setImporting(false)} />}
       {creating && <QuickCreateTask projectId={project.id} statuses={statuses} onClose={() => setCreating(false)} />}

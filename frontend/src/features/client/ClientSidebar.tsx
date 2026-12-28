@@ -17,7 +17,6 @@ export function ClientSidebar() {
   const routeProject = useMatch('/client/projects/:projectId/*')?.params.projectId;
   const portal = useClientPortal();
   const [lastProject, setLastProject] = useState('');
-  const [projectExpanded, setProjectExpanded] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState('');
@@ -47,8 +46,9 @@ export function ClientSidebar() {
     }
   };
 
-  const navLink = (to: string, label: string, icon: IconName, end = false) => (
-    <NavLink key={to} to={to} end={end} onClick={() => setExpanded(false)} className={({ isActive }) => `client-nav-link${isActive ? ' is-active' : ''}`}>
+  // `active` highlights the link on another page too: the project list belongs to the Dashboard.
+  const navLink = (to: string, label: string, icon: IconName, end = false, active = false) => (
+    <NavLink key={to} to={to} end={end} onClick={() => setExpanded(false)} className={({ isActive }) => `client-nav-link${isActive || active ? ' is-active' : ''}`}>
       <Icon name={icon} className="client-nav-icon" />
       <span>{t(label)}</span>
     </NavLink>
@@ -71,17 +71,11 @@ export function ClientSidebar() {
       <div className="client-sidebar-body" id="client-sidebar-navigation">
         <div className="client-sidebar-links">
           <nav className="client-nav-group" aria-label={t('Workspace navigation')}>
-            {navLink(paths.clientHome, 'Dashboard', 'chart', true)}
-            {navLink(paths.clientProjects, 'Projects', 'folder', true)}
+            {navLink(paths.clientHome, 'Dashboard', 'chart', true, pathname === paths.clientProjects)}
           </nav>
 
           <section className="client-project-shortcuts">
-            <button className="client-project-toggle" type="button" aria-expanded={projectExpanded}
-              aria-controls="client-project-shortcuts" onClick={() => setProjectExpanded((value) => !value)}>
-              <span>{t('Project navigation')}</span>
-              <Icon name="chevron" className="client-project-chevron" />
-            </button>
-            <div id="client-project-shortcuts" hidden={!projectExpanded}>
+            <div>
               {portal.isPending && <p className="client-sidebar-hint" role="status">{t('Loading projects…')}</p>}
               {portal.isError && <p className="client-sidebar-hint" role="alert">{t('Projects could not be loaded.')} <button type="button" onClick={() => void portal.refetch()}>{t('Retry')}</button></p>}
               {projects.length > 0 ? (
@@ -92,7 +86,7 @@ export function ClientSidebar() {
                     {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                   </select>
                   {selected && <nav className="client-nav-group" aria-label={t('Project navigation')}>
-                    {navLink(paths.clientProject(selected.id), 'Overview', 'layers', true)}
+                    {navLink(paths.clientProject(selected.id), 'Overview', 'overview', true)}
                     {navLink(paths.clientMilestones(selected.id), 'Milestones', 'flag')}
                     {navLink(paths.clientReports(selected.id), 'Reports', 'file')}
                     {navLink(paths.clientDataCenter(selected.id), 'Documents & chat', 'mail')}
@@ -107,7 +101,7 @@ export function ClientSidebar() {
 
         <div className="client-sidebar-footer">
           <nav className="client-nav-group" aria-label={t('Account navigation')}>
-            {navLink(paths.clientProfile, 'Account settings', 'briefcase', true)}
+            {navLink(paths.clientProfile, 'Account settings', 'settings', true)}
           </nav>
           {logoutError && <p className="client-logout-error" role="alert">{logoutError}</p>}
           <button className="client-logout" type="button" disabled={leaving} onClick={() => void logout()}>

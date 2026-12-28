@@ -25,8 +25,6 @@ interface ClientStrings {
   // sign in
   forgot: string;
   signInUnavailable: string;
-  showPassword: string;
-  hidePassword: string;
 }
 
 const en: ClientStrings = {
@@ -46,8 +44,6 @@ const en: ClientStrings = {
   requestNew: 'To get a new invitation, contact the person who invited you.',
   forgot: 'Forgot password?',
   signInUnavailable: 'Sign-in is unavailable right now. Try again in a moment.',
-  showPassword: 'Show password',
-  hidePassword: 'Hide password',
 };
 
 const de: ClientStrings = {
@@ -68,8 +64,6 @@ const de: ClientStrings = {
   requestNew: 'Für eine neue Einladung wenden Sie sich an die einladende Person.',
   forgot: 'Passwort vergessen?',
   signInUnavailable: 'Die Anmeldung ist derzeit nicht verfügbar. Versuchen Sie es gleich noch einmal.',
-  showPassword: 'Passwort anzeigen',
-  hidePassword: 'Passwort verbergen',
 };
 
 export const CLIENT_STRINGS: Record<Lang, ClientStrings> = { en, de };

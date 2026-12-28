@@ -28,7 +28,7 @@ from app.sprints import service as sprints
 from app.sprints.models import Sprint
 from app.sprints.schemas import SprintBrief
 from app.tasks import activity, statuses
-from app.tasks.models import Task, WorkflowStatus
+from app.tasks.models import Task, TaskAttachment, TaskComment, WorkflowStatus
 from app.tasks.schemas import (
     BoardColumn,
     BoardOut,
@@ -96,9 +96,28 @@ def _invalid(field: str, issue: str, message: str) -> AppError:
 # --- reading ----------------------------------------------------------------------------------
 
 
+def _count_on_task(model: type[TaskComment] | type[TaskAttachment]) -> ColumnElement[int]:
+    return (
+        select(func.count(model.id))
+        .where(model.task_id == Task.id, model.archived_at.is_(None))
+        .correlate(Task)
+        .scalar_subquery()
+    )
+
+
 def _select_rows() -> Select[Any]:
     return (
-        select(Task, WorkflowStatus, Project, Assignee, Reporter, Milestone, Sprint)
+        select(
+            Task,
+            WorkflowStatus,
+            Project,
+            Assignee,
+            Reporter,
+            Milestone,
+            Sprint,
+            _count_on_task(TaskComment),
+            _count_on_task(TaskAttachment),
+        )
         .join(WorkflowStatus, WorkflowStatus.id == Task.status_id)
         .join(Project, Project.id == Task.project_id)
         .outerjoin(Assignee, Assignee.id == Task.assignee_id)
@@ -121,6 +140,8 @@ def _to_out(
     reporter: User,
     milestone: Milestone | None = None,
     sprint: Sprint | None = None,
+    comment_count: int = 0,
+    attachment_count: int = 0,
 ) -> TaskOut:
     return TaskOut(
         id=task.id,
@@ -163,6 +184,8 @@ def _to_out(
         created_at=task.created_at,
         updated_at=task.updated_at,
         archived_at=task.archived_at,
+        comment_count=comment_count,
+        attachment_count=attachment_count,
         version=task.version,
     )
 

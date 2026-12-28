@@ -1,0 +1,24 @@
+/* "Why is this task blocked?" dialog: same look as the task popup. */
+.blocked-dialog.bd { width: min(480px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 18px; color: var(--ink); font: 400 13px/1.45 Inter, sans-serif; box-shadow: 0 24px 60px rgba(11, 18, 32, .24), 0 4px 12px rgba(11, 18, 32, .08); }
+.bd form { display: flex; flex-direction: column; gap: 20px; }
+.bd .bd-head { display: flex; align-items: flex-start; gap: 12px; }
+.bd .bd-head > div { flex: 1; min-width: 0; }
+.bd .bd-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--err-bg); color: var(--err); }
+.bd .bd-head h2 { margin: 0; font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -.01em; }
+.bd .bd-head p { margin: 1px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.bd .bd-close { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.bd .bd-close:hover { background: var(--surface-2); }
+.bd .bd-close:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.bd .bd-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.bd .bd-cats legend { margin-bottom: 8px; padding: 0; font-size: 12.5px; font-weight: 600; }
+.bd .bd-cats label { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; margin: 0; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.bd .bd-cats label:hover { background: var(--surface-2); }
+.bd .bd-cats label:has(:checked) { border-color: var(--link); background: var(--tint); }
+.bd .bd-cats label:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: 1px; }
+.bd .bd-cats input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--link); outline: none; }
+.bd .bd-reason { display: flex; flex-direction: column; gap: 8px; margin: 0; font-size: 12.5px; font-weight: 600; }
+.bd textarea { display: block; box-sizing: border-box; width: 100%; min-height: 96px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: 400 13px/1.55 Inter, sans-serif; resize: vertical; }
+.bd textarea::placeholder { color: var(--muted); }
+.bd textarea:focus { outline: none; border-color: var(--link); box-shadow: 0 0 0 3px var(--tint); }
+.bd .blocked-acts .btn { height: 38px; padding: 0 16px; border-radius: 9px; font-size: 13px; }
+@media (max-width: 420px) { .bd .bd-cats { grid-template-columns: 1fr; } }

@@ -16,7 +16,7 @@ import {
   type CreatedMember,
   type OrgDetails,
 } from './organisationsApi';
-import { Back, EMAIL_RE, Field, Icon, ShareLinkModal, useAdminTitle } from './AdminUi';
+import { Back, EMAIL_RE, Field, Icon, ShareLinkModal } from './AdminUi';
 
 interface Contact {
   key: number;
@@ -43,7 +43,6 @@ export function AdminOrganisationFormPage() {
 
 function NotFound() {
   const { t } = usePrefs();
-  useAdminTitle('Client organisations');
   return (
     <main className="bf-form-page">
       <Back to={paths.adminOrganisations} />
@@ -68,7 +67,6 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
   const managers = useAdminUsers('', 'account_manager', 'active').data?.items ?? [];
   const pms = useAdminUsers('', 'pm', 'active').data?.items ?? [];
 
-  useAdminTitle(editing ? t('Edit {name}', { name: orgName }) : 'New client organisation');
 
   const nextKey = useRef(1);
   const blank = (): Contact => ({ key: nextKey.current++, name: '', email: '' });

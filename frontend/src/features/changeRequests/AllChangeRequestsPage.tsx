@@ -10,13 +10,19 @@ import type { CrStatus } from '@/features/client/changeRequestsApi';
 import { SIZE_LABEL } from './ClientProjectRequest';
 import { STATUS } from './ProjectChangeRequestsPage';
 import { useAllChangeRequests, type CrSize, type PortfolioCr } from './changeRequestsStaffApi';
+import { formatDate } from '@/features/projects/projectUi';
 import '@/features/accountManager/am.css';
 import '@/features/portfolioHealth/portfolioHealth.css';
+import '@/features/tasks/myWork.css';
+import '@/features/dashboard/dashboard.css';
+import '@/features/dashboard/pmList.css';
 
 const STATUSES: CrStatus[] = ['pending', 'in_review', 'waiting_for_client', 'approved', 'declined'];
 const FILTERS: (CrStatus | 'all')[] = ['all', ...STATUSES];
 const SIZES: CrSize[] = ['major', 'medium', 'minor'];
 const PAGE_SIZE = 50;
+/** Status chip colours on the PM's page (tasks/myWork.css). */
+const CHIP: Partial<Record<CrStatus, string>> = { in_review: ' is-in_progress', waiting_for_client: ' is-warn', approved: ' is-done', declined: ' is-blocked' };
 const day = (stamp: string | null) => (stamp ? stamp.slice(0, 10) : '–');
 
 /**
@@ -57,6 +63,80 @@ export function AllChangeRequestsPage() {
 
   const openRequest = user.role === 'manager' ? paths.managerChangeRequest : user.role === 'pm' ? paths.projectChangeRequest : paths.amChangeRequest;
   const requestPath = (r: PortfolioCr) => openRequest(r.project.id, r.id);
+
+  // The PM's page follows their dashboard; Managers and Account Managers keep the portfolio card below.
+  if (user.role === 'pm') {
+    return (
+      <section className="page-body pm-desk pm-list" aria-labelledby="pm-crs-title">
+        <div className="workdesk-heading">
+          <h2 id="pm-crs-title">{t('Change Requests')}</h2>
+        </div>
+        <div className="workdesk-list">
+          <div className="workdesk-controls">
+            <div className="workdesk-views" role="group" aria-label={t('Filter by status')}>
+              {FILTERS.map((f) => (
+                <button key={f} type="button" aria-pressed={filter === f} onClick={() => { setStatus(f === 'all' ? '' : f); setPage(1); }}>
+                  {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{f === 'all' ? everything : counts[f] ?? 0}</span>
+                </button>
+              ))}
+            </div>
+            <div className="pm-list-tools">
+              <select value={size} aria-label={t('Filter by size')} onChange={(e) => { setSize(e.target.value as CrSize | ''); setPage(1); }}>
+                <option value="">{t('All sizes')}</option>
+                {SIZES.map((z) => <option key={z} value={z}>{t(SIZE_LABEL[z])}</option>)}
+              </select>
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search by code, title or project')} aria-label={t('Search by code, title or project')} />
+            </div>
+          </div>
+          {shown.length === 0 ? (
+            <div className="workdesk-empty">
+              <h3>{t(filtered ? 'No change requests match' : 'No change requests yet')}</h3>
+              {filtered && <p>{t('Change the filters to see more.')}</p>}
+            </div>
+          ) : (
+            <div className="pm-list-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('Request')}</th>
+                    <th scope="col">{t('Status')}</th>
+                    <th scope="col">{t('Size')}</th>
+                    <th scope="col">{t('Submitted by')}</th>
+                    <th scope="col">{t('Submitted')}</th>
+                    <th scope="col">{t('Decided')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((r) => (
+                    <tr key={r.id}>
+                      <th scope="row">
+                        <Link to={requestPath(r)}>{r.title}</Link>
+                        <small><code>{r.code}</code>{r.project.name}</small>
+                      </th>
+                      <td><span className={`workdesk-status${CHIP[r.status] ?? ''}`}><i aria-hidden="true" />{t(STATUS[r.status].label)}</span></td>
+                      <td>{r.size ? t(SIZE_LABEL[r.size]) : '—'}</td>
+                      <td>{r.submitted_by.name}</td>
+                      <td>{formatDate(r.created_at.slice(0, 10), true)}</td>
+                      <td>{r.decided_at ? formatDate(r.decided_at.slice(0, 10), true) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {pages > 1 && (
+            <div className="workdesk-list-footer">
+              <span>{t('Page {n} of {total}', { n: page, total: pages })}</span>
+              <nav aria-label={t('Pagination')}>
+                <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('Previous')}</button>
+                <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t('Next')}</button>
+              </nav>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="ph">

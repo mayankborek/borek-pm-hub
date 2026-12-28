@@ -19,7 +19,11 @@ import {
   useUpdatePreProject,
   type PreProject,
 } from './preProjectsApi';
+import '@/features/tasks/myWork.css';
+import '@/features/dashboard/dashboard.css';
+import '@/features/dashboard/pmList.css';
 import './preProjects.css';
+import './pmPreProjects.css';
 
 /** Where the Pre-Projects tab lives for the signed-in role. */
 export function usePreProjectPaths() {
@@ -31,6 +35,9 @@ export function usePreProjectPaths() {
 }
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(document.documentElement.lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-');
+
+/** Status chip colours for the built-in statuses on the PM's list; ones the Administrator adds stay grey. */
+const CHIP: Record<string, string> = { Qualified: ' is-in_progress', 'Offer in preparation': ' is-warn', 'Offer sent': ' is-in_progress', Won: ' is-done', Lost: ' is-blocked' };
 
 /** An unauthorised or missing record: 403 / 404 from the server. */
 function Denied() {
@@ -49,6 +56,85 @@ export function PreProjectsPage() {
   const list = usePreProjects({ q, status, page });
   const [creating, setCreating] = useState(false);
   const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.page_size)) : 1;
+
+  // The PM's list follows their dashboard; the other roles keep the plain table below.
+  if (role === 'pm') {
+    return (
+      <section className="page-body pm-desk pm-list pm-pre-list" aria-labelledby="pm-pre-title">
+        <div className="workdesk-heading">
+          <h2 id="pm-pre-title">{t('Pre-Projects')}</h2>
+          {list.data?.can_create && <button type="button" className="btn" onClick={() => setCreating(true)}>{t('Create Pre-Project')}</button>}
+        </div>
+        {creating && <CreatePreProjectDialog onClose={() => setCreating(false)} />}
+        <div className="workdesk-list">
+          <div className="workdesk-controls">
+            <div className="pm-list-tools">
+              <input type="search" aria-label={t('Search')} placeholder={t('Search client, code or contact')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+              <select aria-label={t('Status')} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+                <option value="">{t('All statuses')}</option>
+                {(options.data?.statuses ?? []).map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+          </div>
+          {list.isError ? (
+            <div className="workdesk-empty" role="alert">
+              <h3>{t('We couldn’t load the Pre-Projects')}</h3>
+              <p>{t('Check your connection and try again.')}</p>
+              <button type="button" onClick={() => void list.refetch()}>{t('Try again')}</button>
+            </div>
+          ) : !list.data ? (
+            <div className="workdesk-empty" role="status"><p>{t('Loading Pre-Projects')}</p></div>
+          ) : list.data.items.length === 0 ? (
+            <div className="workdesk-empty">
+              <h3>{t(q.trim() || status ? 'No Pre-Projects match' : 'No Pre-Projects')}</h3>
+              <p>{t(q.trim() || status ? 'Change the filters to see more.' : 'There is nothing here yet, or nothing assigned to you.')}</p>
+            </div>
+          ) : (
+            <div className="pm-list-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('Client')}</th>
+                    <th scope="col">{t('Status')}</th>
+                    <th scope="col">{t('Type')}</th>
+                    <th scope="col">{t('Size')}</th>
+                    <th scope="col">{t('Account Manager')}</th>
+                    <th scope="col">{t('Decision by')}</th>
+                    <th scope="col">{t('Offer')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.items.map((r) => (
+                    <tr key={r.id}>
+                      <th scope="row">
+                        <Link to={to.one(r.id)}>{r.client_name}</Link>
+                        <small><code>{r.code}</code>{r.contact_name}</small>
+                      </th>
+                      <td><span className={`workdesk-status${CHIP[r.status] ?? ''}`}><i aria-hidden="true" />{r.status}</span></td>
+                      <td>{r.project_type ?? '—'}</td>
+                      <td>{r.size_tier ?? '—'}</td>
+                      <td>{r.account_manager?.name ?? t('Not assigned')}</td>
+                      <td>{r.decision_date ? day(r.decision_date) : '—'}</td>
+                      <td>{r.offer_missing ? <OfferMissing /> : r.offer_status ? <OfferStatusBadge status={r.offer_status} /> : t('Not sent yet')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {pages > 1 && (
+            <div className="workdesk-list-footer">
+              <span>{t('Page {n} of {total}', { n: page, total: pages })}</span>
+              <nav aria-label={t('Pagination')}>
+                <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('Previous')}</button>
+                <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t('Next')}</button>
+              </nav>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="pp" aria-label={t('Pre-Projects')}>
@@ -117,6 +203,7 @@ export function PreProjectDetailPage() {
   const { id } = useParams();
   const { t } = usePrefs();
   const to = usePreProjectPaths();
+  const isPm = useAuth().user?.role === 'pm';
   const query = usePreProject(id);
   if (query.isError) {
     const status = (query.error as { status?: number }).status;
@@ -125,14 +212,14 @@ export function PreProjectDetailPage() {
   if (!query.data) return <LoadingState title="Loading Pre-Project" />;
   const r = query.data;
   return (
-    <section className="pp" aria-label={r.client_name}>
+    <section className={isPm ? 'pp pm-pre' : 'pp'} aria-label={r.client_name}>
       <Link className="pp-back" to={to.list}>← {t('All Pre-Projects')}</Link>
       <header className="pp-head">
         <div>
           <p className="pp-eyebrow">{r.code}</p>
           <h1 className="page-title" title={r.client_name}>{r.client_name}</h1>
         </div>
-        <span className="pp-badge">{r.status}</span>
+        {isPm ? <span className={`workdesk-status${CHIP[r.status] ?? ' is-plain'}`}><i aria-hidden="true" />{r.status}</span> : <span className="pp-badge">{r.status}</span>}
       </header>
       {r.project_id && <p className="pp-note">{t('A delivery project was created from the offer.')} <ProjectLink id={r.project_id} /></p>}
       <LockedDetails record={r} />
@@ -278,12 +365,14 @@ export function ProjectOfferPage() {
   const { projectId = '' } = useParams();
   const { t } = usePrefs();
   const query = useProjectOffer(projectId);
+  const isPm = useAuth().user?.role === 'pm';
   if (query.isError) {
     const status = (query.error as { status?: number }).status;
     return status === 403 ? <EmptyState title="You do not have access to the offer" text={t('The offer of a project is for the Manager, the project’s Project Manager and its Account Manager.')} /> : <ErrorState title="We couldn’t load the offer" onRetry={() => void query.refetch()} />;
   }
   return (
     <div className="pp pp-embedded">
+      {isPm && <div className="pm-tab-head"><h2>{t('Project Offer')}</h2></div>}
       <DeliveryProjectOffer projectId={projectId} state={query.data} loading={query.isLoading} refetch={() => void query.refetch()} />
     </div>
   );

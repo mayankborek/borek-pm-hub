@@ -52,10 +52,8 @@ async def test_new_project_gets_the_default_statuses(
         ("Backlog", "backlog", 0),
         ("To do", "todo", 1),
         ("In progress", "in_progress", 2),
-        ("Code review", "in_progress", 3),
-        ("Testing", "in_progress", 4),
-        ("Blocked", "blocked", 5),
-        ("Done", "done", 6),
+        ("Blocked", "blocked", 3),
+        ("Done", "done", 4),
     ]
 
 

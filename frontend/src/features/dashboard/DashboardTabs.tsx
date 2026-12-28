@@ -12,7 +12,7 @@ interface TabSet {
   lists: string[];
 }
 
-/** The four Dashboard tabs per role. The pages keep their own URLs. */
+/** The four Dashboard pages per role. PMs reach them from the sidebar; the other roles also get tabs. */
 export const PM_TABS: TabSet = {
   overview: paths.dashboard,
   projects: paths.projects,
@@ -43,7 +43,7 @@ export function isDashboardPage(tabs: TabSet, pathname: string) {
   return [tabs.overview, tabs.projects, tabs.health, tabs.changeRequests, ...tabs.lists].includes(at);
 }
 
-/** Overview, Projects, Project Health and Change Requests, above each of the four pages. */
+/** Overview, Projects, All Projects Status and Change Requests, above each of the four pages. */
 export function DashboardTabs({ tabs }: { tabs: TabSet }) {
   const { t } = usePrefs();
   const at = trim(useLocation().pathname);
@@ -51,7 +51,7 @@ export function DashboardTabs({ tabs }: { tabs: TabSet }) {
   const items: [string, string][] = [
     [tabs.overview, 'Overview'],
     [tabs.projects, 'Projects'],
-    [tabs.health, 'Project Health'],
+    [tabs.health, 'All Projects Status'],
     [tabs.changeRequests, 'Change Requests'],
   ];
   const active = tabs.lists.includes(at) ? tabs.overview : at;

@@ -27,9 +27,7 @@
 .am .nav a:not(.active){padding-left:28px}
 .am .main{min-width:0}
 .am .topbar{height:70px;background:var(--topbar);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px;position:sticky;top:0;z-index:5}
-.am .topbar h2{font-size:var(--fs-22);font-weight:500;color:var(--ink);height:70px;display:flex;align-items:center;position:relative}
-.am .topbar h2::after{content:"";position:absolute;left:0;right:-40px;bottom:0;height:2px;background:var(--ink)}
-.am .topbar .right{display:flex;align-items:center;gap:18px}
+.am .topbar .right{margin-left:auto;display:flex;align-items:center;gap:18px}
 .am .bell{background:none;border:0;color:var(--muted);cursor:pointer;display:grid;place-items:center;width:28px;height:28px;position:relative}
 .am .bell .dot{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:0%;background:#C94734}
 .am .user{display:flex;align-items:center;gap:10px;padding-left:16px;border-left:1px solid var(--line);font-weight:600;font-size:var(--fs-12);border-radius:0}
@@ -152,7 +150,6 @@
 .am .nav{display:flex;flex-wrap:wrap;gap:4px}
 .am .nav a{margin-bottom:0}
 .am .topbar{height:auto;min-height:70px;flex-wrap:wrap;gap:8px;padding:8px 16px;position:static}
-.am .topbar h2{height:auto;min-height:54px}
 .am .topbar .right{gap:12px;flex-wrap:wrap}
 .am .content{padding:16px}
 }
@@ -171,7 +168,6 @@
 .am .content .fit{max-width:none}
 /* Reset the shared staff shell rules (global.css) that would otherwise stack the top bar and cap its width. */
 .am .topbar{flex-direction:row;justify-content:space-between;align-items:center;gap:0;width:auto;overflow:visible;padding:0 32px}
-.am .topbar h2{margin:0;line-height:normal}
 .am .field{display:block;flex:none}
 .am .field label{font-weight:400}
 .am .settings{max-width:none;margin:0;padding:32px 0 0}

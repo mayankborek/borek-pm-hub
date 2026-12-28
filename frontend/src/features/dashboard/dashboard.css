@@ -1,109 +1,47 @@
-.dashboard { display: flex; flex-direction: column; gap: 20px; padding: 32px; box-sizing: border-box; }
-
-.dashboard .page-header { height: 75px; flex-wrap: nowrap; align-items: center; }
-.dashboard .page-title { font-size: var(--fs-26); font-weight: 700; letter-spacing: 0; line-height: 34px; margin: 0 0 4px; color: var(--ink); }
-.dashboard .page-desc { font-size: var(--fs-14); line-height: normal; margin: 0; }
-.dashboard .btn { width: 148px; height: 44px; border-radius:0; flex: none; }
-
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.metric {
-  border: 1px solid var(--line); border-radius:0; padding: 16px 20px; background: var(--surface);
-  display: flex; flex-direction: column; gap: 4px; height: 114px; box-sizing: border-box; overflow: hidden;
+/* PM dashboard. Tiles, lists and rows come from the developer dashboard (tasks/myWork.css), here on the PM theme colours.
+   The Projects page (projects/ProjectsPage.tsx) uses .pm-desk too. */
+.pm-desk, .pm-project, .pm-pre {
+  --bf-ink: var(--ink); --bf-muted: var(--muted); --bf-line: var(--line); --bf-surface: var(--surface); --bf-bg: var(--pm-page, var(--surface-2));
+  --bf-red: var(--err); --bf-green: var(--ok); --dv-link: var(--link);
 }
-.metric h3 { margin: 0; font-size: var(--fs-18); line-height: 26px; font-weight: 600; color: var(--ink); }
-.metric strong { font-size: var(--fs-26); line-height: normal; font-weight: 700; letter-spacing: 0; margin: 0; }
-.metric span { font-size: var(--fs-12); line-height: 16px; color: var(--muted); }
+.shell.pm .page-body.pm-desk { max-width: none; margin: 0; }
+.pm-desk a { color: inherit; text-decoration: none; }
+.shell.pm .pm-desk .btn { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 0; height: 38px; padding: 0 16px; border-radius: 8px; color: var(--accent-ink, #fff); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pm-desk h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--bf-ink); }
+.pm-desk .workdesk-heading h2 { margin: 0; font-size: 24px; line-height: 32px; letter-spacing: -.025em; font-weight: 650; }
+.pm-desk .workdesk-controls { min-height: 34px; }
+.pm-desk .workdesk-summary dt a:focus-visible { outline: none; }
+.pm-desk .pm-desk-link { color: var(--dv-link); font-size: 12px; font-weight: 500; }
+.pm-desk .pm-desk-link:hover { text-decoration: underline; }
 
-.split { display: grid; grid-template-columns: minmax(0, 700fr) minmax(0, 444fr); gap: 16px; align-items: start; }
-.dashboard .card { border-radius:0; }
-.dashboard .card > .desc { margin-top: 4px; line-height: 16px; }
-.dashboard .split > .card:first-child { display: flex; flex-direction: column; gap: 12px; }
-.dashboard .card h3 { line-height: 26px; }
+.pm-desk-columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.pm-desk-projects { grid-column: 1; }
+.pm-desk .workdesk-list-footer { margin-top: -1px; justify-content: flex-start; gap: 20px; }
+.pm-desk-note { margin: 0; padding: 32px 20px; color: var(--bf-muted); font-size: 12px; text-align: center; }
 
-.proj-list, .attn-list { list-style: none; margin: 0; padding: 0; }
-.proj-head, .proj-list li { display: grid; align-items: center; }
-.proj-head { grid-template-columns: minmax(0, 1fr) 96px 96px; gap: 4px; height: 20px; font-size: var(--fs-13); line-height: 18px; font-weight: 400; color: var(--muted); text-transform: uppercase; margin: 0; border-bottom: 0; padding: 0; }
-.proj-head span:nth-child(n+2) { text-align: center; }
-.proj-list { margin: 0; padding-top: 6px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-.proj-list li { grid-template-columns: minmax(0, 1fr) 96px 96px; gap: 4px; height: 32px; }
-.proj-list a { font-size: var(--fs-13); font-weight: 600; color: var(--accent); text-decoration: none; }
-.proj-list a:hover { text-decoration: underline; }
-.proj-list li span { display: flex; align-items: center; justify-content: center; height: 26px; padding: 0 10px 0 9px; font-size: var(--fs-12); line-height: 16px; font-weight: 500; box-sizing: border-box; }
-.life.planned, .life.completed, .life.cancelled { color: var(--muted); }
-.life.active { color: var(--link); }
-.life.on_hold { color: var(--ink); }
-.health.at-risk { color: var(--ink); }
-.health.on-track { color: var(--ok); }
-.health.off-track { color: var(--err); }
-.mw-head, .mw-list li { display: grid; grid-template-columns: minmax(0, 1fr) 100px 124px; gap: 24px; align-items: center; }
-.mw-head { margin-top: 12px; padding-bottom: 6px; border-bottom: 2px solid var(--navy); font-size: var(--fs-12); line-height: 18px; font-weight: 700; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
-.mw-list { list-style: none; margin: 6px 0 0; padding: 0; }
-.mw-list li { min-height: 32px; }
-.mw-list a { font-size: var(--fs-13); font-weight: 600; color: var(--accent); text-decoration: none; }
-.mw-list a:hover { text-decoration: underline; }
-.mw-list .pi { font-size: var(--fs-13); }
-.more { display: inline-block; margin-top: 10px; font-size: var(--fs-12); }
+/* The title link covers the row, so the whole row opens it. */
+.pm-desk-row { position: relative; }
+.pm-desk-projects .pm-desk-row:last-child { border-radius: 0 0 12px 12px; }
+.pm-desk-row .workdesk-task::after { content: ''; position: absolute; inset: 0; }
+.pm-desk-row .workdesk-task:focus-visible { outline: none; }
+.pm-desk-row .workdesk-task:focus-visible::after { outline: 2px solid var(--dv-link); outline-offset: -2px; }
+.pm-desk-row:hover .workdesk-open { color: var(--dv-link); }
+:is(.pm-desk, .pm-pre) .workdesk-status.is-warn { color: #8a5200; background: var(--warn-bg); }
+:root[data-theme=dark] :is(.pm-desk, .pm-pre) .workdesk-status.is-warn { color: #f2c879; }
 
-.dashboard .card.attn { padding: 16px; }
-.dashboard .card.attn h3 { margin-bottom: 16px; line-height: 26px; } /* sized to its content, no fixed height */
-.attn-list li { display: flex; flex-direction: column; gap: 6px; height: 82px; overflow: hidden; }
-.attn-title { font-size: var(--fs-13); line-height: 16px; font-weight: 600; text-decoration: none; }
-.attn-title.warn { color: #e07e00; }
-.attn-title.err { color: var(--err); }
-.attn-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; font-size: var(--fs-12); line-height: 16px; color: var(--muted); }
-.attn-meta .pill.blocked { background: none; border-color: transparent; color: var(--err); font-weight: 500; height: 26px; padding: 0 10px 0 9px; }
-.attn-meta .pill.overdue { width: 112px; height: 28px; justify-content: center; border-radius:0; padding: 0; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-weight: 600; }
-.main:has(.dashboard) { background: var(--surface); }
-.attn-note { margin: 16px 0 0; font-size: var(--fs-13); }
+.pm-desk-progress { display: flex; align-items: center; gap: 8px; color: var(--bf-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.pm-desk-progress > span { flex: 1; height: 5px; border-radius: 5px; background: var(--bf-bg); overflow: hidden; }
+.pm-desk-progress i { display: block; height: 100%; border-radius: inherit; background: var(--dv-link); }
 
+.pm-desk-next { padding: 18px 20px; }
+.pm-desk-next ul { display: grid; gap: 14px; margin: 14px 0 0; padding: 0; list-style: none; }
+.pm-desk-next li + li { padding-top: 14px; border-top: 1px solid var(--bf-line); }
+.pm-desk-next li { font-size: 13px; line-height: 20px; font-weight: 600; }
+.pm-desk-next li span { display: block; margin-top: 3px; color: var(--bf-muted); font-size: 12px; line-height: 18px; font-weight: 400; }
 
-
-
-/* ---- PM dashboard (Figma "Dashboard"): icon metric cards, project cards, attention and next actions ---- */
-.shell.pm .dashboard .page-header { height: auto; min-height: 64px; margin-bottom: 8px; }
-.shell.pm .dashboard .page-title { margin: 0; font-size: var(--fs-26); }
-.shell.pm .dashboard .btn { width: auto; min-width: 200px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.shell.pm .dashboard .metric { position: relative; height: auto; min-height: 92px; padding: 10px 16px; border-radius: var(--pm-r-card); }
-.shell.pm .dashboard .metric h3 { padding-right: 28px; font-size: var(--fs-13); line-height: 18px; }
-.shell.pm .dashboard .metric strong { margin-top: 2px; font-size: var(--fs-26); line-height: 32px; color: var(--ink); }
-.shell.pm .dashboard .metric > span:last-child { margin-top: 2px; overflow: hidden; font-size: var(--fs-12); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
-.shell.pm .dashboard .metric-ico { position: absolute; top: 10px; right: 14px; margin: 0; display: grid; place-items: center; }
-.dashboard .metric-ico.navy { color: var(--navy); }
-.dashboard .metric-ico.blue { color: var(--link); }
-.dashboard .metric-ico.orange { color: #e07e00; }
-.dashboard .metric-ico.red { color: var(--err); }
-.dash-sec { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
-.dash-sec h2 { margin: 0; font-size: var(--fs-20, 20px); font-weight: 600; color: var(--ink); }
-.dash-sec a, .dashboard .next a, .dashboard .attn > a { font-size: var(--fs-14); font-weight: 500; color: var(--link); text-decoration: none; }
-.dash-sec a:hover, .dashboard .next a:hover, .dashboard .attn > a:hover { text-decoration: underline; }
-.glance { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 16px; }
-.dashboard .glance-card { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-.dashboard .glance-card .glance-head { gap: 12px; }
-.dashboard .glance-card .glance-ico { width: 36px; height: 36px; }
-.dashboard .glance-card .tags { gap: 6px; }
-.dashboard .glance-card .tag { min-width: 0; height: 24px; padding: 0 10px; }
-.dashboard .glance-card .glance-row b { margin-right: 0; }
-.dashboard .glance-head h3 { margin: 0; font-size: var(--fs-16); line-height: 22px; font-weight: 600; }
-.glance-head h3 a { color: var(--ink); text-decoration: none; }
-.glance-head h3 a:hover { text-decoration: underline; }
-.dash-lower { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.dashboard .dash-lower .card { padding: 24px; display: flex; flex-direction: column; gap: 14px; min-height: 245px; }
-.dashboard .dash-lower .card h3 { font-size: var(--fs-20, 20px); font-weight: 600; }
-.dashboard .dash-lower .card > a { margin-top: auto; }
-.dashboard .attn-list { display: flex; flex-direction: column; gap: 14px; }
-.dashboard .attn-list li { flex-direction: row; align-items: center; gap: 16px; height: auto; overflow: visible; }
-.attn-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; flex: none; }
-.attn-ico.blocked { background: var(--warn-bg); color: #b06114; }
-.attn-ico.overdue { background: var(--err-bg); color: var(--err); }
-.dashboard .attn-title { display: block; font-size: var(--fs-15); font-weight: 600; color: var(--ink); text-decoration: none; line-height: 20px; }
-.dashboard .attn-meta { display: block; height: auto; margin-top: 2px; font-size: var(--fs-12); color: var(--muted); }
-.dashboard .next ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
-.dashboard .next li { display: flex; flex-direction: column; gap: 4px; }
-.dashboard .next li b { font-size: var(--fs-15); font-weight: 600; color: var(--ink); }
-.dashboard .next li span { font-size: var(--fs-13); color: var(--muted); }
-@media (max-width: 860px) { .dash-lower { grid-template-columns: 1fr; } .shell.pm .dashboard .metric > span:last-child { white-space: normal; } .shell.pm .dashboard .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-/* Action cards sit right under the summary tiles (CR 6): sized to their content, side by side on wide screens. */
-.dashboard .dash-lower.dash-actions { align-items: start; }
-.dashboard .dash-lower.dash-actions .card { min-height: 0; }
-.dashboard .dash-lower.dash-actions .card > a { margin-top: 16px; }
+@media (max-width: 1200px) {
+  .pm-desk-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .pm-desk-progress { display: none; }
+}

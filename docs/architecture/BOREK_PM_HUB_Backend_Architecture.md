@@ -279,7 +279,7 @@ users 1 ──── * project_members * ──── 1 projects
 | category | `backlog` / `todo` / `in_progress` / `blocked` / `done`. Dashboards, "overdue" and the blocked rules use the category, so renaming a status is always safe |
 | position | order of the board columns |
 
-Every project starts with 7 statuses: Backlog, To do, In progress, Code review, Testing, Blocked, Done. The PM and the project lead can add, rename, reorder and delete statuses; a project always keeps at least one `done` status. Deleting a status that tasks use needs a target status (`move_to`).
+Every project starts with 5 statuses: Backlog, To do, In progress, Blocked, Done. Others, such as Code review or Testing, are added on the board when a team wants them (projects created before 28.12.2026 keep the seven they started with). The PM and the project lead can add, rename, reorder and delete statuses; a project always keeps at least one `done` status. Deleting a status that tasks use needs a target status (`move_to`).
 
 **tasks**
 | Column | Notes |

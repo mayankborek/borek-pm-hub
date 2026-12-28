@@ -46,7 +46,7 @@ async def test_seed_covers_every_demo_case(session: AsyncSession) -> None:
         defaults = await session.scalar(
             select(func.count(WorkflowStatus.id)).where(WorkflowStatus.project_id == project.id)
         )
-        assert defaults == 7
+        assert defaults == 5
 
 
 async def test_seed_refuses_to_run_twice(session: AsyncSession) -> None:

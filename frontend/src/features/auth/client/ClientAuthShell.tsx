@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
-import borekLogo from '@/assets/borek-logo.png';
-import heroArt from '@/assets/login-hero.jpg';
+import { AuthHero } from '../AuthHero';
+import { LangSwitch } from '../LangSwitch';
 import { writeCookie } from '@/shared/prefs/cookies';
 import { LOGIN_STRINGS } from '../loginStrings';
 import { CLIENT_STRINGS, initialLang, type Lang } from './clientStrings';
@@ -25,11 +25,13 @@ interface ShellProps {
   invite?: boolean;
   /** Replaces the sentence under the hero title. */
   heroText?: string;
+  /** Shows the EN / DE switch. */
+  onLangChange?: (l: Lang) => void;
   children: ReactNode;
 }
 
 /** Brand panel plus content panel shared by every screen of the invite-based client flow. */
-export function ClientAuthShell({ lang, busy, help, invite, heroText, children }: ShellProps) {
+export function ClientAuthShell({ lang, busy, help, invite, heroText, onLangChange, children }: ShellProps) {
   const t = LOGIN_STRINGS[lang];
 
   // Like the staff login, these screens ignore the selected theme (the invitation is dark, the rest light); restore it on leave.
@@ -45,20 +47,10 @@ export function ClientAuthShell({ lang, busy, help, invite, heroText, children }
   return (
     <div className={invite ? 'login-page invite' : 'login-page'}>
       <div className="page">
-        <section className="hero">
-          <div className="art" aria-hidden="true" style={{ backgroundImage: `url(${heroArt})` }} />
-          <div>
-            <img className="logo" src={borekLogo} alt="Borek Solutions Group" />
-            <div className="product">Borek Flow</div>
-          </div>
-          <div className="copy">
-            <h1>{t.heroTitle}</h1>
-            <p>{heroText ?? t.heroText}</p>
-          </div>
-          <footer>{t.footer}</footer>
-        </section>
+        <AuthHero title={t.heroTitle} text={heroText ?? t.heroText} />
 
         <main className="panel">
+          {onLangChange && <LangSwitch lang={lang} onChange={onLangChange} />}
           <div className="form-wrap" aria-busy={busy}>
             {children}
           </div>

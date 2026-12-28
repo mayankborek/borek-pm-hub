@@ -327,7 +327,6 @@ h3.cp-sec{font-size:var(--fs-18);font-weight:600;margin-top:32px}
   --ok-bg:#16382F;--ok:#8CE7B9;--bad-bg:#3F222A;--bad:#FFA7A2;--navy:#E8EDF7;
 }
 :root[data-theme=dark] .am.am-slate .topbar{border-bottom-color:transparent}
-:root[data-theme=dark] .am.am-slate .topbar h2::after{background:#454AAD}
 :root[data-theme=dark] .am.am-slate .bell{color:#5C6178}
 :root[data-theme=dark] .am.am-slate .nav a.active{background:#1A2158;color:#fff}
 :root[data-theme=dark] .am.am-slate .cp.cp{
@@ -337,16 +336,3 @@ h3.cp-sec{font-size:var(--fs-18);font-weight:600;margin-top:32px}
 }
 :root[data-theme=dark] .am.am-slate .cx-stat .cx-stat-ico.cx-red{color:#FFA7A2}
 
-/* ───── Profile dropdown (admin-style), all viewports ───── */
-.cp-usermenu-wrap{position:relative;display:flex}
-.am .topbar .cp-usermenu-wrap>button.user,.shell.pm .topbar .cp-usermenu-wrap>button.user{cursor:pointer;background:none;border:0;font:inherit;color:inherit}
-.cp-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:50;width:247px;padding:10px 8px 8px;background:var(--surface,#fff);border:1px solid var(--line,#e5e8f0);border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.12);color:var(--ink,#1a2540)}
-.cp-menu-user{display:flex;gap:10px;align-items:center;padding:0 6px 10px;border-bottom:1px solid var(--line,#e5e8f0)}
-.cp-menu-avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--bg,#eef0f7);font-size:var(--fs-10);font-weight:700}
-.cp-menu-name{font-size:var(--fs-14);line-height:18px;font-weight:600}
-.cp-menu-email{font-size:var(--fs-11);line-height:14px;color:var(--muted,#6b7690)}
-.cp-menu-item{display:block;width:100%;margin-top:4px;padding:8px 10px;border-radius:5px;text-align:left;font-size:var(--fs-13);line-height:18px;font-weight:500;color:var(--ink,#1a2540);background:none;border:0;cursor:pointer}
-.cp-menu-user+.cp-menu-item{margin-top:6px}
-:where(.cp) a.cp-menu-item{color:var(--ink,#1a2540)}
-.cp-menu-item:hover{background:var(--bg,#eef0f7);text-decoration:none}
-.cp-menu-link,:where(.cp) a.cp-menu-link{color:var(--blue,#2f5bd8)}

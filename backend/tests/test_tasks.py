@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import GlobalRole
 from app.projects.models import Project, ProjectMember
-from app.tasks.models import Task
+from app.tasks.models import Task, TaskAttachment, TaskComment
 from app.users.models import User
 from tests.conftest import make_project, make_task, make_user, status_by_name
 from tests.test_auth import HEADER, build_app, client_for
@@ -1090,3 +1090,34 @@ async def test_five_priority_levels_sort_from_highest_to_lowest(
         url, headers=headers, json={"title": "Old", "priority": "critical"}
     )
     assert old_name.status_code == 422
+
+
+async def test_task_lists_count_comments_and_attachments(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    task = await make_task(session, world.project, world.pm.id, title="Busy")
+    await make_task(session, world.project, world.pm.id, title="Quiet")
+    gone = datetime.now(UTC)
+    session.add_all(
+        TaskComment(task_id=task.id, author_id=world.dev.id, body="Hi", archived_at=archived)
+        for archived in (None, None, gone)
+    )
+    session.add_all(
+        TaskAttachment(
+            task_id=task.id,
+            kind="link",
+            name="Spec",
+            url="https://example.com",
+            uploaded_by=world.dev.id,
+            archived_at=archived,
+        )
+        for archived in (None, gone)
+    )
+    await session.flush()
+
+    response = await client.get(tasks_url(world.project), headers=as_user(world.dev))
+
+    counts = {
+        t["title"]: (t["comment_count"], t["attachment_count"]) for t in response.json()["items"]
+    }
+    assert counts == {"Busy": (2, 1), "Quiet": (0, 0)}  # deleted ones are not counted

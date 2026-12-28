@@ -4,6 +4,7 @@ import { paths } from '@/app/routes';
 import { describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useToast } from '@/shared/ui/Toast';
+import { Icon } from '@/features/client/icons';
 import {
   ASSIGNABLE_ROLES,
   ROLE_LABEL,
@@ -19,7 +20,11 @@ import {
 } from './adminApi';
 import { useOrganisations } from './organisationsApi';
 import { useAuthConfig } from '@/features/auth/authConfig';
-import { ConfirmModal, EMAIL_RE, Field, MicrosoftAccountModal, Modal, ShareLinkModal, Tabs, initials, usePopover } from './AdminUi';
+import { ConfirmModal, EMAIL_RE, Field, MicrosoftAccountModal, Modal, ShareLinkModal, initials } from './AdminUi';
+import '@/features/dashboard/dashboardTabs.css';
+import '@/features/tasks/myWork.css';
+import '@/features/dashboard/pmList.css';
+import './adminList.css';
 
 /** Segmented role filter: label, backend role ('' = everyone). */
 const ROLE_SEG: [string, string][] = [
@@ -43,13 +48,17 @@ const today = () => new Date().toISOString().slice(0, 10);
 export const organisationOf = (u: AdminUser) => u.organisation?.name ?? (u.role === 'client' ? 'Client organisation' : 'Borek Solutions');
 
 export function UsersTabs({ active }: { active: 'employees' | 'organisations' }) {
+  const { t } = usePrefs();
+  const items = [
+    { to: paths.adminUsers, label: 'Employees', on: active === 'employees' },
+    { to: paths.adminOrganisations, label: 'Client organisations', on: active === 'organisations' },
+  ];
   return (
-    <Tabs
-      items={[
-        { to: paths.adminUsers, label: 'Employees', on: active === 'employees' },
-        { to: paths.adminOrganisations, label: 'Client organisations', on: active === 'organisations' },
-      ]}
-    />
+    <nav className="dash-tabs" aria-label={t('Users')}>
+      {items.map((i) => (
+        <Link key={i.to} to={i.to} className={i.on ? 'on' : undefined} aria-current={i.on ? 'page' : undefined}>{t(i.label)}</Link>
+      ))}
+    </nav>
   );
 }
 
@@ -62,19 +71,27 @@ export function AdminUsersPage() {
   const [status, setStatus] = useState<StatusFilter>('active');
   const [adding, setAdding] = useState<'employee' | 'invite' | null>(null);
   const [link, setLink] = useState<CreatedUser | null>(null);
-  const statusMenu = usePopover();
 
   const list = useAdminUsers('', role, status);
   const all = list.data?.items ?? [];
+  // Counts per role come from the unfiltered list, so they show only when that list is complete (one page holds 100).
+  const everyone = useAdminUsers('', '', status).data;
+  const countable = everyone && everyone.total <= everyone.items.length ? everyone.items : undefined;
   const users = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return all;
     return all.filter((u) => [u.name, u.email, organisationOf(u)].some((v) => v.toLowerCase().includes(needle)));
   }, [all, q]);
+  const filtered = q.trim() !== '' || role !== '' || status !== 'active';
+  const clearFilters = () => {
+    setQ('');
+    setRole('');
+    setStatus('active');
+  };
   const selected = userId ? all.find((u) => u.id === userId) : undefined;
 
   return (
-    <main className="bf-content">
+    <main className="bf-content admin-list pm-list">
       <div className="bf-head">
         <h1>{t('Users')}</h1>
         <div className="bf-row">
@@ -83,84 +100,82 @@ export function AdminUsersPage() {
         </div>
       </div>
       <UsersTabs active="employees" />
-      <div className="bf-seg" role="group" aria-label={t('Role')}>
-        {ROLE_SEG.map(([label, value]) => (
-          <button key={label} type="button" className={role === value ? 'on' : undefined} aria-pressed={role === value} onClick={() => setRole(value)}>
-            {t(label)}
-          </button>
-        ))}
-      </div>
 
-      <section className="bf-card" style={{ marginTop: 17 }}>
-        <div className="bf-card-head">
-          <h3>{t('User directory')}</h3>
-          <div className="bf-row">
-            <input
-              className="bf-input strong"
-              style={{ width: 330 }}
-              type="search"
-              placeholder={t('Search name, email or organisation')}
-              aria-label={t('Search name, email or organisation')}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <div className="bf-anchor" ref={statusMenu.ref}>
-              <button type="button" className="bf-btn" aria-haspopup="menu" aria-expanded={statusMenu.open} onClick={() => statusMenu.setOpen((o) => !o)}>
-                {t(STATUS_OPTIONS.find(([v]) => v === status)?.[1] ?? 'Active')}
+      <section className="workdesk-list" aria-label={t('User directory')}>
+        <div className="workdesk-controls">
+          <div className="workdesk-views" role="group" aria-label={t('Role')}>
+            {ROLE_SEG.map(([label, value]) => (
+              <button key={label} type="button" aria-pressed={role === value} onClick={() => setRole(value)}>
+                {t(label)}
+                {countable && <span>{value ? countable.filter((u) => u.role === value).length : countable.length}</span>}
               </button>
-              {statusMenu.open && (
-                <div className="bf-menu" role="menu" style={{ right: 0, top: 40, minWidth: 110 }}>
-                  {STATUS_OPTIONS.map(([value, label]) => (
-                    <button key={value} type="button" role="menuitemradio" aria-checked={status === value} className={status === value ? 'item on' : 'item'} onClick={() => { setStatus(value); statusMenu.setOpen(false); }}>
-                      {t(label)}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            ))}
+          </div>
+          <div className="pm-list-tools">
+            <label className="workdesk-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                placeholder={t('Search name, email or organisation')}
+                aria-label={t('Search name, email or organisation')}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </label>
+            <select value={status} aria-label={t('Filter by status')} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
+              {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+            </select>
           </div>
         </div>
 
         {list.isError && (
-          <p className="bf-error" role="alert" style={{ padding: '0 18px 12px' }}>
+          <p className="bf-error" role="alert">
             {describeApiError(list.error, t('We couldn’t load users'))}{' '}
             <button type="button" className="bf-link" onClick={() => list.refetch()}>{t('Retry')}</button>
           </p>
         )}
-
-        <table className="bf-users" aria-busy={list.isFetching}>
-          <thead>
-            <tr>
-              <th style={{ width: '30%' }}>{t('Name')}</th>
-              <th style={{ width: '13%' }}>{t('Status')}</th>
-              <th style={{ width: '16%' }}>{t('Role')}</th>
-              <th style={{ width: '20%' }}>{t('Organisation')}</th>
-              <th>{t('Actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.isPending && <tr><td className="bf-empty" colSpan={5}>{t('Loading users')}</td></tr>}
-            {list.data && !users.length && <tr><td className="bf-empty" colSpan={5}>{t('No users match your search.')}</td></tr>}
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>
-                  <div className="bf-person">
-                    <span className="bf-av" aria-hidden="true">{initials(u.name)}</span>
-                    <div><b>{u.name}</b><small>{u.email}</small></div>
-                  </div>
-                </td>
-                <td>
-                  <span className={u.is_active ? 'bf-status' : 'bf-status off'}>
-                    {t(!u.is_active ? 'Inactive' : u.invite_pending ? 'Invited' : 'Active')}
-                  </span>
-                </td>
-                <td>{t(u.role === 'client' ? 'Client contact' : ROLE_LABEL[u.role] ?? u.role)}</td>
-                <td>{organisationOf(u)}</td>
-                <td><Link className="bf-link" to={paths.adminUser(u.id)}>{t('View profile')}</Link></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {list.isPending && <div className="workdesk-empty" role="status">{t('Loading users')}</div>}
+        {list.data && !users.length && (
+          <div className="workdesk-empty">
+            <h3>{t('No users match your search.')}</h3>
+            {filtered && <button type="button" onClick={clearFilters}>{t('Clear filters')}</button>}
+          </div>
+        )}
+        {users.length > 0 && (
+          <div className="pm-list-scroll">
+            <table aria-busy={list.isFetching}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('Name')}</th>
+                  <th scope="col">{t('Role')}</th>
+                  <th scope="col">{t('Organisation')}</th>
+                  <th scope="col">{t('Status')}</th>
+                  <td />
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id} className={u.is_active ? undefined : 'is-off'}>
+                    <th scope="row">
+                      <div className="bf-person">
+                        <span className="bf-av" aria-hidden="true">{initials(u.name)}</span>
+                        <div><Link to={paths.adminUser(u.id)}>{u.name}</Link><small>{u.email}</small></div>
+                      </div>
+                    </th>
+                    <td>{t(u.role === 'client' ? 'Client contact' : ROLE_LABEL[u.role] ?? u.role)}</td>
+                    <td>{organisationOf(u)}</td>
+                    <td>
+                      <span className={`workdesk-status${!u.is_active ? '' : u.invite_pending ? ' is-warn' : ' is-done'}`}>
+                        <i aria-hidden="true" />{t(!u.is_active ? 'Inactive' : u.invite_pending ? 'Invited' : 'Active')}
+                      </span>
+                    </td>
+                    <td className="go"><Icon name="arrow" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {adding === 'employee' && <NewEmployeeModal onClose={() => setAdding(null)} onCreated={(c) => { setAdding(null); setLink(c); }} />}

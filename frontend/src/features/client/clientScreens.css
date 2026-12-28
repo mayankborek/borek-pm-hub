@@ -93,6 +93,7 @@
 .cx-ph p{font-size:var(--fs-13);line-height:18px;color:var(--slate);margin-top:6px}
 .cx-badge{margin-top:11px;display:flex;align-items:center;height:30px;padding:0 13px;border-radius:0;background:var(--bg);font-size:var(--fs-12);white-space:nowrap}
 .cx-filters{display:flex;flex-wrap:wrap;align-items:center;margin-top:27px;gap:8px}
+.cx-status-filter{display:inline-flex;align-items:center;gap:10px;color:#53617d;font-size:14px}.cx-status-filter select{min-width:190px;border:1px solid #d9dfeb;border-radius:8px;background:#fff;color:#10204d;padding:10px 34px 10px 12px;font:inherit}
 .cx-chip{display:flex;align-items:center;height:32px;padding:0 12px;border:1px solid transparent;border-radius:0;background:var(--bg);font-size:var(--fs-12);font-weight:500}
 .cx-chip[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
 .cx-search{margin-left:auto;display:flex;align-items:center;width:340px;max-width:100%;height:40px;padding:0 13px;border:1px solid var(--line);border-radius:0;background:var(--surface)}

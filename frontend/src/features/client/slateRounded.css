@@ -48,8 +48,6 @@
 :root .am.am-client .nav a.active{background:#1B2146;color:#E8EDF7;font-weight:500;padding-left:31px}
 .am.am-client .nav a.active::before{left:16px;top:12px;height:20px;width:3px;border-radius:2px;background:#8AB4FF}
 .am.am-client .topbar{padding:0 57px 0 32px}
-.am.am-client .topbar h2{font-size:24px;font-weight:400;letter-spacing:-.1px}
-:root .am.am-client .topbar h2::after{left:0;right:auto;width:286px;background:#454AAD}
 @media (max-width:900px){
   .am.am-client .sidebar{position:static;height:auto;padding:12px 16px}
   .am.am-client .sidebar .logo{width:110px;height:30px;margin-bottom:8px}

@@ -3,6 +3,8 @@
 .rep-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .rep-head h2 { margin: 0; font-size: var(--fs-22, 22px); font-weight: 600; color: var(--navy); display: flex; align-items: center; gap: 12px; }
 .rep-head p { margin: 4px 0 0; font-size: var(--fs-13); color: var(--muted); }
+/* Only the PM's project pages (projects/pmProject.css) draw these as a card and a switch. */
+.rep > .pm-tab-card, .rep-tabs { display: contents; }
 .rep-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .rep-back, .rep-open { font-size: var(--fs-12); font-weight: 500; color: var(--link); text-decoration: none; }
 .rep-filters { align-items: center; }

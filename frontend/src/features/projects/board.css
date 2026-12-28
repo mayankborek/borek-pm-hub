@@ -170,7 +170,8 @@
 .tone-blocked .kcard.bc-access_or_dependency .kchip i { background: #2e61d6; }
 .tone-blocked .kcard.bc-other .kchip i { background: #868a9e; }
 
-.blocked-dialog { border: 1px solid var(--line); border-radius: 8px; padding: 20px; width: min(420px, calc(100vw - 32px)); background: var(--surface, #fff); color: inherit; }
+/* margin: some shells reset it to 0, which would drop the browser centring. */
+.blocked-dialog { margin: auto; border: 1px solid var(--line); border-radius: 8px; padding: 20px; width: min(420px, calc(100vw - 32px)); background: var(--surface, #fff); color: inherit; }
 .blocked-dialog::backdrop { background: rgba(13, 18, 64, .4); }
 .blocked-dialog h2 { margin: 0 0 14px; font-size: var(--fs-14); }
 .blocked-dialog label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: var(--fs-12); }

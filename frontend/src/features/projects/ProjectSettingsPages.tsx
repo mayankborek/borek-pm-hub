@@ -52,8 +52,8 @@ export function ProjectSettingsPage() {
 
   return (
     <div className="ps">
+      <div className="pm-tab-head"><h2>{t('Settings')}</h2></div>
       <SettingsTabs project={project} className="pa-subtabs" />
-      <h2 className="ps-h2">{t('Project details')}</h2>
       <p className="pp-lock ps-locked" role="note"><LockIcon /><span><strong>{t('Details are locked')}.</strong> {t('Changes to scope or dates go through a change request. You can still change the project status.')}</span></p>
       {error && <div className="form-alert" role="alert">{t(error)}</div>}
       <form onSubmit={onSubmit} onReset={() => { setStatus(project.status); setError(''); }}>
@@ -141,14 +141,11 @@ export function ProjectPeoplePage() {
 
   return (
     <div className="pa">
-      <SettingsTabs project={project} className="pa-subtabs" />
-      <div className="pa-head">
-        <div>
-          <h2>{t('People & access')}</h2>
-          <p>{t('Manage the people involved in this project and what they can access.')}</p>
-        </div>
+      <div className="pm-tab-head">
+        <h2>{t('Settings')}</h2>
         <button type="button" className="pa-btn" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{t('Add people')}</button>
       </div>
+      <SettingsTabs project={project} className="pa-subtabs" />
       {adding && (
         <section className="card set-add" aria-label={t('Add people')}>
           <input className="input" autoFocus autoComplete="off" placeholder={t('Search people and add members')} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -219,8 +216,8 @@ export function ProjectMemberPage() {
 
   return (
     <div className="ma">
+      <div className="pm-tab-head"><h2>{t('Settings')}</h2></div>
       <SettingsTabs project={project} className="pa-subtabs" />
-      <h2 className="ma-title">{t('Member access details')}</h2>
       <section className="ma-card" aria-label={t('Member access details')}>
         <div className="ma-head">
           <span className="ma-av" aria-hidden="true">{initialsOf(name)}</span>

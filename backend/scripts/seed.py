@@ -181,7 +181,7 @@ TASKS = [
     (
         "ALPHA",
         "Review security checklist",
-        "Code review",
+        "In progress",
         TaskPriority.MEDIUM,
         DEV2_ID,
         2,

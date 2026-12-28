@@ -1,24 +1,15 @@
+import { TopbarCrumbs } from '@/layouts/TopbarCrumbs';
 import { RoleSidebar } from '@/layouts/RoleSidebar';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { paths } from '@/app/routes';
+import { Link, Outlet } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
+import { useInPlaceLink } from '@/features/tasks/taskLink';
 import { initials, usePopover } from '@/features/admin/AdminUi';
 import { BellIcon } from '@/shared/ui/BellBadge';
+import { TaskPopup } from '@/features/tasks/TaskPopup';
 import { useDevNotifications } from './devNotifications';
 import '@/features/admin/admin.css';
 import './developer.css';
-
-/** Top bar title per screen (borek-flow-screens): Board, Backlog, Overview, Task Details. */
-function titleFor(pathname: string) {
-  if (pathname === paths.profile || pathname.startsWith(`${paths.profile}/`)) return 'Profile';
-  if (pathname === paths.myWork) return 'My Work';
-  if (pathname.startsWith(`${paths.tasks}/`)) return 'Task Details';
-  if (/^\/projects\/[^/]+\/board\/?$/.test(pathname)) return 'Board';
-  if (/^\/projects\/[^/]+\/list\/?$/.test(pathname)) return 'Backlog';
-  if (/^\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
-  return 'Projects';
-}
 
 const Bell = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" strokeWidth="1.6"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4" /></svg>
@@ -26,6 +17,7 @@ const Bell = () => (
 
 /** Notifications popover (borek-flow-screens "Overlays"): unread count, Mark all as read, one row per event. */
 function NotificationsMenu() {
+  const inPlace = useInPlaceLink();
   const { t } = usePrefs();
   const bell = usePopover();
   const feed = useDevNotifications();
@@ -55,7 +47,7 @@ function NotificationsMenu() {
               {feed.items.map((n) => (
                 <li key={n.id}>
                   <Link
-                    to={n.to}
+                    {...inPlace(n.to)}
                     onClick={() => {
                       if (n.unread) feed.markRead(n.id);
                       bell.setOpen(false);
@@ -78,46 +70,31 @@ function NotificationsMenu() {
   );
 }
 
-/** Developer shell (borek-flow-screens): navy sidebar with My Work and Projects, white top bar with title, bell and profile. */
+/** Developer shell (borek-flow-screens): navy sidebar, white top bar with bell and the signed-in user. */
 export function DeveloperLayout() {
-  const { user, signOut } = useAuth();
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const { t } = usePrefs();
-  const profile = usePopover();
+  const { user } = useAuth();
   if (!user) return null;
-
-  const board = /^\/projects\/[^/]+\/board\/?$/.test(pathname);
 
   return (
     <div className="bf-app dv-app role-sidebar-shell">
       <RoleSidebar />
 
-      <div className={board ? 'bf-main dv-main white' : 'bf-main dv-main'}>
+      <div className="bf-main dv-main">
         <header className="bf-top">
-          <h1 className="bf-title" title={t(titleFor(pathname))}>{t(titleFor(pathname))}</h1>
+          <TopbarCrumbs />
           <div className="bf-right">
             <NotificationsMenu />
-            <div className="bf-anchor" ref={profile.ref}>
-              <button type="button" className="bf-who" aria-haspopup="menu" aria-expanded={profile.open} onClick={() => profile.setOpen((o) => !o)}>
-                <span className="bf-av" aria-hidden="true">{initials(user.name)}</span>
-                {user.name}
-              </button>
-              {profile.open && (
-                <div className="bf-menu" role="menu" style={{ right: -25, top: 42, width: 224 }}>
-                  <Link to={paths.profile} role="menuitem" onClick={() => profile.setOpen(false)}>{t('Account settings')}</Link>
-                  <button type="button" className="item" role="menuitem" style={{ color: 'var(--bf-blue)' }} onClick={() => void signOut().then(() => navigate(paths.login, { replace: true }))}>
-                    {t('Log out')}
-                  </button>
-                </div>
-              )}
-            </div>
+            <span className="bf-who">
+              <span className="bf-av" aria-hidden="true">{initials(user.name)}</span>
+              {user.name}
+            </span>
           </div>
         </header>
         <main className="dv-content">
           <Outlet />
         </main>
       </div>
+      <TaskPopup />
     </div>
   );
 }

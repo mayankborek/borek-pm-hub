@@ -24,7 +24,7 @@ export function RoleSidebar() {
   const permissions = useMyPermissions().data;
   const preProjects = usePreProjectsTab();
   const [expanded, setExpanded] = useState(false);
-  const [projectExpanded, setProjectExpanded] = useState(true);
+  const [projectNavOpen, setProjectNavOpen] = useState(true);
   const [lastProject, setLastProject] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
@@ -47,6 +47,7 @@ export function RoleSidebar() {
     queryFn: () => api<Project>(`/projects/${selected!.id}`),
   });
   useEffect(() => { setExpanded(false); }, [pathname]);
+  useEffect(() => { if (routeProject) setProjectNavOpen(true); }, [routeProject]);
   useEffect(() => { if (selected) setLastProject(selected.id); }, [selected?.id]);
   if (!user || role === 'client') return null;
 
@@ -60,20 +61,20 @@ export function RoleSidebar() {
     item(paths.adminUsers, 'Users', 'briefcase'), item(paths.adminOrganisations, 'Client organisations', 'folder'),
     item(paths.adminAccess, 'Access', 'check'), item(paths.adminPreProjects, 'Pre-Projects', 'layers'),
   ] : [
-    item(homeFor(user.role), role === 'developer' ? 'My Work' : 'Dashboard', 'chart', true),
-    item(manager ? paths.managerProjects : am ? paths.amProjects : paths.projects, 'Projects', 'folder', true),
+    item(homeFor(user.role), 'Overview', 'chart', true),
+    ...(pm ? [item(paths.projects, 'Projects', 'folder')] : []),
     ...(manager && (permissions?.team_capacity || permissions?.team_workload) ? [item(paths.managerTeam, 'Team', 'briefcase')] : []),
     ...(manager && permissions?.my_tasks ? [item(paths.managerMyTasks, 'My tasks', 'check')] : []),
     ...(am && permissions?.my_tasks ? [item(paths.amTasks, 'Task List', 'check')] : []),
-    ...(role !== 'developer' ? [item(manager ? paths.managerPortfolioHealth : am ? paths.amPortfolioHealth : paths.portfolioHealth, 'Project Health', 'activity')] : []),
-    ...(manager || am ? [item(manager ? paths.managerAllChangeRequests : paths.amAllChangeRequests, 'Change Requests', 'activity')] : []),
+    ...(role !== 'developer' ? [item(manager ? paths.managerPortfolioHealth : am ? paths.amPortfolioHealth : paths.portfolioHealth, 'All Projects Status', 'activity')] : []),
+    ...(pm ? [item(paths.allChangeRequests, 'Change Requests', 'activity')] : manager || am ? [item(manager ? paths.managerAllChangeRequests : paths.amAllChangeRequests, 'Change Requests', 'activity')] : []),
     ...(preProjects ? [item(manager ? paths.managerPreProjects : am ? paths.amPreProjects : paths.preProjects, 'Pre-Projects', 'layers')] : []),
   ];
   const projectLinks: Item[] = [];
   if (selected) {
     const id = selected.id;
-    projectLinks.push(item(projectPath(id), 'Overview', 'layers', true));
-    if (!am) projectLinks.push(item(manager ? paths.managerBacklog(id) : paths.projectList(id), 'Backlog', 'folder'), item(manager ? paths.managerBoard(id) : paths.projectBoard(id), 'Board', 'layers'));
+    projectLinks.push(item(projectPath(id), 'Overview', 'overview', true));
+    if (!am) projectLinks.push(item(manager ? paths.managerBoard(id) : paths.projectBoard(id), 'Board', 'board'), item(manager ? paths.managerBacklog(id) : paths.projectList(id), 'Backlog', 'list'));
     const lead = pm && detail.data?.members?.some((member) => member.user_id === user.id && member.project_role === 'project_lead');
     if (lead) projectLinks.push(item(paths.projectChangeRequests(id), 'Change Requests', 'activity'), item(paths.projectMilestones(id), 'Milestones', 'flag'));
     if (lead || manager || am) {
@@ -81,10 +82,13 @@ export function RoleSidebar() {
       if (selected.type === 'external') projectLinks.push(item(manager ? paths.managerDataCenter(id) : am ? paths.amDataCenter(id) : paths.projectDataCenter(id), 'Documents & chat', 'mail'));
       if (!am || selected.type === 'external') projectLinks.push(item(manager ? paths.managerOffer(id) : am ? paths.amOffer(id) : paths.projectOffer(id), 'Project Offer', 'file'));
       if (manager || am) projectLinks.push(item(manager ? paths.managerStakeholders(id) : paths.amStakeholders(id), 'Stakeholders', 'briefcase'));
-      if (lead) projectLinks.push(item(paths.projectSettings(id), 'Settings', 'briefcase'));
+      if (lead) projectLinks.push(item(paths.projectSettings(id), 'Settings', 'settings'));
     }
   }
-  const renderLink = (link: Item) => <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setExpanded(false)} className={({ isActive }) => `client-nav-link${isActive ? ' is-active' : ''}`}><Icon name={link.icon} className="client-nav-icon" /><span>{t(link.label)}</span></NavLink>;
+  const projectsPath = manager ? paths.managerProjects : am ? paths.amProjects : paths.projects;
+  // The project list is part of the Dashboard, so it keeps that item highlighted.
+  const onProjects = (link: Item) => !pm && link.label === 'Overview' && pathname === projectsPath;
+  const renderLink = (link: Item) => <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setExpanded(false)} className={({ isActive }) => `client-nav-link${isActive || onProjects(link) ? ' is-active' : ''}`}><Icon name={link.icon} className="client-nav-icon" /><span>{t(link.label)}</span></NavLink>;
   const logout = async () => {
     if (leaving) return;
     setLeaving(true); setError('');
@@ -102,21 +106,26 @@ export function RoleSidebar() {
       <div className="client-sidebar-body" id="role-sidebar-navigation">
         <div className="client-sidebar-links">
           <nav className="client-nav-group" aria-label={t('Workspace navigation')}>{links.map(renderLink)}</nav>
-          {!admin && <section className="client-project-shortcuts">
-            <button className="client-project-toggle" type="button" aria-controls="role-project-shortcuts" aria-expanded={projectExpanded} onClick={() => setProjectExpanded((value) => !value)}><span>{t('Project navigation')}</span><Icon name="chevron" className="client-project-chevron" /></button>
-            <div id="role-project-shortcuts" hidden={!projectExpanded}>
+          {role === 'developer' && <section className="client-project-shortcuts">
+            <div>
               {projects.isPending && <p className="client-sidebar-hint" role="status">{t('Loading projects…')}</p>}
               {projects.isError && <p className="client-sidebar-hint" role="alert">{t('Projects could not be loaded.')} <button type="button" onClick={() => void projects.refetch()}>{t('Retry')}</button></p>}
               {!!projects.data?.length && <select className="client-project-select" aria-label={t('Choose a project')} value={selected?.id ?? ''} onChange={(event) => { setLastProject(event.target.value); navigate(projectPath(event.target.value)); }}>
                 {!selected && <option value="" disabled>{t('Choose a project')}</option>}{projects.data.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>}
-              {selected && <nav className="client-nav-group" aria-label={t('Project navigation')}>{projectLinks.map(renderLink)}</nav>}
+              {selected && <div className="client-project-nav">
+                <button className="client-project-nav-toggle" type="button" aria-expanded={projectNavOpen} onClick={() => setProjectNavOpen((open) => !open)}>
+                  <span className="client-project-nav-title"><span className="client-project-nav-dot" aria-hidden="true" />{selected.name}</span>
+                  <span className="client-project-nav-chevron" aria-hidden="true">{projectNavOpen ? '⌃' : '⌄'}</span>
+                </button>
+                {projectNavOpen && <nav className="client-nav-group" aria-label={t('Project navigation')}>{projectLinks.map(renderLink)}</nav>}
+              </div>}
               {projects.data?.length === 0 && <p className="client-sidebar-hint">{t('No projects yet')}</p>}
             </div>
           </section>}
         </div>
         <div className="client-sidebar-footer">
-          <nav className="client-nav-group" aria-label={t('Account navigation')}>{renderLink(item(profile, 'Account settings', 'briefcase'))}</nav>
+          <nav className="client-nav-group" aria-label={t('Account navigation')}>{renderLink(item(profile, 'Account settings', 'settings'))}</nav>
           {error && <p className="client-logout-error" role="alert">{error}</p>}
           <button className="client-logout" type="button" disabled={leaving} onClick={() => void logout()}><svg className="client-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M14 8l4 4-4 4M8 12h12" /></svg>{t(leaving ? 'Signing out…' : 'Log out')}</button>
         </div>

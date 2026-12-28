@@ -122,7 +122,6 @@
 .task-list-page > .task-filters,
 .task-list-page > .toolbar { flex: none; }
 /* Developer My Projects: tighter gap under the topbar title. */
-.task-list-page.dev-projects { padding-top: 12px; }
 
 .export-menu { position: relative; }
 .export-list { position: absolute; right: 0; top: 100%; z-index: 5; margin: 4px 0 0; padding: 4px 0; list-style: none; min-width: 120px; border: 1px solid var(--line); background: var(--surface); }

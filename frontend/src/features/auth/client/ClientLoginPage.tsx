@@ -5,6 +5,7 @@ import { useAuth } from '../AuthContext';
 import { usePasswordReset } from '../authConfig';
 import { errorCode, InvalidCredentialsError, NoAccessError, signInWithPassword } from '../authService';
 import type { User } from '../types';
+import { PasswordInput } from '../PasswordInput';
 import { ClientAuthShell, useClientLang } from './ClientAuthShell';
 import { useInvitation } from './useInvitation';
 
@@ -12,8 +13,6 @@ type View = 'default' | 'error' | 'signing-in' | 'no-access' | 'unavailable';
 type FieldErrors = { email?: string; password?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const eyeProps = { viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round', 'aria-hidden': true } as const;
 
 /** Sign-in for invited clients: same credentials flow as staff, with invitation context and a way to create an account. */
 export function ClientLoginPage() {
@@ -27,7 +26,6 @@ export function ClientLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [view, setView] = useState<View>('default');
   const [errors, setErrors] = useState<FieldErrors>({});
 
@@ -68,7 +66,7 @@ export function ClientLoginPage() {
   };
 
   return (
-    <ClientAuthShell lang={lang} busy={busy} help={login.help}>
+    <ClientAuthShell lang={lang} busy={busy} help={login.help} onLangChange={changeLang}>
       <h2>{login.welcome}</h2>
       <p className="sub">{login.sub}</p>
 
@@ -90,48 +88,26 @@ export function ClientLoginPage() {
         </div>
         <div className="field">
           <label htmlFor="password">{login.password}</label>
-          <div className="pw">
-            <input
-              id="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              value={password}
-              disabled={busy}
-              aria-invalid={errors.password ? true : undefined}
-              aria-describedby={errors.password ? 'pw-err' : undefined}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <button
-              type="button"
-              className="pw-toggle"
-              aria-label={showPassword ? t.hidePassword : t.showPassword}
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((s) => !s)}
-            >
-              {showPassword ? (
-                <svg {...eyeProps}>
-                  <path d="M8.2 4.4A8.6 8.6 0 0 1 10 4.17C15.3 4.17 18.33 10 18.33 10a14.6 14.6 0 0 1-2.6 3.4M5.5 5.9A14.4 14.4 0 0 0 1.67 10S4.7 15.83 10 15.83c1.1 0 2.1-.25 3-.62" />
-                  <path d="M8.2 8.2a2.5 2.5 0 0 0 3.6 3.6M2.5 2.5l15 15" />
-                </svg>
-              ) : (
-                <svg {...eyeProps}>
-                  <path d="M1.67 10S4.7 4.17 10 4.17 18.33 10 18.33 10 15.3 15.83 10 15.83 1.67 10 1.67 10Z" />
-                  <circle cx="10" cy="10" r="2.5" />
-                </svg>
-              )}
-            </button>
-          </div>
+          <PasswordInput
+            id="password"
+            showLabel={login.showPassword}
+            hideLabel={login.hidePassword}
+            autoComplete="current-password"
+            value={password}
+            disabled={busy}
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? 'pw-err' : undefined}
+            onChange={(e) => setPassword(e.target.value)}
+          />
           {errors.password && <p className="field-err" id="pw-err">{errors.password}</p>}
+          {canReset && <Link className="forgot" to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>}
         </div>
+        <label className="check">
+          <input type="checkbox" checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} /> {login.keepSignedIn}
+        </label>
         <button type="submit" className="btn login" disabled={busy}>
           {busy ? login.signingIn : login.login}
         </button>
-        <div className="options">
-          <label className="check">
-            <input type="checkbox" checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} /> {login.keepSignedIn}
-          </label>
-          {canReset && <Link to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>}
-        </div>
       </form>
 
       {view === 'error' && (
@@ -157,13 +133,6 @@ export function ClientLoginPage() {
           <span />
         </div>
       )}
-
-      <hr />
-      <div className="lang">
-        <h3>{login.language}</h3>
-        <a href="?lang=en" onClick={(e) => { e.preventDefault(); changeLang('en'); }}>English</a>
-        <a href="?lang=de" onClick={(e) => { e.preventDefault(); changeLang('de'); }}>Deutsch</a>
-      </div>
     </ClientAuthShell>
   );
 }

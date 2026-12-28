@@ -79,7 +79,8 @@ export function ProjectEditPage() {
   return <Navigate to={paths.projectSettings(useParams().projectId ?? '')} replace />;
 }
 
-export function ProjectCreatePage() {
+/** `onCancel` is set in the popup (ProjectCreateDialog); on its own page Cancel leads back to the project list. */
+export function ProjectCreatePage({ onCancel }: { onCancel?: () => void }) {
   const { t } = usePrefs();
   // A Manager creates projects from their own shell and lands back in it.
   const manager = useAuth().user?.role === 'manager';
@@ -240,7 +241,7 @@ export function ProjectCreatePage() {
         </div>
 
         <div className="footer">
-          <Link className="pform-btn" to={back}>{t('Cancel')}</Link>
+          {onCancel ? <button type="button" className="pform-btn" onClick={onCancel}>{t('Cancel')}</button> : <Link className="pform-btn" to={back}>{t('Cancel')}</Link>}
           <button type="submit" className="pform-btn primary" disabled={saving}>
             {t(saving ? 'Saving…' : 'Create Project')}
           </button>

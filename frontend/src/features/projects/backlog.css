@@ -23,7 +23,7 @@
 .bl2 th, .bl2 td { padding: 0 0 0 16px; font-weight: 400; white-space: nowrap; }
 .bl2 thead th { height: 44px; background: var(--surface-2); font-size: 12px; font-weight: 600; }
 .bl2 tbody tr { height: 42px; border-bottom: 1px solid var(--line); }
-.bl2 tbody th { overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 500; color: var(--ink); }
+.bl2 tbody th { background: none; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 500; color: var(--ink); }
 .bl2 tbody th a { color: inherit; text-decoration: none; }
 .bl2 tbody th a:hover { text-decoration: underline; }
 .bl2 td[class*='cat-'] { font-size: 12px; font-weight: 500; }
@@ -41,7 +41,7 @@
 .bl2 .pager button[aria-current] { background: var(--tint); color: var(--ink); }
 .bl2 .pager button:disabled { color: #9ca0b0; cursor: default; }
 
-.bl2 .backlog h2, .bl2 .sheet.backlog > h2 { margin: 0; padding: 20px 18px; font-size: 16px; line-height: 20px; }
+.bl2 :is(.bl-head, .sheet) > h2 { margin: 0; padding: 20px 18px; font-size: 16px; line-height: 20px; }
 .bl2 .backlog thead th { height: 42px; font-weight: 400; }
 .bl2 .backlog tbody th { font-weight: 600; }
 .bl2 .backlog tbody tr { height: 40px; border: 0; }
@@ -114,48 +114,74 @@
 .bl2 .pager nav { gap: 8px; }
 .bl2 .pager button { min-width: 26px; height: 26px; padding: 0; border-radius: 4px; font-size: 13px; font-weight: 500; }
 .bl2 .pager button:not(:disabled):hover { background: var(--surface-2); }
-.bl2 .backlog h2, .bl2 .sheet.backlog > h2 { padding: 0 16px; height: 54px; display: flex; align-items: center; font-size: 14.5px; line-height: 1.4; }
+.bl2 :is(.bl-head, .sheet) > h2 { padding: 0 16px; height: 54px; display: flex; align-items: center; font-size: 14.5px; line-height: 1.4; }
 .bl2 .backlog thead th { height: 38px; }
 .bl2 .backlog tbody tr { height: 43px; }
 .bl2 .create-task { gap: 7px; min-height: 0; margin: 8px 0 8px 11px; padding: 0; width: auto; border: 0; font-size: 12px; font-weight: 500; }
 .bl2 .create-task:hover { background: none; text-decoration: underline; }
 
-/* Developer Backlog: strictly website-redesign-backlog.html (header, toolbar chip, sheets, pagers). */
+/* Developer project header, shared by Overview, Backlog and Board. */
 .dv-app .dv-content:has(> .project-page > .project-head) { padding: 23px 29px 40px; }
 .dv-app .project-head .proj-eyebrow { font-size: 11px; font-weight: 400; line-height: 1.4; color: var(--muted); }
+.dv-app .shell.pm .project-head:has(+ .bl2) { margin-bottom: 24px; }
 .dv-app .project-head .page-header { min-height: 0; }
 .dv-app .proj-switch { gap: 12px; margin-top: 2px; }
 .dv-app .project-head .page-title { margin: 0; font-size: 25.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
 .dv-app .proj-switch-btn { padding: 2px; }
-.dv-app .project-head .tabs { gap: 16px; margin: 36px 0 0; font-size: 13px; }
-.dv-app .project-head .tab { padding-bottom: 12px; border-bottom: 2px solid transparent; color: var(--ink); font-size: 13px; line-height: 1.4; }
-.dv-app .project-head .tab.active { font-weight: 600; border-bottom: 2px solid var(--ink); }
-.dv-app .bl2 { padding-top: 25px; font-size: 12px; line-height: 1.4; }
-.dv-app .bl2 .task-filters { margin-bottom: 3px; }
-.dv-app .bl2 .task-filters .filter-btn { width: 98px; justify-content: center; gap: 7px; }
-.dv-app .bl2 .dv-chip { min-width: 125px; height: 32px; padding: 0 7px 0 5px; gap: 7px; border: 1px solid #6c7f9f; border-radius: 5px; font-size: 12px; font-weight: 400; white-space: nowrap; }
-.dv-app .bl2 .dv-chip button { margin: 0 0 0 auto; padding: 2px; font-size: 13px; }
-.dv-app .bl2 .dv-av { width: 21px; height: 21px; font-size: 8px; }
-
-.dv-app .bl2 .sprint-bar { gap: 0; }
-.dv-app .bl2 .sprint-bar .sname { width: 102px; margin: 0; font-size: 13.5px; font-weight: 600; }
-.dv-app .bl2 .sprint-bar .toggle { display: none; }
-.dv-app .bl2 .sprint-bar .badge { margin-right: 9px; }
-.dv-app .bl2 .sprint-bar time { min-width: 0; }
-.dv-app .bl2 .sprint-bar time:first-of-type { min-width: 88px; }
-.dv-app .bl2 .sprint-bar .dash { width: 45px; margin: 0; text-align: center; }
-
-.dv-app .bl2 td { color: var(--muted); }
-.dv-app .bl2 tbody th { font-size: 11px; font-weight: 600; }
-.dv-app .bl2 td[class*='cat-'] { color: var(--link); font-size: 11.5px; font-weight: 500; }
-.dv-app .bl2 .pri img { display: none; }
-.dv-app .bl2 td[class*='pr-'] { color: var(--muted); }
-.dv-app .bl2 tbody tr { border-bottom: 0; }
-.dv-app .bl2 tr.empty td { height: 43px; padding: 0 14px; border: 1px solid var(--line); text-align: center; font-size: 11px; color: var(--muted); white-space: normal; }
-.dv-app .bl2 .create-task { margin: 8px 0 0 11px; }
-.dv-app .bl2 .sheet.backlog .pager { margin-top: 9px; height: 44px; }
-.dv-app .bl2 .pager button.arrow { font-size: 16px; }
-.dv-app .bl2 .pager button[aria-current] { background: none; }
 
 .bl2 .bl-toolbar { display: flex; justify-content: flex-end; }
 .bl2 .bl-toolbar .btn.secondary { width: auto; min-width: 148px; padding: 0 16px; }
+
+/* PM and developer Backlog: same look as the Board (statusDot.ts gives both the same status colours). */
+:is(.dv-app, .pm-project) .bl2 .task-filters { gap: 12px; }
+:is(.dv-app, .pm-project) .bl2 .task-filters .input { height: 34px; border-radius: 9px; font-size: 12.5px; }
+:is(.dv-app, .pm-project) .bl2 .task-filters .filter-btn { border-radius: 8px; font-weight: 600; }
+:is(.dv-app, .pm-project) .bl2 .dv-chip { height: 34px; padding: 0 8px 0 6px; gap: 7px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+:is(.dv-app, .pm-project) .bl2 .dv-chip button { margin: 0; padding: 2px 4px; font-size: 14px; color: var(--muted); }
+:is(.dv-app, .pm-project) .bl2 .dv-chip button:hover { color: var(--ink); }
+:is(.dv-app, .pm-project) .bl2 .dv-av { width: 21px; height: 21px; font-size: 8px; }
+
+:is(.dv-app, .pm-project) .bl2 .sheet { border-radius: 14px; }
+:is(.dv-app, .pm-project) .bl2 .bl-head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px; }
+:is(.dv-app, .pm-project) .bl2 .bl-head h2 { height: auto; padding: 0; font-size: 14.5px; font-weight: 600; }
+:is(.dv-app, .pm-project) .bl2 .bl-count { min-width: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+:is(.dv-app, .pm-project) .bl2 .bl-create { height: 32px; margin-left: auto; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 600 12.5px Inter, sans-serif; cursor: pointer; }
+:is(.dv-app, .pm-project) .bl2 .bl-create:hover { background: var(--surface-2); }
+:is(.dv-app, .pm-project) .bl2 .bl-create:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+:is(.dv-app, .pm-project) .bl2 .bl-empty { margin: 0; padding: 28px 18px 32px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; text-align: center; }
+
+:is(.dv-app, .pm-project) .bl2 table { min-width: 800px; }
+:is(.dv-app, .pm-project) .bl2 .c-key { width: 104px; }
+:is(.dv-app, .pm-project) .bl2 .c-status { width: 150px; }
+:is(.dv-app, .pm-project) .bl2 .c-pri, :is(.dv-app, .pm-project) .bl2 .c-due { width: 120px; }
+:is(.dv-app, .pm-project) .bl2 .c-who { width: 170px; }
+:is(.dv-app, .pm-project) .bl2 :is(th, td) { padding: 0 12px 0 0; }
+:is(.dv-app, .pm-project) .bl2 :is(th, td):first-child { padding-left: 18px; }
+:is(.dv-app, .pm-project) .bl2 thead th { height: 34px; border-top: 1px solid var(--line); background: none; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+:is(.dv-app, .pm-project) .bl2 tbody tr { position: relative; height: 48px; border: 0; border-top: 1px solid var(--line); }
+:is(.dv-app, .pm-project) .bl2 tbody tr:hover { background: var(--surface-2); }
+:is(.dv-app, .pm-project) .bl2 tbody th { font-size: 13.5px; font-weight: 600; }
+:is(.dv-app, .pm-project) .bl2 tbody th a::after { content: ''; position: absolute; inset: 0; } /* the whole row opens the task */
+:is(.dv-app, .pm-project) .bl2 tbody th a:hover { text-decoration: none; }
+:is(.dv-app, .pm-project) .bl2 tbody th a:focus-visible { outline: none; }
+:is(.dv-app, .pm-project) .bl2 tbody th a:focus-visible::after { outline: 2px solid var(--link); outline-offset: -2px; }
+:is(.dv-app, .pm-project) .bl2 tbody tr.is-done th { color: var(--muted); }
+:is(.dv-app, .pm-project) .bl2 td { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+:is(.dv-app, .pm-project) .bl2 td.late { color: var(--err); font-weight: 600; }
+:is(.dv-app, .pm-project) .bl2 .bl-key { font: 500 11.5px 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; }
+:is(.dv-app, .pm-project) .bl2 .bl-status { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box; height: 24px; padding: 0 9px; border-radius: 7px; background: color-mix(in srgb, var(--dot) 13%, var(--surface)); color: var(--ink); font-size: 12px; font-weight: 500; }
+:is(.dv-app, .pm-project) .bl2 .bl-status::before, :is(.dv-app, .pm-project) .bl2 .bl-prio::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dot, currentColor); }
+:is(.dv-app, .pm-project) .bl2 .bl-prio { display: inline-flex; align-items: center; gap: 6px; }
+:is(.dv-app, .pm-project) .bl2 .bl-prio:is(.is-highest, .is-high) { color: var(--err); }
+:is(.dv-app, .pm-project) .bl2 .bl-prio.is-highest { font-weight: 600; }
+:is(.dv-app, .pm-project) .bl2 .bl-prio.is-medium { color: #a85503; }
+:root[data-theme=dark] :is(.dv-app, .pm-project) .bl2 .bl-prio.is-medium { color: #f0b050; }
+:is(.dv-app, .pm-project) .bl2 .pager { border-top: 1px solid var(--line); padding: 0 12px 0 18px; }
+
+/* Project name and filters share one row, as on the Board; narrower screens keep them stacked. */
+@media (min-width: 1100px) {
+  .dv-app .shell.pm .project-page:has(> .bl2) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px 28px; align-items: end; }
+  .dv-app .shell.pm .project-page:has(> .bl2) > .project-head { margin: 0; }
+  .dv-app .shell.pm .project-page > .task-list-page.bl2 { display: contents; }
+  .dv-app .bl2 > .sheet { grid-column: 1 / -1; min-width: 0; }
+}

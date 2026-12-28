@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
+import { useInPlaceLink } from '@/features/tasks/taskLink';
 import { useAuth } from '@/features/auth/AuthContext';
 import { BellIcon } from '@/shared/ui/BellBadge';
 import { useNotificationFeed } from './notificationsApi';
@@ -20,6 +21,7 @@ const bell = (
 /** Bell button with the notifications popover (closes on outside click, Escape or choosing an item). */
 export function Notifications() {
   const { t } = usePrefs();
+  const inPlace = useInPlaceLink();
   const role = useAuth().user?.role;
   const feed = useNotificationFeed(role === 'client' || role === 'account_manager' || role === 'manager' || role === 'pm' ? role : undefined);
   const [open, setOpen] = useState(false);
@@ -71,7 +73,7 @@ export function Notifications() {
           <ul className="cp-notif-list">
             {items.map((n) => (
               <li key={n.id}>
-                <Link className={n.unread ? 'cp-notif-item cp-unread' : 'cp-notif-item'} to={n.to} onClick={() => {
+                <Link className={n.unread ? 'cp-notif-item cp-unread' : 'cp-notif-item'} {...inPlace(n.to)} onClick={() => {
                   if (n.unread) feed.markRead(n.id);
                   feed.refreshScreens();
                   setOpen(false);

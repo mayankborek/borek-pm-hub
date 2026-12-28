@@ -10,11 +10,16 @@
   font-family: Inter, system-ui, sans-serif;
 }
 :root body .role-sidebar-shell .client-sidebar .logo { display: block; width: 108px; height: auto; margin: 0; }
-:root body .role-sidebar-shell .client-sidebar-head { min-height: 70px; margin-bottom: 12px; }
+:root body .role-sidebar-shell .client-sidebar-head { min-height: 70px; margin-bottom: 4px; }
 :root body .role-sidebar-shell .client-sidebar .client-nav-link { text-decoration: none; }
-:root body .role-sidebar-shell .topbar :is(h2, .topbar-title)::after { display: none; }
-:root body .role-sidebar-shell .topbar-title { border-bottom: 0; }
-:root body .role-sidebar-shell .bf-title { border-bottom: 0; }
+
+:root body .role-sidebar-shell .client-project-nav { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.12); }
+:root body .role-sidebar-shell .client-project-nav-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; background: transparent; color: #f5f7ff; padding: 9px 12px; border-radius: 8px; cursor: pointer; font: inherit; text-align: left; }
+:root body .role-sidebar-shell .client-project-nav-toggle:hover { background: rgba(255,255,255,.08); }
+:root body .role-sidebar-shell .client-project-nav-title { min-width: 0; display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root body .role-sidebar-shell .client-project-nav-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #93b8ff; }
+:root body .role-sidebar-shell .client-project-nav-chevron { color: #aab9db; font-size: 17px; line-height: 1; }
+:root body .role-sidebar-shell .client-project-nav .client-nav-group { margin-top: 4px; }
 @media (max-width: 900px) {
   :root body .role-sidebar-shell:is(.shell, .bf-app),
   :root body .role-sidebar-shell .shell:not(.mgr-pm):not(.pm) { grid-template-columns: minmax(0, 1fr); }

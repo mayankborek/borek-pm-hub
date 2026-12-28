@@ -35,12 +35,9 @@ export function MilestonesPage() {
   const r = roadmap.data;
 
   return (
-    <section className="ms" aria-label={t('Project roadmap')}>
-      <header className="ms-head">
-        <div>
-          <h2>{t('Project roadmap')}</h2>
-          <p>{t('Project phases and delivery milestones')}{r.range_start && r.range_end ? ` · ${short(r.range_start)}–${formatDate(r.range_end)}` : ''}</p>
-        </div>
+    <section aria-label={t('Milestones')}>
+      <header className="ms-head pm-tab-head">
+        <h2>{t('Milestones')}</h2>
         {isPm && (
           <div className="ms-actions">
             <button type="button" className="btn" onClick={() => setPhases(true)}>{t('Manage phases')}</button>
@@ -48,11 +45,17 @@ export function MilestonesPage() {
           </div>
         )}
       </header>
-      <RoadmapChart
-        r={r}
-        onOpen={isPm ? setEditing : undefined}
-        note={t('Phase bars show duration. Diamonds mark milestone due dates. Progress comes from linked tasks.')}
-      />
+      <div className="ms">
+        <div className="pm-tab-bar">
+          <h3>{t('Project roadmap')}</h3>
+          {r.range_start && r.range_end && <span>{short(r.range_start)}–{formatDate(r.range_end)}</span>}
+        </div>
+        <RoadmapChart
+          r={r}
+          onOpen={isPm ? setEditing : undefined}
+          note={t('Phase bars show duration. Diamonds mark milestone due dates. Progress comes from linked tasks.')}
+        />
+      </div>
       {phases && <ManagePhases projectId={project.id} onClose={() => setPhases(false)} />}
       {creating && <MilestoneDialog projectId={project.id} r={r} onClose={() => setCreating(false)} />}
       {editing && allMilestones(r).some((m) => m.id === editing) && (

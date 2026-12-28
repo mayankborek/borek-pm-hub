@@ -41,7 +41,7 @@ import { AmOverviewPage } from '@/features/accountManager/AmOverviewPage';
 import { AmOfferPage } from '@/features/accountManager/AmOfferPage';
 import { AmReportsPage } from '@/features/accountManager/AmReportsPage';
 import { AmNotificationsPage, AmPreferencesPage, AmProfilePage, AmSecurityPage } from '@/features/accountManager/AmSettingsPages';
-import { PmNotificationsPage, PmPreferencesPage, PmProfilePage, PmSecurityPage } from '@/features/profile/PmAccountPages';
+import { AccountSettingsPage } from '@/features/profile/AccountPages';
 import { AdminLayout } from '@/features/admin/AdminLayout';
 import { AdminUsersPage } from '@/features/admin/AdminUsersPage';
 import { AdminOrganisationsPage } from '@/features/admin/AdminOrganisationsPage';
@@ -66,7 +66,7 @@ import { MilestonesPage } from '@/features/milestones/MilestonesPage';
 import { ProjectMemberPage, ProjectPeoplePage, ProjectSettingsPage } from '@/features/projects/ProjectSettingsPages';
 import { TaskCreatePage } from '@/features/tasks/TaskCreatePage';
 import { MyWorkPage } from '@/features/tasks/MyWorkPage';
-import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
+import { TaskRedirect } from '@/features/tasks/TaskPopup';
 import { AmChangeRequestPage, ManagerChangeRequestPage } from '@/features/changeRequests/ManagerChangeRequests';
 import { DeveloperLayout } from '@/features/developer/DeveloperLayout';
 import { ForbiddenPage, NotFoundPage } from '@/features/errors/ErrorPages';
@@ -229,7 +229,7 @@ export const router = createBrowserRouter([
                 element: <ManagerPmScope />,
                 children: [
                   { path: 'tasks/new', element: <TaskCreatePage /> },
-                  { path: 'tasks/:taskId', element: <TaskDetailPage /> },
+                  { path: 'tasks/:taskId', element: <TaskRedirect /> },
                 ],
               },
               { path: 'pre-projects', element: <PreProjectsPage /> },
@@ -341,13 +341,13 @@ export const router = createBrowserRouter([
               },
             ],
           },
-          { path: 'profile', element: <ByRole developer={<AdminSettingsPage section="profile" area="developer" />} other={<PmProfilePage />} /> },
-          { path: 'profile/security', element: <ByRole developer={<AdminSettingsPage section="security" area="developer" />} other={<PmSecurityPage />} /> },
-          { path: 'profile/notifications', element: <ByRole developer={<AdminSettingsPage section="notifications" area="developer" />} other={<PmNotificationsPage />} /> },
-          { path: 'profile/preferences', element: <ByRole developer={<AdminSettingsPage section="preferences" area="developer" />} other={<PmPreferencesPage />} /> },
+          { path: 'profile', element: <AccountSettingsPage /> },
+          { path: 'profile/security', element: <Navigate to={paths.profile} replace /> },
+          { path: 'profile/notifications', element: <Navigate to={paths.profile} replace /> },
+          { path: 'profile/preferences', element: <Navigate to={paths.profile} replace /> },
           { path: 'tasks', element: <TaskListRedirect /> },
           { path: 'tasks/new', element: <TaskCreatePage /> },
-          { path: 'tasks/:taskId', element: <TaskDetailPage /> },
+          { path: 'tasks/:taskId', element: <TaskRedirect /> },
 
           { path: 'forbidden', element: <ForbiddenPage /> },
           { path: '*', element: <NotFoundPage /> },

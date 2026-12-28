@@ -1,4 +1,4 @@
-/* Dashboard tabs, shared by the PM, Account Manager and Manager shells (global theme tokens only). */
+/* Dashboard tabs, shared by the Account Manager and Manager shells (global theme tokens only). */
 .dash-tabs { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 20px; border-bottom: 1px solid var(--line); }
 .dash-tabs a { margin-bottom: -1px; padding: 6px 0 10px; border-bottom: 2px solid transparent; color: var(--muted); font-size: var(--fs-14); line-height: 20px; text-decoration: none; white-space: nowrap; }
 .dash-tabs a:hover { color: var(--ink); text-decoration: none; }
@@ -13,8 +13,8 @@
 /* Paging under a long list */
 .ph-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; font-size: var(--fs-13); color: var(--muted); }
 
-/* PM pages bring their own padding; under the tabs they line up with them instead. */
-.shell.pm .dash-tabs + .page-body { padding: 8px 0 0; }
-.shell.pm .content:has(.dash-tabs) { padding: 32px; }
-.shell.pm .content:has(.dash-tabs) .fit { max-width: none; }
-@media (max-width: 860px) { .shell.pm .content:has(.dash-tabs) { padding: 16px; } }
+/* PM dashboard pages: one set of page edges, so the pages' own padding goes. */
+.shell.pm .dash-page .fit > .page-body { padding: 0; }
+.shell.pm .content.dash-page { padding: 32px; }
+.shell.pm .content.dash-page .fit { max-width: none; }
+@media (max-width: 860px) { .shell.pm .content.dash-page { padding: 16px; } }

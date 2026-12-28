@@ -29,9 +29,6 @@ export const paths = {
   projectDataCenter: (id: string) => `/projects/${id}/data-management-center`,
   projectReport: (id: string, reportId: string) => `/projects/${id}/reports/${reportId}`,
   profile: '/profile',
-  pmSecurity: '/profile/security',
-  pmNotifications: '/profile/notifications',
-  pmPreferences: '/profile/preferences',
   preProjects: '/pre-projects',
   preProject: (id: string) => `/pre-projects/${id}`,
   projectOffer: (id: string) => `/projects/${id}/offer`,
@@ -154,17 +151,3 @@ export const homeFor = (role: Role) =>
           : role === 'manager'
             ? paths.managerHome
             : paths.myWork;
-
-export interface NavItem {
-  label: string;
-  to: string;
-  roles: Role[];
-  icon: string;
-}
-
-/** Sidebar entries, filtered by the current user's role. The PM's Projects, Project Health and Change Requests are Dashboard tabs (DashboardTabs.tsx). */
-export const navItems: NavItem[] = [
-  { label: 'Dashboard', to: paths.dashboard, roles: ['pm'], icon: '▦' },
-  { label: 'My Task', to: paths.myWork, roles: ['developer'], icon: '✓' },
-  { label: 'Pre-Projects', to: paths.preProjects, roles: ['pm'], icon: '◇' },
-];

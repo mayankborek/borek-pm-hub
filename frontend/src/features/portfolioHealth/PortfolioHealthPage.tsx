@@ -48,7 +48,7 @@ const matches = (r: HealthRow, f: Filter) => {
 };
 
 /**
- * Project Health, shared by the PM, Manager and Account Manager shells (each mounts it at its own URL). Everything comes from
+ * All Projects Status, shared by the PM, Manager and Account Manager shells (each mounts it at its own URL). Everything comes from
  * one call, GET /portfolio-health (Manager: all projects, Account Manager: their clients', PM: the ones they lead): the verdict
  * per project, the status board parts and the counts. Only the lead PM edits (`can_edit` per row).
  */
@@ -69,7 +69,7 @@ export function PortfolioHealthPage() {
   if (health.isError && !health.data) {
     const denied = health.error instanceof ApiError && health.error.status === 403;
     return denied ? (
-      <EmptyState title="No access" text="Project Health is for Managers, Account Managers and the PMs who lead projects." />
+      <EmptyState title="No access" text="All Projects Status is for Managers, Account Managers and the PMs who lead projects." />
     ) : (
       <ErrorState title="We couldn’t load the projects" text={parseApiError(health.error).message} onRetry={() => void health.refetch()} />
     );
@@ -97,7 +97,7 @@ export function PortfolioHealthPage() {
 
   return (
     <section className="ph">
-      <h2 className="ph-sr">{t('Project Health')}</h2>
+      <h2 className="ph-sr">{t('All Projects Status')}</h2>
 
       <div className="ph-tabrow">
         <div className="ph-tabs" role="tablist" aria-label={t('Project type')}>

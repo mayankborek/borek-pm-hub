@@ -34,9 +34,8 @@ export function RequirementsSection() {
 
   return (
     <section className="rql" aria-label={t('Requirements')}>
-      <div className="rql-intro">
+      <div className="rql-intro pm-tab-head">
         <h2>{t('Requirements and acceptance')}</h2>
-        <p>{t('Define the outcome first, then link the work and milestone.')}</p>
       </div>
 
       {composing && <RequirementForm projectId={project.id} onDone={() => setComposing(false)} />}

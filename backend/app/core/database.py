@@ -1,6 +1,8 @@
 """Async engine, session factory and the declarative base shared by all models."""
 
 import uuid
+import ssl
+from pathlib import Path
 from collections.abc import AsyncIterator
 from datetime import datetime
 from functools import lru_cache
@@ -53,14 +55,18 @@ class TimestampMixin:
 
 def create_engine(database_url: str | None = None) -> AsyncEngine:
     settings = get_settings()
+    connect_args: dict[str, object] = {
+        "server_settings": {"statement_timeout": str(settings.db_statement_timeout_ms)}
+    }
+    ca_path = Path(settings.db_ssl_ca_path)
+    if ca_path.is_file():
+        connect_args["ssl"] = ssl.create_default_context(cafile=str(ca_path))
     return create_async_engine(
         database_url or settings.database_url,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_pre_ping=True,
-        connect_args={
-            "server_settings": {"statement_timeout": str(settings.db_statement_timeout_ms)}
-        },
+        connect_args=connect_args,
     )
 
 

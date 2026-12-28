@@ -6,6 +6,7 @@ import { fmtDate } from '@/features/developer/devUi';
 import { PRIORITY_LABEL } from '@/features/accountManager/amWork';
 import { Icon } from '@/features/client/icons';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
+import { useTaskLink } from '@/features/tasks/taskLink';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useMyTasks } from './myWorkApi';
 import type { Task } from './tasksApi';
@@ -24,7 +25,7 @@ export function MyWorkPage() {
   return (
     <section className="workdesk" aria-labelledby="workdesk-title">
       <header className="workdesk-heading">
-        <div><h2 id="workdesk-title">{t('Assigned to you')}</h2><p>{t('Your tasks across all projects. Keep track of what needs your attention.')}</p></div>
+        <div><h2 id="workdesk-title">{t('Assigned to you')}</h2></div>
         <Link className="workdesk-projects" to={paths.projects}>{t('View projects')} <span aria-hidden="true">↗</span></Link>
       </header>
       {query.isPending ? <LoadingState title={t('Loading your work')} text={t('Fetching your assigned tasks and items that need attention.')} />
@@ -36,6 +37,7 @@ export function MyWorkPage() {
 
 function WorkList({ tasks }: { tasks: Task[] }) {
   const { t } = usePrefs();
+  const taskLink = useTaskLink();
   const [view, setView] = useState<View>('open');
   const [search, setSearch] = useState('');
   const [project, setProject] = useState('');
@@ -80,11 +82,11 @@ function WorkList({ tasks }: { tasks: Task[] }) {
         {!shown.length ? <div className="workdesk-empty"><h3>{t('No tasks in this view')}</h3><p>{t('Try another view or clear your filters.')}</p>{(search || project) && <button type="button" onClick={clear}>{t('Clear filters')}</button>}</div> : (
           <div className="workdesk-cards" aria-label={t('Assigned tasks')}>
             {shown.map((task) => <article className={`workdesk-card is-${task.status.category}`} key={task.id} title={t(PRIORITY_LABEL[task.priority])}>
-              <div className="workdesk-task-info"><Link className="workdesk-task" to={paths.task(task.id)}><strong>{task.title}</strong></Link><div className="workdesk-task-meta"><span className="workdesk-key">{task.key}</span><Link className="workdesk-project" to={paths.project(task.project_id)}>{task.project_name}</Link></div></div>
+              <div className="workdesk-task-info"><Link className="workdesk-task" {...taskLink(task.id)}><strong>{task.title}</strong></Link><div className="workdesk-task-meta"><span className="workdesk-key">{task.key}</span><Link className="workdesk-project" to={paths.project(task.project_id)}>{task.project_name}</Link></div></div>
               <span className={`workdesk-status is-${task.status.category}`}><i aria-hidden="true" />{t(task.status.name)}</span>
               <span className={`workdesk-priority is-${task.priority}`}>{t(PRIORITY_LABEL[task.priority])}</span>
               <Due task={task} />
-              <Link className="workdesk-open" to={paths.task(task.id)} aria-label={t('Open {title}', { title: task.title })}><Icon name="arrow" /></Link>
+              <Link className="workdesk-open" {...taskLink(task.id)} aria-label={t('Open {title}', { title: task.title })}><Icon name="arrow" /></Link>
             </article>)}
           </div>
         )}
@@ -97,7 +99,7 @@ function WorkList({ tasks }: { tasks: Task[] }) {
   );
 }
 
-function Due({ task }: { task: Task }) {
+export function Due({ task }: { task: Task }) {
   const { t } = usePrefs();
   if (!task.due_date) return <span className="workdesk-muted">{t('No due date')}</span>;
   const late = isOpen(task) ? daysOverdue(task.due_date, todayIso()) : 0;

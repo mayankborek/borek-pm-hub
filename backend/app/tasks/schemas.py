@@ -326,6 +326,12 @@ class TaskOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None
+    comment_count: int = Field(
+        default=0, description="Comments on the task, deleted ones excluded."
+    )
+    attachment_count: int = Field(
+        default=0, description="Files and links on the task, deleted ones excluded."
+    )
     version: int
 
 

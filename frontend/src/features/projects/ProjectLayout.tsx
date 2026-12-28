@@ -7,14 +7,16 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useProject, useProjects } from './projectsApi';
 import { ReportLink } from '@/features/portfolioHealth/ProjectName';
-import { AllProjectsLink } from '@/features/dashboard/AllProjectsLink';
 import { PmIcon } from './pmIcons';
+import { STATUS_LABEL } from './projectUi';
 import type { Project } from './types';
 import '@/features/changeRequests/changeRequests.css';
 import '@/features/reports/reports.css';
+import '@/features/tasks/myWork.css';
 import '@/features/tasks/tasks.css';
 import './projects.css';
 import './pmSettings.css';
+import './pmProject.css';
 
 export const useProjectContext = () => useOutletContext<Project>();
 
@@ -107,39 +109,43 @@ export function ProjectLayout() {
   const hasDataCenter =
     project.type === 'external' && !!project.members?.some((m) => m.user_id === user?.id && m.project_role === 'project_lead');
   const closed = project.status === 'completed' || project.status === 'cancelled';
+  // PM only: a developer's pages (Overview, Board, Backlog) are all in the sidebar.
   const tabs = [
     { label: 'Overview', to: paths.project(projectId), end: true },
-    { label: 'Backlog', to: paths.projectList(projectId) },
     { label: 'Board', to: paths.projectBoard(projectId) },
-    ...(isPm
-      ? [
-          { label: 'Change Requests', to: paths.projectChangeRequests(projectId) },
-          { label: 'Milestones', to: paths.projectMilestones(projectId) },
-          { label: 'Reports', to: paths.projectReports(projectId) },
-          ...(hasDataCenter ? [{ label: 'Data Management Center', to: paths.projectDataCenter(projectId) }] : []),
-          { label: 'Project Offer', to: paths.projectOffer(projectId) },
-          { label: 'Settings', to: paths.projectSettings(projectId) },
-        ]
-      : []),
+    { label: 'Backlog', to: paths.projectList(projectId) },
+    { label: 'Change Requests', to: paths.projectChangeRequests(projectId) },
+    { label: 'Milestones', to: paths.projectMilestones(projectId) },
+    { label: 'Reports', to: paths.projectReports(projectId) },
+    ...(hasDataCenter ? [{ label: 'Data Management Center', to: paths.projectDataCenter(projectId) }] : []),
+    { label: 'Project Offer', to: paths.projectOffer(projectId) },
+    { label: 'Settings', to: paths.projectSettings(projectId) },
   ];
 
   const page = (
-    <div className="project-page">
+    <div className={isPm ? 'project-page pm-project' : 'project-page'}>
       <div className="project-head">
-        {isPm && <AllProjectsLink to={paths.projects} />}
         <div className="page-header">
           <div>
-            <div className="proj-eyebrow">{isPm ? (project.type === 'internal' ? t('Internal project') : t('External project')) : (project.type === 'internal' ? t('Internal') : t('External'))}</div>
+            {!isPm && <div className="proj-eyebrow">{t(project.type === 'internal' ? 'Internal' : 'External')}</div>}
             <ProjectSwitcher project={project} />
+            {isPm && (
+              <p className="pm-project-meta">
+                <span className={`workdesk-status${project.status === 'active' ? ' is-in_progress' : ''}`}>{t(STATUS_LABEL[project.status])}</span>
+                {[t(project.type === 'internal' ? 'Internal' : 'External'), project.client_organisation?.name].filter(Boolean).join(' · ')}
+              </p>
+            )}
           </div>
         </div>
-        <nav className="tabs" aria-label={t('Project')}>
-          {tabs.map((tab) => (
-            <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => (isActive ? 'tab active' : 'tab')}>
-              {t(tab.label)}
-            </NavLink>
-          ))}
-        </nav>
+        {isPm && (
+          <nav className="tabs" aria-label={t('Project')}>
+            {tabs.map((tab) => (
+              <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => (isActive ? 'tab active' : 'tab')}>
+                {t(tab.label)}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </div>
       {closed && pathname === paths.project(projectId) ? <ClosedProject project={project} /> : <Outlet context={project} />}
     </div>

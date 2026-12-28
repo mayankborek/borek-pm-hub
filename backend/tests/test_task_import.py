@@ -25,7 +25,7 @@ from app.tasks import csv_import, importer, router, transfer
 from app.tasks.csv_import import ImportFileError, parse_file
 from app.tasks.models import Task, TaskActivity, TaskAttachment, TaskComment, WorkflowStatus
 from app.users.models import User
-from tests.conftest import make_project, make_task, make_user
+from tests.conftest import make_project, make_task, make_user, status_by_name
 from tests.test_auth import HEADER, build_app, client_for
 from tests.test_task_export import out, parse
 
@@ -1015,3 +1015,20 @@ async def test_the_report_is_capped_but_counts_are_complete(
     assert body["warning_count"] == 250
     assert len(body["warnings"]) == 200
     assert body["warnings"][0]["row"] == 2
+
+
+async def test_review_and_testing_stay_in_progress_without_those_columns(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    """Code review and Testing are optional columns: without them the work is still in progress."""
+    for name in ("Code review", "Testing"):
+        await session.delete(await status_by_name(session, world.project.id, name))
+    await session.commit()
+    data = jira_csv(
+        issue("PT-1", Status="In Review", **{"Status category": ""}),
+        issue("PT-2", Status="Testing", **{"Status category": ""}),
+    )
+
+    body = (await post_import(client, world.project, world.pm, data, dry_run=False)).json()
+
+    assert body["unknown_statuses"] == {"In Review": "In progress", "Testing": "In progress"}

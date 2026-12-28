@@ -1,3 +1,4 @@
+import { useAuth } from '@/features/auth/AuthContext';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStaffPaths } from '@/app/staffPaths';
@@ -96,6 +97,7 @@ export function ProjectReportsPage() {
   const [filter, setFilter] = useState<'all' | 'draft' | 'shared'>('all');
   const [q, setQ] = useState('');
   const [generating, setGenerating] = useState(false);
+  const isPm = useAuth().user?.role === 'pm';
 
   if (list.isError) return <ErrorState title="We couldn’t load the reports" onRetry={() => void list.refetch()} />;
   if (!list.data) return <LoadingState title="Loading reports" />;
@@ -110,20 +112,23 @@ export function ProjectReportsPage() {
 
   return (
     <section className="rep" aria-label={t('Reports')}>
-      <div className="rep-head">
+      <div className="rep-head pm-tab-head">
         <div>
           <h2>{t('Reports')}</h2>
-          <p>{t('Create, review and share project updates in one place.')}</p>
+          {!isPm && <p>{t('Create, review and share project updates in one place.')}</p>}
         </div>
         <button type="button" className="btn" onClick={() => setGenerating(true)}>+ {t('Generate report')}</button>
       </div>
 
-      <div className="req-filters rep-filters" role="tablist" aria-label={t('Filter reports')}>
+      <div className="pm-tab-card">
+      <div className="req-filters rep-filters">
+        <div className="rep-tabs" role="tablist" aria-label={t('Filter reports')}>
         {tabs.map(([f, label, n]) => (
           <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'req-on' : undefined} onClick={() => setFilter(f)}>
             {t(label)} <span>{n}</span>
           </button>
         ))}
+        </div>
         <input className="input rep-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search reports…')} aria-label={t('Search reports')} />
       </div>
 
@@ -157,6 +162,7 @@ export function ProjectReportsPage() {
           </div>
         </div>
       )}
+      </div>
 
       {generating && <ReportDialog projectId={project.id} projectName={project.name} side="team" internal={project.type !== 'external'} onClose={() => setGenerating(false)} onCreated={(r) => navigate(sp.projectReport(project.id, r.id))} />}
     </section>

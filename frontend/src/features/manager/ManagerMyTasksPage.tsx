@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { paths } from '@/app/routes';
 import { PriorityMark } from '@/features/accountManager/AmWorkParts';
 import { fmtDate } from '@/features/developer/devUi';
 import { useMyTasks } from '@/features/tasks/myWorkApi';
+import { useTaskLink } from '@/features/tasks/taskLink';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import '@/features/accountManager/amWork.css';
@@ -11,6 +11,7 @@ import '@/features/accountManager/amWork.css';
 /** My tasks for a Manager (switched on by the administrator): what is assigned to them across projects, from GET /me/tasks. */
 export function ManagerMyTasksPage() {
   const { t } = usePrefs();
+  const taskLink = useTaskLink();
   const tasks = useMyTasks();
   const [q, setQ] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -47,7 +48,7 @@ export function ManagerMyTasksPage() {
             <tbody>
               {rows.map((x) => (
                 <tr key={x.id}>
-                  <td><Link to={paths.managerTask(x.id)} className="wk-title">{x.key} · {x.title} · {x.project_name}</Link></td>
+                  <td><Link {...taskLink(x.id)} className="wk-title">{x.key} · {x.title} · {x.project_name}</Link></td>
                   <td>{x.status.name}</td>
                   <td className="muted">{x.due_date ? fmtDate(x.due_date) : '–'}</td>
                   <td><PriorityMark priority={x.priority} /></td>

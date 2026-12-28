@@ -4,15 +4,15 @@ import { paths } from '@/app/routes';
 import { api, ApiError, describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useAuthConfig } from './authConfig';
-import borekLogo from '@/assets/borek-logo.png';
-import heroArt from '@/assets/login-hero.jpg';
+import { AuthHero } from './AuthHero';
+import { LOGIN_STRINGS } from './loginStrings';
 import './login.css';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Password recovery (Figma "Profile and recovery"): ask for the work email, then tell the person to check the inbox. */
 export function ForgotPasswordPage() {
-  const { t } = usePrefs();
+  const { t, lang } = usePrefs();
   const prefill = (useLocation().state as { email?: string } | null)?.email ?? '';
   const [email, setEmail] = useState(prefill);
   const [error, setError] = useState('');
@@ -54,13 +54,7 @@ export function ForgotPasswordPage() {
   return (
     <div className="login-page">
       <div className="page">
-        <section className="hero">
-          <div className="art" aria-hidden="true" style={{ backgroundImage: `url(${heroArt})` }} />
-          <div>
-            <img className="logo" src={borekLogo} alt="Borek Solutions Group" />
-            <div className="product">Borek Flow</div>
-          </div>
-        </section>
+        <AuthHero title={LOGIN_STRINGS[lang].heroTitle} text={LOGIN_STRINGS[lang].heroText} />
 
         <main className="panel">
           <div className="form-wrap" aria-busy={busy}>

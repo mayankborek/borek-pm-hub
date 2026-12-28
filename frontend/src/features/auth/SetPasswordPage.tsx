@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { api, ApiError } from '@/shared/api/client';
-import borekLogo from '@/assets/borek-logo.png';
-import heroArt from '@/assets/login-hero.jpg';
+import { AuthHero } from './AuthHero';
+import { LOGIN_STRINGS } from './loginStrings';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { usePasswordReset } from './authConfig';
 import './login.css';
@@ -16,7 +16,7 @@ const readToken = () => new URLSearchParams(window.location.hash.slice(1)).get('
 
 /** Landing page of the link an administrator hands over: choose a password, then sign in. */
 export function SetPasswordPage() {
-  const { t } = usePrefs();
+  const { t, lang } = usePrefs();
   const navigate = useNavigate();
   const fromInvitation = !!(useLocation().state as { fromInvitation?: boolean } | null)?.fromInvitation;
   const [token] = useState(readToken);
@@ -72,13 +72,7 @@ export function SetPasswordPage() {
   return (
     <div className="login-page">
       <div className="page">
-        <section className="hero">
-          <div className="art" aria-hidden="true" style={{ backgroundImage: `url(${heroArt})` }} />
-          <div>
-            <img className="logo" src={borekLogo} alt="Borek Solutions Group" />
-            <div className="product">Borek Flow</div>
-          </div>
-        </section>
+        <AuthHero title={LOGIN_STRINGS[lang].heroTitle} text={LOGIN_STRINGS[lang].heroText} />
 
         <main className="panel">
           <div className="form-wrap" aria-busy={busy}>

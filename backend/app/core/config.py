@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     trust_proxy_headers: bool = False
 
     database_url: str = "postgresql+asyncpg://pmhub:change-me@localhost:5432/pmhub"
+    # Optional PostgreSQL CA bundle (for verified Supabase TLS connections).
+    db_ssl_ca_path: str = "certs/supabase-ca.crt"
     db_pool_size: int = 10
     db_max_overflow: int = 5
     # Queries running longer than this are cancelled by PostgreSQL (protects the pool).

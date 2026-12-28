@@ -1,0 +1,62 @@
+/* Project Overview (PM and developer). Tiles, list and rows come from My Work (myWork.css). */
+
+/* Project pages sit on the same edges as My Work and Projects. */
+.dv-app .shell.pm .project-page { width: 100%; max-width: 1440px; margin: 0 auto; padding: 26px 0 0; }
+/* The Overview scrolls with the page, not in a box of its own. */
+.dv-app .shell.pm .project-page:has(> .dov) { height: auto; }
+
+
+.dov { margin-top: 22px; color: var(--bf-ink); }
+.dov a { color: inherit; text-decoration: none; }
+.dov .workdesk-summary { margin-top: 0; }
+.dov-columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.dov-main { display: grid; gap: 20px; min-width: 0; }
+
+.dov .workdesk-views button span { display: inline; color: var(--bf-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.dov .dov-link { color: var(--dv-link); font-size: 12px; font-weight: 500; }
+.dov .dov-link:hover { text-decoration: underline; }
+.dov-note { padding: 32px 20px; color: var(--bf-muted); font-size: 12px; text-align: center; }
+
+/* The title link covers the row, so the whole row opens the task. */
+.dov-row { position: relative; }
+.dov-row:last-child { border-radius: 0 0 12px 12px; }
+.dov-row .workdesk-task::after { content: ''; position: absolute; inset: 0; }
+.dov-row .workdesk-task:focus-visible { outline: none; }
+.dov-row .workdesk-task:focus-visible::after { outline: 2px solid var(--dv-link); outline-offset: -2px; }
+.dov .workdesk-open { display: grid; place-items: center; color: var(--bf-muted); }
+.dov-row:hover .workdesk-open { color: var(--dv-link); }
+
+.dov-card { padding: 18px 20px; border: 1px solid var(--bf-line); border-radius: 12px; background: var(--bf-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 3%); }
+.dov .dov-card h2 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--bf-ink); }
+.dov-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dov-card-head strong { font-size: 18px; line-height: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.dov-bar { height: 5px; margin: 10px 0 9px; border-radius: 5px; background: var(--bf-bg); overflow: hidden; }
+.dov-bar i { display: block; height: 100%; border-radius: inherit; background: var(--dv-link); }
+.dov-card > p { margin: 0; color: var(--bf-muted); font-size: 12px; line-height: 18px; }
+
+.dov-counts { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--bf-line); }
+.dov .dov-counts h3 { margin: 0 0 8px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--bf-ink); }
+.dov-counts dl { margin: 0; }
+.dov-counts dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; padding: 4px 0; font-size: 12px; line-height: 18px; }
+.dov-counts dt { color: var(--bf-muted); overflow-wrap: anywhere; }
+.dov-counts dd { display: flex; align-items: center; gap: 12px; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dov-counts .is-zero dd { color: var(--bf-muted); font-weight: 400; }
+.dov-count-track { flex: 1; height: 5px; }
+.dov-count-track i { display: block; height: 100%; border-radius: 5px; background: var(--bf-muted); opacity: .75; }
+.dov-count-track i.is-in_progress { background: var(--dv-link); opacity: 1; }
+.dov-count-track i.is-blocked { background: var(--bf-red); opacity: 1; }
+.dov-count-track i.is-done { background: var(--bf-green); opacity: 1; }
+
+.dov-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 32px; margin: 12px 0 0; }
+.dov-details > div { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 6px 0; font-size: 12px; line-height: 18px; }
+.dov-details dt { color: var(--bf-muted); }
+.dov-details dd { margin: 0; overflow-wrap: anywhere; }
+.dov-details small { display: block; color: var(--bf-muted); font-size: 11px; }
+
+@media (max-width: 1200px) {
+  .dov-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .dv-app .shell.pm .project-page { padding-top: 20px; }
+  .dov-details { grid-template-columns: minmax(0, 1fr); }
+}

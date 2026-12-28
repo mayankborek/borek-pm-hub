@@ -1,0 +1,80 @@
+/* Account settings of Project Managers and Developers (AccountPages.tsx). */
+.acct { max-width: 1440px; color: var(--ink); }
+.dv-app .acct { padding-top: 26px; }
+.acct h1 { margin: 0; font-size: 25.5px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; }
+.acct-lead { margin: 4px 0 24px; font-size: 13.5px; color: var(--muted); }
+
+.acct-card { min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.acct-card > header { padding: 18px 22px 16px; }
+.acct-card h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.acct-card > header p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+.acct-avatar { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--tint); color: var(--link); font-size: 18px; font-weight: 700; }
+
+.acct-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 58px; padding: 8px 22px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.acct-label { color: var(--muted); }
+.acct-value { font-weight: 500; overflow-wrap: anywhere; }
+.acct-value.empty { color: var(--muted); font-weight: 400; }
+.acct-note { font-size: 12px; color: var(--muted); }
+.acct-row input { width: 100%; height: 36px; box-sizing: border-box; padding: 0 11px; border: 1px solid var(--field); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.acct-actions { display: flex; gap: 8px; }
+.acct-btn { height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 600 12.5px Inter, sans-serif; white-space: nowrap; cursor: pointer; }
+.acct-btn:hover { background: var(--surface-2); }
+.acct-btn.primary { border-color: var(--btn-primary); background: var(--btn-primary); color: #fff; }
+.acct-btn.primary:hover { opacity: .9; }
+.acct-btn:disabled { opacity: .5; cursor: default; }
+
+.acct-setting { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 22px; border-top: 1px solid var(--line); cursor: pointer; }
+.acct-setting strong { display: block; font-size: 13.5px; font-weight: 600; }
+.acct-setting small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.acct-switch { position: relative; flex: none; width: 38px; height: 22px; margin: 0; border-radius: 11px; background: var(--field); appearance: none; cursor: pointer; transition: background .15s; }
+.acct-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.acct-switch:checked { background: #2f5bff; }
+.acct-switch:checked::after { transform: translateX(16px); }
+
+.acct-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.acct-cols > div { display: grid; gap: 20px; min-width: 0; }
+.acct-card > .acct-id { display: flex; align-items: center; gap: 16px; padding: 22px; }
+.acct-id h2 { font-size: 18px; }
+
+.acct-pref { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 22px; border-top: 1px solid var(--line); }
+.acct-pref.stack { display: block; padding: 16px 22px 22px; }
+.acct-pref h3 { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.acct :is(.acct-seg, .acct-themes) input { position: absolute; opacity: 0; pointer-events: none; }
+.acct-seg { display: flex; padding: 3px; border-radius: 9px; background: var(--surface-2); }
+.acct-seg label { position: relative; cursor: pointer; }
+.acct-seg span { display: block; padding: 0 14px; border-radius: 7px; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 30px; }
+.acct-seg :checked + span { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgb(11 18 32 / 16%); }
+.acct-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+.acct-themes label { position: relative; color: var(--muted); font-size: 13px; font-weight: 500; text-align: center; cursor: pointer; }
+.acct-themes span { display: block; margin-top: 8px; }
+.acct-themes :checked ~ span { color: var(--ink); font-weight: 600; }
+.acct-themes :checked + .acct-preview { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #2f5bff; }
+.acct-themes :focus-visible + .acct-preview, .acct-seg :focus-visible + span { outline: 2px solid var(--link); outline-offset: 5px; }
+.acct-seg :focus-visible + span { outline-offset: 1px; }
+.acct-preview { display: grid; grid-template: 1fr 1fr / 34px 1fr; gap: 6px; box-sizing: border-box; width: 100%; height: 104px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: #f3f4f8; }
+.acct-preview b { border-radius: 4px; background: #fff; }
+.acct-preview b:first-child { grid-row: 1 / 3; background: #0f1535; }
+.acct-preview.is-dark { background: #0d1321; }
+.acct-preview.is-dark b { background: #26324d; }
+.acct-preview.is-dark b:first-child { background: #1b2450; }
+
+/* The shared Security section, laid out as this page's rows. */
+.acct .sec h3 { margin: 0 0 2px; font-size: 13.5px; }
+.acct .sec .sec-d, .acct .sec .sec-box span { font-size: 13px; }
+.acct .sec .sec-password { margin: 0; }
+.acct .sec .sec-password > :is(h3, .sec-d), .acct .sec hr { display: none; }
+.acct .sec :is(.sec-box, .sec-session) { margin: 0; padding: 14px 22px; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.acct .sec .sec-box strong { margin-bottom: 2px; font-size: 13.5px; font-weight: 600; }
+.acct .sec :is(.sec-box .sec-primary, .sec-logout) { min-width: 0; height: 34px; margin: 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 600 12.5px Inter, sans-serif; }
+.acct .sec :is(.sec-box .sec-primary, .sec-logout):hover { background: var(--surface-2); text-decoration: none; }
+.acct .sec .sec-status { margin: 0; padding: 12px 22px; border-top: 1px solid var(--line); font-size: 13px; }
+.acct .sec .sec-status:empty { padding: 0; border: 0; min-height: 0; }
+
+.acct :is(button, input):focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+@media (max-width: 1000px) { .acct-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .acct-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 22px; }
+  .acct-row .acct-label { grid-column: 1 / -1; }
+}

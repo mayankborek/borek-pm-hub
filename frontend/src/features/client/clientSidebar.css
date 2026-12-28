@@ -1,6 +1,5 @@
 /* Compact client navigation with collapsible selected-project shortcuts. */
 .am.am-client.client-workspace > .shell { grid-template-columns: 232px minmax(0, 1fr); }
-:root .am.am-client.client-workspace .topbar h2::after { display: none; }
 .am.am-client.client-workspace .client-sidebar {
   padding: 0 16px 20px;
   gap: 0;
@@ -12,38 +11,33 @@
   scrollbar-width: thin;
 }
 .client-sidebar-head {
-  display: flex; flex-shrink: 0; align-items: center; justify-content: center;
-  min-height: 70px; margin-bottom: 12px; border-bottom: 1px solid #293151;
+  display: flex; justify-content: center; flex-shrink: 0; align-items: center;
+  min-height: 70px; margin-bottom: 4px;
 }
-.client-sidebar-brand { display: flex; align-items: center; justify-content: center; padding: 8px; border-radius: 6px; }
+.client-sidebar-brand { display: flex; align-items: center; padding: 8px 12px; border-radius: 6px; }
 .am.am-client.client-workspace .client-sidebar .logo { display: block; width: 108px; height: auto; margin: 0; }
 .client-sidebar-body { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 18px; }
-.client-sidebar-links { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 18px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #414b75 transparent; }
-.client-sidebar .client-nav-group { display: flex; flex-direction: column; gap: 4px; }
+.client-sidebar-links { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 16px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #414b75 transparent; }
+.client-sidebar .client-nav-group { display: flex; flex-direction: column; gap: 2px; }
 .client-sidebar .client-nav-link {
-  display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 12px;
-  border: 1px solid transparent; border-radius: 8px; color: #c8d1ec;
+  display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 8px 12px; box-sizing: border-box;
+  border-radius: 8px; color: #b9c4e4;
   font-size: 13px; line-height: 20px; font-weight: 500; text-decoration: none;
   transition: background .15s, color .15s;
 }
 .client-nav-link > span { min-width: 0; overflow-wrap: anywhere; }
 .client-nav-icon { display: block; width: 18px; height: 18px; flex: 0 0 18px; }
-.client-sidebar .client-nav-link:hover { background: #1e274b; color: #fff; text-decoration: none; }
-.client-sidebar .client-nav-link.is-active { background: #26365f; border-color: #384d7c; color: #fff; }
+.client-sidebar .client-nav-link:not(.is-active):hover { background: rgba(255, 255, 255, .05); color: #fff; text-decoration: none; }
+.client-sidebar .client-nav-link.is-active { background: #2a3a68; color: #fff; font-weight: 600; }
 .client-sidebar .client-nav-link.is-active .client-nav-icon { color: #a9c5ff; }
-.client-sidebar :is(a, button, select):focus-visible { outline: 2px solid #b7ceff; outline-offset: 3px; }
-.client-project-shortcuts { padding-top: 12px; border-top: 1px solid #293151; }
-.client-project-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: #b1bfdf; font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; text-align: left; }
-.client-project-toggle:hover { background: #1e274b; color: #fff; }
-.client-project-chevron { width: 15px; height: 15px; flex-shrink: 0; }
-.client-project-toggle[aria-expanded=true] .client-project-chevron { transform: rotate(180deg); }
-.client-sidebar .client-project-select { display: block; width: calc(100% - 16px); min-width: 0; min-height: 38px; margin: 6px 8px 10px; padding: 7px 9px; border: 1px solid #41517c; border-radius: 7px; background: #1b254b; color: #fff; font: inherit; font-size: 12px; color-scheme: dark; text-overflow: ellipsis; }
+.client-sidebar :is(a, button, select):focus-visible { outline: 2px solid #b7ceff; outline-offset: -2px; }
+.client-sidebar .client-project-select { display: block; width: 100%; min-width: 0; height: 38px; margin: 4px 0 8px; padding: 0 34px 0 12px; box-sizing: border-box; border: 1px solid #323f6b; border-radius: 8px; appearance: none; background: #1a2347 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23b9c4e4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; color: #fff; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; color-scheme: dark; text-overflow: ellipsis; }
 .client-sidebar-hint { margin: 8px 12px; color: #b1bfdf; font-size: 11px; line-height: 17px; }
 .client-sidebar-hint button { border: 0; padding: 0; background: transparent; color: #c6d9ff; font: inherit; text-decoration: underline; cursor: pointer; }
-.client-sidebar-footer { display: grid; flex-shrink: 0; gap: 8px; margin-top: auto; padding-top: 16px; border-top: 1px solid #293151; }
+.client-sidebar-footer { display: grid; flex-shrink: 0; gap: 2px; margin-top: auto; }
 .client-sidebar .client-logout {
-  display: flex; align-items: center; gap: 12px; min-height: 46px; width: 100%; padding: 11px 14px;
-  border: 1px solid transparent; border-radius: 8px; background: transparent; color: #c8d1ec;
+  display: flex; align-items: center; gap: 12px; min-height: 38px; width: 100%; padding: 8px 12px; box-sizing: border-box;
+  border: 0; border-radius: 8px; background: transparent; color: #b9c4e4;
   font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
 }
 .client-sidebar .client-logout:hover { background: #35233c; color: #ffd5dd; }
@@ -63,9 +57,9 @@
   .client-sidebar-links { flex: none; overflow: visible; }
   .client-sidebar .client-nav-link { min-height: 44px; }
   .client-sidebar.is-expanded .client-sidebar-body { display: flex; }
-  .client-sidebar-footer { margin-top: 0; padding-top: 12px; }
+  .client-sidebar .client-logout { min-height: 44px; }
+  .client-sidebar-footer { margin-top: 0; }
   .am.am-client.client-workspace .topbar { padding: 12px 18px; min-height: 64px; height: auto; gap: 10px; flex-wrap: wrap; }
-  .am.am-client.client-workspace .topbar h2 { height: auto; min-height: 38px; font-size: 20px; }
   .am.am-client.client-workspace .topbar .right { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

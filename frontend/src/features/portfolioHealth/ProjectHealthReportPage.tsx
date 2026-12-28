@@ -145,7 +145,7 @@ export function ProjectHealthReportPage() {
       <EmptyState
         title={denied ? 'Access denied' : 'Project not found'}
         text={denied ? 'You do not have access to this project.' : 'This project does not exist or is no longer available.'}
-        action={<Link className="btn secondary" to={backTo}>{t('Back to Project Health')}</Link>}
+        action={<Link className="btn secondary" to={backTo}>{t('Back to All Projects Status')}</Link>}
       />
     );
   }
@@ -162,7 +162,7 @@ export function ProjectHealthReportPage() {
     <div className="phr">
       <header className="phr-head">
         <div>
-          <Link className="phr-back" to={paths.portfolioHealth}>← {t('Project Health')}</Link>
+          <Link className="phr-back" to={paths.portfolioHealth}>← {t('All Projects Status')}</Link>
           <h2>{r.code} · {r.name}</h2>
           <p>{r.client_organisation?.name ?? t('Internal')}</p>
         </div>

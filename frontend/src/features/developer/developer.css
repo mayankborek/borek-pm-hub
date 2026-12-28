@@ -4,7 +4,6 @@
 :root[data-theme=dark] .dv-app { --dv-link: #8FB4F5; }
 .dv-app .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .dv-app .muted { color: var(--bf-muted); }
-.dv-app .bf-title { font-size: 24px; font-weight: 500; }
 .dv-app .bf-brand { margin-bottom: 28px; }
 .dv-app .bf-side nav a { height: 44px; line-height: 44px; padding-left: 31px; margin-bottom: 4px; font-weight: 500; }
 .dv-app .bf-side nav a.on { font-weight: 500; }
@@ -12,7 +11,7 @@
 .dv-app .bf-side nav a.dim { color: rgba(255, 255, 255, .55); }
 .dv-app .bf-side nav a.dim:hover { color: #fff; }
 .dv-main { display: flex; flex-direction: column; background: var(--bf-bg); }
-.dv-main.white { background: var(--bf-surface); }.dv-content { padding: 0 32px 40px; flex: 1; min-width: 0; }
+.dv-content { padding: 0 32px 40px; flex: 1; min-width: 0; }
 .dv-app .dv-anchor { position: relative; }
 
 /* --- project header --- */

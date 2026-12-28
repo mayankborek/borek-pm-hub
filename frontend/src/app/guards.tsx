@@ -11,7 +11,7 @@ export function RequireAuth() {
   const location = useLocation();
   if (!user) {
     const to = location.pathname.startsWith('/client') ? paths.clientLogin : paths.login;
-    return <Navigate to={to} replace state={{ from: location.pathname }} />;
+    return <Navigate to={to} replace state={{ from: location.pathname + location.search }} />;
   }
   return <Outlet />;
 }

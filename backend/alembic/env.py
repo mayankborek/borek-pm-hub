@@ -1,11 +1,13 @@
 """Alembic environment (async). The database URL comes from app settings unless set explicitly."""
 
 import asyncio
+import ssl
+from pathlib import Path
 from logging.config import fileConfig
 
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.ext.asyncio import create_async_engine
 
 import app.core.model_registry  # noqa: F401  (registers all models on Base.metadata)
 from alembic import context
@@ -20,7 +22,9 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    return config.get_main_option("sqlalchemy.url") or get_settings().database_url
+    # The application .env is the source of truth.  An empty/legacy sqlalchemy.url
+    # value can otherwise select a synchronous psycopg2 driver for this async env.
+    return get_settings().database_url or config.get_main_option("sqlalchemy.url")
 
 
 def run_migrations_offline() -> None:
@@ -41,9 +45,11 @@ def _do_run_migrations(connection: Connection) -> None:
 
 
 async def _run_async_migrations() -> None:
-    section = config.get_section(config.config_ini_section, {})
-    section["sqlalchemy.url"] = _database_url()
-    engine = async_engine_from_config(section, prefix="sqlalchemy.", poolclass=pool.NullPool)
+    connect_args = {}
+    ca_path = Path(get_settings().db_ssl_ca_path)
+    if ca_path.is_file():
+        connect_args["ssl"] = ssl.create_default_context(cafile=str(ca_path))
+    engine = create_async_engine(_database_url(), poolclass=pool.NullPool, connect_args=connect_args)
     async with engine.connect() as connection:
         await connection.run_sync(_do_run_migrations)
     await engine.dispose()

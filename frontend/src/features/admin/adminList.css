@@ -1,0 +1,36 @@
+/* Admin Users and Client organisations: the shared list card (tasks/myWork.css, dashboard/pmList.css) in the admin shell. */
+.admin-list { --dv-link: var(--bf-blue); }
+.admin-list .bf-head h1 { font-size: 24px; line-height: 32px; letter-spacing: -.025em; font-weight: 650; }
+.admin-list .bf-head { gap: 12px 20px; margin-bottom: 18px; }
+.admin-list .bf-head .bf-btn { height: 38px; padding: 0 16px; border-radius: 8px; }
+.admin-list .bf-head .bf-btn:not(.primary):hover { border-color: var(--dv-link); }
+.admin-list .bf-head .bf-btn.primary:hover { background: color-mix(in srgb, var(--bf-primary) 88%, #fff); }
+
+.admin-list .dash-tabs { border-bottom-color: var(--bf-line); }
+.admin-list .dash-tabs a { color: var(--bf-muted); font-size: 14px; }
+.admin-list .dash-tabs a:is(.on, :hover) { color: var(--bf-ink); }
+.admin-list .dash-tabs a.on { border-bottom-color: var(--dv-link); }
+
+.admin-list .pm-list-tools { flex: 1 1 390px; }
+.admin-list .workdesk-search { flex: 1 1 260px; width: 280px; background: var(--bf-surface); }
+.admin-list .workdesk-search input { flex: 1; width: 100%; height: 32px; padding: 0; border: 0; outline: none; background: none; }
+.admin-list .workdesk-status.is-warn { color: #8a5200; background: var(--bf-sand); }
+:root[data-theme=dark] .admin-list .workdesk-status.is-warn { color: #f2c879; }
+
+.admin-list table { min-width: 760px; }
+.admin-list table :is(th, td) { background: none; padding: 0 16px 0 0; }
+.admin-list table :is(th, td):first-child { padding-left: 20px; }
+.admin-list tbody td { font-size: 13px; }
+.admin-list tbody td.names { padding-block: 12px; line-height: 19px; white-space: normal; }
+.admin-list tbody th { width: 38%; color: var(--bf-ink); }
+.admin-list tbody th small { font-size: 12px; }
+.admin-list .bf-person { gap: 12px; }
+.admin-list .bf-person .bf-av { width: 36px; height: 36px; background: var(--bf-tint); color: var(--bf-blue); font-size: 11px; font-weight: 600; }
+.admin-list tbody tr.is-off .bf-person .bf-av { background: var(--bf-bg); color: var(--bf-muted); }
+.admin-list tbody tr:hover th a { color: var(--dv-link); }
+.admin-list td.go { width: 44px; padding-right: 20px; text-align: right; }
+.admin-list td.go svg { display: inline-block; width: 15px; height: 15px; vertical-align: middle; }
+.admin-list tbody tr:hover td.go { color: var(--dv-link); }
+.admin-list .bf-error { margin: 0; padding: 14px 20px; }
+.admin-list .workdesk-empty h3 { font-size: 15px; font-weight: 500; }
+.admin-list .workdesk-empty button { margin-top: 14px; }

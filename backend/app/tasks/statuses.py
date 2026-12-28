@@ -19,12 +19,12 @@ from app.tasks.models import Task, WorkflowStatus
 from app.tasks.schemas import StatusCreate, StatusOut, StatusUpdate
 from app.users.models import User
 
+# The basics every new project starts with. Anything else (Code review, Testing, ...) is a column
+# the project's lead adds on the board when the team wants it.
 DEFAULT_STATUSES: list[tuple[str, StatusCategory]] = [
     ("Backlog", StatusCategory.BACKLOG),
     ("To do", StatusCategory.TODO),
     ("In progress", StatusCategory.IN_PROGRESS),
-    ("Code review", StatusCategory.IN_PROGRESS),
-    ("Testing", StatusCategory.IN_PROGRESS),
     ("Blocked", StatusCategory.BLOCKED),
     ("Done", StatusCategory.DONE),
 ]

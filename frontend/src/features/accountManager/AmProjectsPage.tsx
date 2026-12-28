@@ -31,14 +31,9 @@ export function AmProjectsPage() {
         <h1>{t('Projects')}</h1>
       </section>
       <div className="cx-filters">
-        {(['', ...PROJECT_STATUSES] as const)
-          .map((s) => ({ s, n: s ? projects.filter((p) => p.status === s).length : projects.length }))
-          .filter(({ s, n }) => !s || n > 0 || s === status)
-          .map(({ s, n }) => (
-            <button key={s} type="button" className="cx-chip" aria-pressed={status === s} onClick={() => setStatus(s)}>
-              {t(!s ? 'All projects' : s === 'active' ? 'Active' : STATUS_LABEL[s])} · {n}
-            </button>
-          ))}
+        <label className="cx-status-filter"><span>{t('Project status')}</span><select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
+          {(['', ...PROJECT_STATUSES] as const).map((s) => ({ s, n: s ? projects.filter((p) => p.status === s).length : projects.length })).filter(({ s, n }) => !s || n > 0 || s === status).map(({ s, n }) => <option key={s} value={s}>{t(!s ? 'All projects' : s === 'active' ? 'Active' : STATUS_LABEL[s])} · {n}</option>)}
+        </select></label>
       </div>
       <section className="cx-proj-grid">
         {shown.map((p) => {

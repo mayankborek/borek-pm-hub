@@ -18448,6 +18448,12 @@
               }
             ]
           },
+          "attachment_count": {
+            "default": 0,
+            "description": "Files and links on the task, deleted ones excluded.",
+            "title": "Attachment Count",
+            "type": "integer"
+          },
           "blocked_at": {
             "anyOf": [
               {
@@ -18481,6 +18487,12 @@
               }
             ],
             "title": "Blocked Reason"
+          },
+          "comment_count": {
+            "default": 0,
+            "description": "Comments on the task, deleted ones excluded.",
+            "title": "Comment Count",
+            "type": "integer"
           },
           "completed_at": {
             "anyOf": [

@@ -46,6 +46,10 @@ export interface Task {
   assignee: UserBrief | null;
   blocked_at?: string | null;
   blocked_category?: BlockedCategory | null;
+  completed_at?: string | null;
+  sprint?: { number: number; name: string } | null;
+  comment_count?: number;
+  attachment_count?: number;
   version: number;
 }
 
@@ -286,7 +290,10 @@ export const useMoveTask = () => {
           ...(category ? { blocked_category: category } : {}),
         }),
       }),
-    onSettled: () => qc.invalidateQueries({ queryKey: taskKeys.all }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['projects', 'statuses'] }); // the columns carry task counts
+      return qc.invalidateQueries({ queryKey: taskKeys.all });
+    },
   });
 };
 
@@ -305,6 +312,7 @@ export const useCreateTask = (projectId: string) => {
     mutationFn: (input: TaskInput) =>
       api<Task>(`/projects/${projectId}/tasks`, { method: 'POST', body: JSON.stringify(input) }),
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['projects', 'statuses'] }); // the columns carry task counts
       return qc.invalidateQueries({ queryKey: taskKeys.all });
     },
   });
@@ -319,7 +327,7 @@ export const useDeleteTask = () => {
   });
 };
 
-/** Status management for the Board (PM only): create, rename, reorder, delete. Every change refreshes statuses and tasks. */
+/** Column management for the Board (Managers and project leads): create, rename, reorder, delete. Every change refreshes statuses and tasks. */
 export const useStatusActions = (projectId: string) => {
   const qc = useQueryClient();
   const base = `/projects/${projectId}/statuses`;
@@ -330,8 +338,8 @@ export const useStatusActions = (projectId: string) => {
   const opts = { onSuccess: refresh };
   return {
     create: useMutation({
-      mutationFn: (name: string) =>
-        api<TaskStatusOption>(base, { method: 'POST', body: JSON.stringify({ name, category: 'todo' }) }),
+      mutationFn: (v: { name: string; category: StatusCategory }) =>
+        api<TaskStatusOption>(base, { method: 'POST', body: JSON.stringify(v) }),
       ...opts,
     }),
     rename: useMutation({

@@ -5,6 +5,7 @@ import { formatDate } from '@/features/projects/projectUi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import type { StatusCategory, Task, TaskFilter, TaskPriority, TaskStatusOption, UserBrief } from './tasksApi';
 import { PRIORITY_OPTIONS } from './PrioritySelect';
+import { useTaskLink } from './taskLink';
 import './tasks.css';
 
 const AVATAR_COLORS = ['#673AB7', '#16836F', '#F08C00', '#6B7280'];
@@ -85,6 +86,7 @@ export function TaskRow({
   moving?: boolean;
 }) {
   const sp = useStaffPaths();
+  const taskLink = useTaskLink();
   const { t } = usePrefs();
   return (
     <div className={onDelete || onMoveToBoard ? 'task-row has-actions' : 'task-row'} role="row">
@@ -100,7 +102,7 @@ export function TaskRow({
         )}
         {showProject ? (
           <span className="task-title-line">
-            <Link to={sp.task(task.id)}>
+            <Link {...taskLink(task.id)}>
               {task.key} · {task.title}
             </Link>
             {/* A project opens on its Overview first; Backlog and Board are one tab away. */}
@@ -110,7 +112,7 @@ export function TaskRow({
             </Link>
           </span>
         ) : (
-          <Link to={sp.task(task.id)}>
+          <Link {...taskLink(task.id)}>
             {task.key} · {task.title}
           </Link>
         )}
@@ -248,7 +250,6 @@ const CATEGORY_COLOR: Record<StatusCategory, string> = {
 };
 
 /** "Filter" button and popover (Figma 603:8883): Priority and Status checkbox groups; picking an option again clears it. */
-const STATUS_ORDER = ['to do', 'in progress', 'code review', 'blocked', 'testing', 'done'];
 
 export function FilterMenu({
   filter,
@@ -266,11 +267,7 @@ export function FilterMenu({
   const ref = useRef<HTMLDivElement>(null);
   const byCategory = statuses.length === 0; // all-projects view: status ids differ per project, so filter by category
   const active = (filter.priority ? 1 : 0) + (filter.statusId || filter.category ? 1 : 0);
-  const rank = (name: string) => {
-    const i = STATUS_ORDER.indexOf(name.trim().toLowerCase());
-    return i < 0 ? STATUS_ORDER.length : i;
-  };
-  const options = statuses.filter((s) => s.category !== 'backlog').sort((a, b) => rank(a.name) - rank(b.name));
+  const options = statuses.filter((s) => s.category !== 'backlog'); // in the order of the board's columns
 
   useEffect(() => {
     if (!open) return;

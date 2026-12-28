@@ -34,7 +34,7 @@ MAX_COMMENT = 5_000
 BLOCKED_REASON = "Imported from Jira"
 
 
-# Jira status names that are not ours -> the name of one of our default statuses. A status of
+# Jira status names that are not ours -> the name of one of our usual statuses. A status of
 # the project with the Jira name always wins over this table.
 STATUS_ALIASES = {
     "selected for development": "To do",
@@ -56,6 +56,9 @@ STATUS_ALIASES = {
     "completed": "Done",
     "finished": "Done",
 }
+# Columns a project may not have: work in them is still in progress, so without the column it goes
+# to the project's first in-progress status instead of the Backlog.
+OPTIONAL_STATUSES = {"code review", "testing"}
 # Jira's "Status category" column -> the category of one of our statuses.
 CATEGORY_ALIASES = {
     "to do": StatusCategory.TODO,
@@ -120,6 +123,8 @@ class StatusIndex:
         if alias and alias.casefold() in self._by_name:
             return self._by_name[alias.casefold()], None, False
         category = CATEGORY_ALIASES.get((row.status_category or "").casefold())
+        if category is None and (alias or name).casefold() in OPTIONAL_STATUSES:
+            category = StatusCategory.IN_PROGRESS
         if category and category.value in self._first_in_category:
             found = self._first_in_category[category.value]
             return found, f"Status '{row.status}' not found; set to '{found.name}'.", False

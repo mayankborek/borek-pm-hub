@@ -64,16 +64,8 @@ export function ChangeRequestsView({ projectId, requestPath, clientProject = fal
 
   return (
     <section className="req" aria-label={t('Change Requests')}>
-      <div className="req-head">
-        <p>
-          {t(
-            clientProject
-              ? 'Requests on this client project. The Account Manager assesses them and the client decides; you can read and comment here.'
-              : 'Requests raised by the client. Add the impact, decide, and talk to the client here.',
-          )}
-        </p>
-      </div>
-
+      <div className="pm-tab-head"><h2>{t('Change Requests')}</h2></div>
+      <div className="pm-tab-card">
       <div className="req-filters" role="tablist" aria-label={t('Filter by status')}>
         {FILTERS.filter((f) => clientProject || f !== 'waiting_for_client').map((f) => (
           <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'req-on' : undefined} onClick={() => setFilter(f)}>
@@ -92,6 +84,7 @@ export function ChangeRequestsView({ projectId, requestPath, clientProject = fal
           {shown.map((cr) => <RequestCard key={cr.id} cr={cr} to={requestPath(projectId, cr.id)} clientProject={clientProject} />)}
         </ul>
       )}
+      </div>
     </section>
   );
 }

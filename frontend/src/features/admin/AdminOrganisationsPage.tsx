@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
+import { Icon } from '@/features/client/icons';
 import { useAdminUsers } from './adminApi';
 import { useOrganisations } from './organisationsApi';
 import { UsersTabs } from './AdminUsersPage';
+import { initials } from './AdminUi';
 
 export function AdminOrganisationsPage() {
   const { t } = usePrefs();
@@ -27,45 +29,53 @@ export function AdminOrganisationsPage() {
   }, [contacts.data]);
 
   return (
-    <main className="bf-content">
+    <main className="bf-content admin-list pm-list">
       <div className="bf-head">
         <h1>{t('Client organisations')}</h1>
         <Link className="bf-btn primary" to={paths.adminOrganisationNew}>{t('New client organisation')}</Link>
       </div>
       <UsersTabs active="organisations" />
-      <section className="bf-card">
-        <div className="bf-card-head" style={{ height: 49 }}><h3>{t('Organisations')}</h3></div>
+      <section className="workdesk-list" aria-label={t('Organisations')}>
         {list.isError && (
-          <p className="bf-error" role="alert" style={{ padding: '0 18px 12px' }}>
+          <p className="bf-error" role="alert">
             {describeApiError(list.error, t('We couldn’t load organisations'))}{' '}
             <button type="button" className="bf-link" onClick={() => list.refetch()}>{t('Retry')}</button>
           </p>
         )}
-        <table className="bf-orgs" aria-busy={list.isFetching}>
-          <thead>
-            <tr>
-              <th style={{ width: '29%' }}>{t('Organisation')}</th>
-              <th style={{ width: '27%' }}>{t('Project')}</th>
-              <th>{t('Client contacts')}</th>
-              <th className="r">{t('Actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.isPending && <tr><td className="bf-empty" colSpan={4}>{t('Loading organisations')}</td></tr>}
-            {list.data && !orgs.length && <tr><td className="bf-empty" colSpan={4}>{t('No organisations yet.')}</td></tr>}
-            {orgs.map((o) => {
-              const info = byOrg.get(o.id);
-              return (
-                <tr key={o.id}>
-                  <td><b>{o.name}</b></td>
-                  <td>{info?.projects.join(', ') || '–'}</td>
-                  <td>{info?.people.join(', ') || '–'}</td>
-                  <td className="r"><Link className="bf-btn" to={paths.adminOrganisation(o.id)}>{t('Manage')}</Link></td>
+        {list.isPending && <div className="workdesk-empty" role="status">{t('Loading organisations')}</div>}
+        {list.data && !orgs.length && <div className="workdesk-empty"><h3>{t('No organisations yet.')}</h3></div>}
+        {orgs.length > 0 && (
+          <div className="pm-list-scroll">
+            <table aria-busy={list.isFetching}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('Organisation')}</th>
+                  <th scope="col">{t('Project')}</th>
+                  <th scope="col">{t('Client contacts')}</th>
+                  <td />
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {orgs.map((o) => {
+                  const info = byOrg.get(o.id);
+                  return (
+                    <tr key={o.id}>
+                      <th scope="row">
+                        <div className="bf-person">
+                          <span className="bf-av" aria-hidden="true">{initials(o.name)}</span>
+                          <Link to={paths.adminOrganisation(o.id)}>{o.name}</Link>
+                        </div>
+                      </th>
+                      <td className="names">{info?.projects.join(', ') || '–'}</td>
+                      <td className="names">{info?.people.join(', ') || '–'}</td>
+                      <td className="go"><Icon name="arrow" /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </main>
   );

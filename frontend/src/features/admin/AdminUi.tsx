@@ -1,18 +1,8 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** The top bar title of the page being shown; pages with a dynamic title (Edit ABC Company) set it. */
-export const TitleContext = createContext<(title: string | null) => void>(() => {});
-export function useAdminTitle(title: string | null) {
-  const set = useContext(TitleContext);
-  useEffect(() => {
-    set(title);
-    return () => set(null);
-  }, [set, title]);
-}
 
 /** Open/close state for a popover: closes on Escape and on a click anywhere outside `ref`. */
 export function usePopover() {

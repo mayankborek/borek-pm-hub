@@ -6,8 +6,9 @@ import { useAuthConfig } from './authConfig';
 import { errorCode, InvalidCredentialsError, NoAccessError, signInWithPassword } from './authService';
 import { startMicrosoftSignIn, takeSignInError } from './microsoft';
 import type { User } from './types';
-import borekLogo from '@/assets/borek-logo.png';
-import heroArt from '@/assets/login-hero.jpg';
+import { AuthHero } from './AuthHero';
+import { LangSwitch } from './LangSwitch';
+import { PasswordInput } from './PasswordInput';
 import { writeCookie } from '@/shared/prefs/cookies';
 import { LOGIN_STRINGS, initialLang, type Lang } from './loginStrings';
 import './login.css';
@@ -106,20 +107,10 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <div className="page">
-        <section className="hero">
-          <div className="art" aria-hidden="true" style={{ backgroundImage: `url(${heroArt})` }} />
-          <div>
-            <img className="logo" src={borekLogo} alt="Borek Solutions Group" />
-            <div className="product">Borek Flow</div>
-          </div>
-          <div className="copy">
-            <h1>{t.heroTitle}</h1>
-            <p>{t.heroText}</p>
-          </div>
-        <footer>{t.footer}</footer>
-        </section>
+        <AuthHero title={t.heroTitle} text={t.heroText} />
 
         <main className="panel">
+          <LangSwitch lang={lang} onChange={changeLang} />
           <div className="form-wrap" aria-busy={busy}>
             <h2>{t.welcome}</h2>
             <p className="sub">
@@ -127,7 +118,7 @@ export function LoginPage() {
             </p>
 
             {showMicrosoft && (
-              <button type="button" className="btn" disabled={busy} onClick={() => void onMicrosoft()}>
+              <button type="button" className="btn microsoft" disabled={busy} onClick={() => void onMicrosoft()}>
                 <span className="ms" aria-hidden="true">
                   <svg viewBox="0 0 21 21" width="18" height="18" focusable="false">
                     <rect x="0" y="0" width="10" height="10" fill="#F25022" />
@@ -140,7 +131,7 @@ export function LoginPage() {
               </button>
             )}
 
-            {showPassword && showMicrosoft && <p className="alt">{t.or}</p>}
+            {showPassword && showMicrosoft && <p className="alt"><span>{t.or}</span></p>}
 
             {showPassword && (
             <form noValidate onSubmit={onSubmit}>
@@ -165,9 +156,10 @@ export function LoginPage() {
               </div>
               <div className="field">
                 <label htmlFor="password">{t.password}</label>
-                <input
+                <PasswordInput
                   id="password"
-                  type="password"
+                  showLabel={t.showPassword}
+                  hideLabel={t.hidePassword}
                   autoComplete="current-password"
                   value={password}
                   disabled={busy}
@@ -180,18 +172,14 @@ export function LoginPage() {
                     {errors.password}
                   </p>
                 )}
+                {showForgot && <Link className="forgot" to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>}
               </div>
-              <button type="submit" className="btn login" disabled={busy}>
-                {busy ? t.signingIn : t.login}
-              </button>
               <label className="check">
                 <input type="checkbox" checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} /> {t.keepSignedIn}
               </label>
-              {showForgot && (
-                <p className="help forgot">
-                  <Link to={paths.forgotPassword} state={{ email }}>{t.forgot}</Link>
-                </p>
-              )}
+              <button type="submit" className="btn login" disabled={busy}>
+                {busy ? t.signingIn : t.login}
+              </button>
             </form>
             )}
 
@@ -230,13 +218,6 @@ export function LoginPage() {
                 <span />
               </div>
             )}
-
-            <hr />
-            <div className="lang">
-              <h3>{t.language}</h3>
-              <a href="?lang=en" onClick={(e) => { e.preventDefault(); changeLang('en'); }}>English</a>
-              <a href="?lang=de" onClick={(e) => { e.preventDefault(); changeLang('de'); }}>Deutsch</a>
-            </div>
           </div>
           <p className="help">{t.help}</p>
         </main>

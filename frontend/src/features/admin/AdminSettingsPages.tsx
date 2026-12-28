@@ -11,28 +11,18 @@ import { initials } from './AdminUi';
 
 type Section = 'profile' | 'security' | 'notifications' | 'preferences';
 
-type Area = 'admin' | 'developer';
-
-const LINKS: Record<Area, [Section, string, string][]> = {
-  admin: [
-    ['profile', 'My profile', paths.adminProfile],
-    ['security', 'Security', paths.adminSecurity],
-    ['notifications', 'Notifications', paths.adminNotifications],
-    ['preferences', 'Preferences', paths.adminPreferences],
-  ],
-  developer: [
-    ['profile', 'My profile', paths.profile],
-    ['security', 'Security', paths.pmSecurity],
-    ['notifications', 'Notifications', paths.pmNotifications],
-    ['preferences', 'Preferences', paths.pmPreferences],
-  ],
-};
+const LINKS: [Section, string, string][] = [
+  ['profile', 'My profile', paths.adminProfile],
+  ['security', 'Security', paths.adminSecurity],
+  ['notifications', 'Notifications', paths.adminNotifications],
+  ['preferences', 'Preferences', paths.adminPreferences],
+];
 
 /** Account settings (settings-*.html): a left menu and one panel. */
-export function AdminSettingsPage({ section, area = 'admin' }: { section: Section; area?: Area }) {
+export function AdminSettingsPage({ section }: { section: Section }) {
   const { t } = usePrefs();
   const body: Record<Section, [string, string, ReactNode]> = {
-    profile: ['My profile', 'Your account identity and contact details.', <ProfilePanel area={area} />],
+    profile: ['My profile', 'Your account identity and contact details.', <ProfilePanel />],
     security: ['Security', 'Manage your password and current session.', <SecurityPanel />],
     notifications: ['Notifications', 'Choose which project updates you receive.', <NotificationsPanel />],
     preferences: ['Preferences', 'Set the language and appearance for your account.', <PreferencesPanel />],
@@ -45,7 +35,7 @@ export function AdminSettingsPage({ section, area = 'admin' }: { section: Sectio
       <div className="bf-cols">
         <nav aria-label={t('Settings')}>
           <h6>{t('Settings')}</h6>
-          {LINKS[area].map(([id, label, to]) => (
+          {LINKS.map(([id, label, to]) => (
             <Link key={id} to={to} className={id === section ? 'on' : undefined} aria-current={id === section ? 'page' : undefined}>{t(label)}</Link>
           ))}
         </nav>
@@ -59,7 +49,7 @@ export function AdminSettingsPage({ section, area = 'admin' }: { section: Sectio
   );
 }
 
-function ProfilePanel({ area }: { area: Area }) {
+function ProfilePanel() {
   const { user } = useAuth();
   const { t } = usePrefs();
   const toast = useToast();
@@ -86,7 +76,7 @@ function ProfilePanel({ area }: { area: Area }) {
         <span className="bf-av">{initials(user.name)}</span>
         <div>
           <h2>{user.name}</h2>
-          <p style={{ marginTop: 12 }}>{t(area === 'admin' ? 'Administrator' : 'Developer')} · Borek Solutions</p>
+          <p style={{ marginTop: 12 }}>{t('Administrator')} · Borek Solutions</p>
         </div>
         {editing ? (
           <button type="button" className="bf-btn primary" disabled={updatePhone.isPending} onClick={() => void save()}>{t('Save changes')}</button>
