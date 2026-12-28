@@ -6,7 +6,7 @@ import { Pill, type Tone } from '@/shared/ui/Pill';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import { useAuth } from '@/features/auth/AuthContext';
-import { downloadAttachment, type CrStatus } from '@/features/client/changeRequestsApi';
+import { downloadAttachment, isOpenCr, type CrStatus } from '@/features/client/changeRequestsApi';
 import {
   useDecide,
   useSaveImpact,
@@ -28,32 +28,33 @@ import './changeRequests.css';
 export const STATUS: Record<CrStatus, { label: string; tone: Tone }> = {
   pending: { label: 'Submitted', tone: 'risk' },
   in_review: { label: 'In review', tone: 'progress' },
+  waiting_for_client: { label: 'Waiting for client', tone: 'risk' },
   approved: { label: 'Accepted', tone: 'track' },
   declined: { label: 'Declined', tone: 'overdue' },
 };
-const DELIVERY: Record<CrDelivery, string> = { not_started: 'Not started', in_progress: 'In progress', done: 'Done' };
-const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'approved', 'declined'];
+export const DELIVERY: Record<CrDelivery, string> = { not_started: 'Not started', in_progress: 'In progress', done: 'Done' };
+const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'waiting_for_client', 'approved', 'declined'];
 
 const day = (stamp: string) => stamp.slice(0, 10);
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
-const num = (v: string) => (v.trim() === '' ? null : Number(v));
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+export const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
 /** Change Requests tab: the queue of requests clients raise, with impact, decision and the shared conversation. */
 export function ProjectChangeRequestsPage() {
   const project = useProjectContext();
   return (
     <>
-      <ChangeRequestsView projectId={project.id} requestPath={paths.projectChangeRequest} />
+      <ChangeRequestsView projectId={project.id} requestPath={paths.projectChangeRequest} clientProject={project.type === 'external'} />
       <RequirementsSection />
     </>
   );
 }
 
 /** The queue for one project; `requestPath` is where "Review request" goes, so the Manager's shell can reuse it. */
-export function ChangeRequestsView({ projectId, requestPath }: { projectId: string; requestPath: (projectId: string, requestId: string) => string }) {
+export function ChangeRequestsView({ projectId, requestPath, clientProject = false }: { projectId: string; requestPath: (projectId: string, requestId: string) => string; clientProject?: boolean }) {
   const { t } = usePrefs();
   const list = useStaffChangeRequests(projectId);
-  const [filter, setFilter] = useState<CrStatus | 'all'>('pending');
+  const [filter, setFilter] = useState<CrStatus | 'all'>(clientProject ? 'all' : 'pending');
 
   if (list.isError) return <ErrorState title="We couldn’t load the change requests" onRetry={() => void list.refetch()} />;
   if (!list.data) return <LoadingState title="Loading change requests" />;
@@ -64,11 +65,17 @@ export function ChangeRequestsView({ projectId, requestPath }: { projectId: stri
   return (
     <section className="req" aria-label={t('Change Requests')}>
       <div className="req-head">
-        <p>{t('Requests raised by the client. Add the impact, decide, and talk to the client here.')}</p>
+        <p>
+          {t(
+            clientProject
+              ? 'Requests on this client project. The Account Manager assesses them and the client decides; you can read and comment here.'
+              : 'Requests raised by the client. Add the impact, decide, and talk to the client here.',
+          )}
+        </p>
       </div>
 
       <div className="req-filters" role="tablist" aria-label={t('Filter by status')}>
-        {FILTERS.map((f) => (
+        {FILTERS.filter((f) => clientProject || f !== 'waiting_for_client').map((f) => (
           <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'req-on' : undefined} onClick={() => setFilter(f)}>
             {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{f === 'all' ? (counts.total ?? items.length) : (counts[f] ?? 0)}</span>
           </button>
@@ -82,14 +89,14 @@ export function ChangeRequestsView({ projectId, requestPath }: { projectId: stri
         />
       ) : (
         <ul className="req-list">
-          {shown.map((cr) => <RequestCard key={cr.id} cr={cr} to={requestPath(projectId, cr.id)} />)}
+          {shown.map((cr) => <RequestCard key={cr.id} cr={cr} to={requestPath(projectId, cr.id)} clientProject={clientProject} />)}
         </ul>
       )}
     </section>
   );
 }
 
-function RequestCard({ cr, to }: { cr: StaffCr; to: string }) {
+function RequestCard({ cr, to, clientProject }: { cr: StaffCr; to: string; clientProject: boolean }) {
   const { t } = usePrefs();
   const s = STATUS[cr.status];
   return (
@@ -101,18 +108,18 @@ function RequestCard({ cr, to }: { cr: StaffCr; to: string }) {
           <span className="crq-flag">{cr.code} · {t('Submitted')} {day(cr.created_at)}</span>
         </div>
         <Pill tone={s.tone}>{s.label}</Pill>
-        <Link className="btn" to={to}>{t('Review request')} →</Link>
+        <Link className="btn" to={to}>{t(clientProject ? 'Open request' : 'Review request')} →</Link>
       </div>
-      {cr.status === 'pending' && <div className="crq-await">◷ {t('Awaiting your review')}</div>}
+      {cr.status === 'pending' && <div className="crq-await">◷ {t(clientProject ? 'Waiting for the Account Manager' : 'Awaiting your review')}</div>}
     </li>
   );
 }
 
-const REVIEW_LABEL: Record<CrStatus, string> = { pending: 'Pending', in_review: 'Pending', approved: 'Approved', declined: 'Declined' };
+const REVIEW_LABEL: Record<CrStatus, string> = { pending: 'Pending', in_review: 'Pending', waiting_for_client: 'Waiting for client', approved: 'Approved', declined: 'Declined' };
 const locale = () => (document.documentElement.lang === 'de' ? 'de-DE' : 'en-GB');
 
 /** "Wed, 25 Nov 2026" from an ISO date. */
-const fmtDate = (iso: string) => {
+export const fmtDate = (iso: string) => {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
   return d.toLocaleDateString(locale(), { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
 };
@@ -142,13 +149,12 @@ function addWorkingDays(from: string, n: number) {
 
 const workingDaysLabel = (n: number) => `${n > 0 ? '+' : ''}${n} working day${Math.abs(n) === 1 ? '' : 's'}`;
 
-/** `canDecide` = false (Account Managers): read and comment only; the server refuses assessing and deciding (CHANGE_REQUEST_DECIDE). */
+/** A request of an internal project (client projects: ClientProjectRequest). `canDecide` = false (Managers, Account Managers): read and comment only; the server refuses assessing and deciding (CHANGE_REQUEST_DECIDE). */
 export function RequestDetail({ cr, projectId, canDecide = true }: { cr: StaffCr; projectId: string; canDecide?: boolean }) {
   const { t } = usePrefs();
   const toast = useToast();
   const start = useStartReview(projectId, cr);
-  const open = cr.status === 'pending' || cr.status === 'in_review';
-  const files = useStaffAttachments(projectId, cr.id);
+  const open = isOpenCr(cr.status);
   const assessed = cr.impact_schedule_value !== null;
   // Choosing a date happens on this page only; once the impact is saved the discussion step takes over.
   const [choosing, setChoosing] = useState(false);
@@ -173,29 +179,7 @@ export function RequestDetail({ cr, projectId, canDecide = true }: { cr: StaffCr
           <DecisionForm cr={cr} projectId={projectId} onBack={() => setStage('assess')} />
         ) : (
           <>
-            <div className="req-card crq-panel">
-              <h3>{t('Description')}</h3>
-              <p className="crq-desc">{cr.description}</p>
-              {cr.reason && <p className="crq-desc"><b>{t('Reason')}:</b> {cr.reason}</p>}
-              <p className="crq-flag">
-                {t('Submitted')} {fmtDate(cr.created_at)} · {cr.submitted_by.name}{cr.submitted_by_client && ` · ${t('Client')}`}
-              </p>
-              {!!files.data?.length && (
-                <ul className="crq-files">
-                  {files.data.map((f) => (
-                    <li key={f.id}>
-                      <button
-                        type="button"
-                        onClick={() => downloadAttachment(projectId, cr.id, f).catch((err) => toast.error(describeApiError(err, t('The file could not be downloaded.'))))}
-                      >
-                        {f.name}
-                      </button>
-                      <small>{f.uploaded_by.name}</small>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            <Description cr={cr} projectId={projectId} />
             <div className="req-card crq-panel">
               <Conversation cr={cr} projectId={projectId} />
             </div>
@@ -256,6 +240,38 @@ export function RequestDetail({ cr, projectId, canDecide = true }: { cr: StaffCr
           {cr.delivery && <div className="crq-line"><span>{t('Delivery')}</span><b>{t(DELIVERY[cr.delivery])}</b></div>}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** What was asked for, and the files that came with it. */
+export function Description({ cr, projectId }: { cr: StaffCr; projectId: string }) {
+  const { t } = usePrefs();
+  const toast = useToast();
+  const files = useStaffAttachments(projectId, cr.id);
+  return (
+    <div className="req-card crq-panel">
+      <h3>{t('Description')}</h3>
+      <p className="crq-desc">{cr.description}</p>
+      {cr.reason && <p className="crq-desc"><b>{t('Reason')}:</b> {cr.reason}</p>}
+      <p className="crq-flag">
+        {t('Submitted')} {fmtDate(cr.created_at)} · {cr.submitted_by.name}{cr.submitted_by_client && ` · ${t('Client')}`}
+      </p>
+      {!!files.data?.length && (
+        <ul className="crq-files">
+          {files.data.map((f) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                onClick={() => downloadAttachment(projectId, cr.id, f).catch((err) => toast.error(describeApiError(err, t('The file could not be downloaded.'))))}
+              >
+                {f.name}
+              </button>
+              <small>{f.uploaded_by.name}</small>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -493,7 +509,7 @@ function DecisionForm({ cr, projectId, onBack }: { cr: StaffCr; projectId: strin
 }
 
 /** Read-only summary once a decision exists. */
-function DecisionRecord({ cr }: { cr: StaffCr }) {
+export function DecisionRecord({ cr }: { cr: StaffCr }) {
   const { t } = usePrefs();
   const [outcome, source] = (cr.decision_note ?? '').split(`. ${t('Decision source')}: `);
   return (
@@ -522,7 +538,7 @@ const stamp = (iso: string) => {
 };
 
 /** Comments the client sees: one line per message, then a single composer. */
-function Conversation({ cr, projectId }: { cr: StaffCr; projectId: string }) {
+export function Conversation({ cr, projectId }: { cr: StaffCr; projectId: string }) {
   const { t } = usePrefs();
   const toast = useToast();
   const comments = useStaffComments(projectId, cr.id);

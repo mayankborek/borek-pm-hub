@@ -1,0 +1,262 @@
+﻿method,path,tags,summary,operation_id
+GET,/health,health,Health,health_health_get
+GET,/ready,health,Ready,ready_ready_get
+GET,/api/v1/auth/config,auth,Auth Config,auth_config_api_v1_auth_config_get
+GET,/api/v1/auth/dev-users,auth,Dev Users,dev_users_api_v1_auth_dev_users_get
+GET,/api/v1/auth/me,auth,Me,me_api_v1_auth_me_get
+POST,/api/v1/auth/login,auth,Login,login_api_v1_auth_login_post
+POST,/api/v1/auth/forgot-password,auth,Forgot Password,forgot_password_api_v1_auth_forgot_password_post
+POST,/api/v1/auth/accept-invite,auth,Accept Invite Link,accept_invite_link_api_v1_auth_accept_invite_post
+POST,/api/v1/auth/invite-info,auth,Invite Info,invite_info_api_v1_auth_invite_info_post
+POST,/api/v1/auth/change-password,auth,Change Password,change_password_api_v1_auth_change_password_post
+POST,/api/v1/auth/logout,auth,Logout,logout_api_v1_auth_logout_post
+GET,/api/v1/pre-projects,pre-projects,List Pre Projects,list_pre_projects_api_v1_pre_projects_get
+POST,/api/v1/pre-projects,pre-projects,Create Pre Project,create_pre_project_api_v1_pre_projects_post
+GET,/api/v1/pre-projects/options,pre-projects,Pre Project Options,pre_project_options_api_v1_pre_projects_options_get
+GET,/api/v1/pre-projects/{record_id},pre-projects,Get Pre Project,get_pre_project_api_v1_pre_projects__record_id__get
+PATCH,/api/v1/pre-projects/{record_id},pre-projects,Update Pre Project,update_pre_project_api_v1_pre_projects__record_id__patch
+GET,/api/v1/pre-projects/{record_id}/documents,pre-projects,List Documents,list_documents_api_v1_pre_projects__record_id__documents_get
+POST,/api/v1/pre-projects/{record_id}/documents,pre-projects,Upload Document,upload_document_api_v1_pre_projects__record_id__documents_post
+GET,/api/v1/pre-projects/{record_id}/documents/{document_id}/file,pre-projects,Download Document,download_document_api_v1_pre_projects__record_id__documents__document_id__file_get
+GET,/api/v1/pre-projects/{record_id}/offer,pre-projects,Get Offer,get_offer_api_v1_pre_projects__record_id__offer_get
+PUT,/api/v1/pre-projects/{record_id}/offer,pre-projects,Save Offer,save_offer_api_v1_pre_projects__record_id__offer_put
+POST,/api/v1/pre-projects/{record_id}/offer/upload,pre-projects,Upload Offer,upload_offer_api_v1_pre_projects__record_id__offer_upload_post
+POST,/api/v1/pre-projects/{record_id}/offer/status,pre-projects,Change Offer Status,change_offer_status_api_v1_pre_projects__record_id__offer_status_post
+GET,/api/v1/pre-projects/{record_id}/create-project,pre-projects,Project Preview,project_preview_api_v1_pre_projects__record_id__create_project_get
+POST,/api/v1/pre-projects/{record_id}/create-project,pre-projects,Create Project,create_project_api_v1_pre_projects__record_id__create_project_post
+GET,/api/v1/offers/{offer_id}/versions/{number}/file,project-offers,Download Version,download_version_api_v1_offers__offer_id__versions__number__file_get
+GET,/api/v1/offers/{offer_id}/versions/{number}/pdf,project-offers,Export Version Pdf,export_version_pdf_api_v1_offers__offer_id__versions__number__pdf_get
+GET,/api/v1/projects/{project_id}/offer,project-offers,Get Project Offer,get_project_offer_api_v1_projects__project_id__offer_get
+POST,/api/v1/projects/{project_id}/offer/upload,project-offers,Upload Project Offer,upload_project_offer_api_v1_projects__project_id__offer_upload_post
+POST,/api/v1/projects,projects,Create Project,create_project_api_v1_projects_post
+GET,/api/v1/projects,projects,List Projects,list_projects_api_v1_projects_get
+GET,/api/v1/projects/categories,projects,List Categories,list_categories_api_v1_projects_categories_get
+GET,/api/v1/projects/{project_id},projects,Get Project,get_project_api_v1_projects__project_id__get
+PATCH,/api/v1/projects/{project_id},projects,Update Project,update_project_api_v1_projects__project_id__patch
+DELETE,/api/v1/projects/{project_id},projects,Archive Project,archive_project_api_v1_projects__project_id__delete
+GET,/api/v1/projects/{project_id}/people,projects,Project People,project_people_api_v1_projects__project_id__people_get
+POST,/api/v1/projects/{project_id}/people/invite,projects,Invite Person,invite_person_api_v1_projects__project_id__people_invite_post
+POST,/api/v1/projects/{project_id}/people/{user_id}/invite,projects,Resend Invite,resend_invite_api_v1_projects__project_id__people__user_id__invite_post
+DELETE,/api/v1/projects/{project_id}/people/{user_id}/invite,projects,Revoke Invite,revoke_invite_api_v1_projects__project_id__people__user_id__invite_delete
+DELETE,/api/v1/projects/{project_id}/people/{user_id},projects,Remove Person,remove_person_api_v1_projects__project_id__people__user_id__delete
+GET,/api/v1/projects/{project_id}/members,projects,List Members,list_members_api_v1_projects__project_id__members_get
+POST,/api/v1/projects/{project_id}/members,projects,Add Member,add_member_api_v1_projects__project_id__members_post
+PATCH,/api/v1/projects/{project_id}/members/{user_id},projects,Change Member Role,change_member_role_api_v1_projects__project_id__members__user_id__patch
+DELETE,/api/v1/projects/{project_id}/members/{user_id},projects,Remove Member,remove_member_api_v1_projects__project_id__members__user_id__delete
+GET,/api/v1/projects/{project_id}/statuses,tasks,List Statuses,list_statuses_api_v1_projects__project_id__statuses_get
+POST,/api/v1/projects/{project_id}/statuses,tasks,Create Status,create_status_api_v1_projects__project_id__statuses_post
+PUT,/api/v1/projects/{project_id}/statuses/order,tasks,Reorder Statuses,reorder_statuses_api_v1_projects__project_id__statuses_order_put
+PATCH,/api/v1/projects/{project_id}/statuses/{status_id},tasks,Update Status,update_status_api_v1_projects__project_id__statuses__status_id__patch
+DELETE,/api/v1/projects/{project_id}/statuses/{status_id},tasks,Delete Status,delete_status_api_v1_projects__project_id__statuses__status_id__delete
+POST,/api/v1/projects/{project_id}/tasks,tasks,Create Task,create_task_api_v1_projects__project_id__tasks_post
+GET,/api/v1/projects/{project_id}/tasks,tasks,List Project Tasks,list_project_tasks_api_v1_projects__project_id__tasks_get
+POST,/api/v1/projects/{project_id}/tasks/import,tasks,Import Project Tasks,import_project_tasks_api_v1_projects__project_id__tasks_import_post
+GET,/api/v1/projects/{project_id}/task-stats,tasks,Project Task Stats,project_task_stats_api_v1_projects__project_id__task_stats_get
+GET,/api/v1/projects/{project_id}/labels,tasks,List Project Labels,list_project_labels_api_v1_projects__project_id__labels_get
+GET,/api/v1/tasks,tasks,List Tasks,list_tasks_api_v1_tasks_get
+GET,/api/v1/projects/{project_id}/tasks/export,tasks,Export Project Tasks,export_project_tasks_api_v1_projects__project_id__tasks_export_get
+GET,/api/v1/tasks/export,tasks,Export Tasks,export_tasks_api_v1_tasks_export_get
+GET,/api/v1/me/tasks,tasks,My Tasks,my_tasks_api_v1_me_tasks_get
+GET,/api/v1/tasks/{task_id},tasks,Get Task,get_task_api_v1_tasks__task_id__get
+PATCH,/api/v1/tasks/{task_id},tasks,Update Task,update_task_api_v1_tasks__task_id__patch
+DELETE,/api/v1/tasks/{task_id},tasks,Archive Task,archive_task_api_v1_tasks__task_id__delete
+POST,/api/v1/tasks/{task_id}/report-blocker,tasks,Report Blocker,report_blocker_api_v1_tasks__task_id__report_blocker_post
+PUT,/api/v1/tasks/{task_id}/assignee,tasks,Assign Task,assign_task_api_v1_tasks__task_id__assignee_put
+GET,/api/v1/tasks/{task_id}/activity,task details,List Activity,list_activity_api_v1_tasks__task_id__activity_get
+GET,/api/v1/tasks/{task_id}/comments,task details,List Comments,list_comments_api_v1_tasks__task_id__comments_get
+POST,/api/v1/tasks/{task_id}/comments,task details,Add Comment,add_comment_api_v1_tasks__task_id__comments_post
+PATCH,/api/v1/tasks/{task_id}/comments/{comment_id},task details,Edit Comment,edit_comment_api_v1_tasks__task_id__comments__comment_id__patch
+DELETE,/api/v1/tasks/{task_id}/comments/{comment_id},task details,Delete Comment,delete_comment_api_v1_tasks__task_id__comments__comment_id__delete
+GET,/api/v1/tasks/{task_id}/attachments,task details,List Attachments,list_attachments_api_v1_tasks__task_id__attachments_get
+POST,/api/v1/tasks/{task_id}/attachments,task details,Upload File,upload_file_api_v1_tasks__task_id__attachments_post
+POST,/api/v1/tasks/{task_id}/attachments/link,task details,Add Link,add_link_api_v1_tasks__task_id__attachments_link_post
+GET,/api/v1/tasks/{task_id}/attachments/{attachment_id}/download,task details,Download File,download_file_api_v1_tasks__task_id__attachments__attachment_id__download_get
+DELETE,/api/v1/tasks/{task_id}/attachments/{attachment_id},task details,Delete Attachment,delete_attachment_api_v1_tasks__task_id__attachments__attachment_id__delete
+GET,/api/v1/dashboard,dashboard,Pm Dashboard,pm_dashboard_api_v1_dashboard_get
+GET,/api/v1/dashboard/me,dashboard,My Dashboard,my_dashboard_api_v1_dashboard_me_get
+GET,/api/v1/users,users,List Users,list_users_api_v1_users_get
+GET,/api/v1/me/profile,users,Get Profile,get_profile_api_v1_me_profile_get
+PATCH,/api/v1/me/profile,users,Update Profile,update_profile_api_v1_me_profile_patch
+GET,/api/v1/me/notifications,notifications,List Notifications,list_notifications_api_v1_me_notifications_get
+GET,/api/v1/me/notifications/unread-count,notifications,Unread Count,unread_count_api_v1_me_notifications_unread_count_get
+POST,/api/v1/me/notifications/read-all,notifications,Read All,read_all_api_v1_me_notifications_read_all_post
+POST,/api/v1/me/notifications/{notification_id}/read,notifications,Read One,read_one_api_v1_me_notifications__notification_id__read_post
+GET,/api/v1/me/notification-settings,notifications,Get Settings,get_settings_api_v1_me_notification_settings_get
+PUT,/api/v1/me/notification-settings,notifications,Update Settings,update_settings_api_v1_me_notification_settings_put
+GET,/api/v1/client/portal,client,Get Portal,get_portal_api_v1_client_portal_get
+GET,/api/v1/client/projects/{project_id},client,Get Project,get_project_api_v1_client_projects__project_id__get
+GET,/api/v1/client/projects/{project_id}/roadmap,client,Get Roadmap,get_roadmap_api_v1_client_projects__project_id__roadmap_get
+GET,/api/v1/client/projects/{project_id}/change-requests,client,List Change Requests,list_change_requests_api_v1_client_projects__project_id__change_requests_get
+POST,/api/v1/client/projects/{project_id}/change-requests,client,Submit Change Request,submit_change_request_api_v1_client_projects__project_id__change_requests_post
+GET,/api/v1/client/projects/{project_id}/change-requests/{request_id},client,Get Change Request,get_change_request_api_v1_client_projects__project_id__change_requests__request_id__get
+GET,/api/v1/client/projects/{project_id}/reports/{report_id},client,Get Report,get_report_api_v1_client_projects__project_id__reports__report_id__get
+GET,/api/v1/client/projects/{project_id}/reports/{report_id}/pdf,client,Download Report,download_report_api_v1_client_projects__project_id__reports__report_id__pdf_get
+POST,/api/v1/client/projects/{project_id}/change-requests/{request_id}/decision,client,Decide Change Request,decide_change_request_api_v1_client_projects__project_id__change_requests__request_id__decision_post
+GET,/api/v1/client/projects/{project_id}/change-requests/{request_id}/comments,client,List Change Request Comments,list_change_request_comments_api_v1_client_projects__project_id__change_requests__request_id__comments_get
+POST,/api/v1/client/projects/{project_id}/change-requests/{request_id}/comments,client,Add Change Request Comment,add_change_request_comment_api_v1_client_projects__project_id__change_requests__request_id__comments_post
+GET,/api/v1/client/projects/{project_id}/change-requests/{request_id}/attachments,client,List Change Request Attachments,list_change_request_attachments_api_v1_client_projects__project_id__change_requests__request_id__attachments_get
+POST,/api/v1/client/projects/{project_id}/change-requests/{request_id}/attachments,client,Upload Change Request Attachment,upload_change_request_attachment_api_v1_client_projects__project_id__change_requests__request_id__attachments_post
+GET,/api/v1/client/projects/{project_id}/change-requests/{request_id}/attachments/{attachment_id}/download,client,Download Change Request Attachment,download_change_request_attachment_api_v1_client_projects__project_id__change_requests__request_id__attachments__attachment_id__download_get
+GET,/api/v1/client/projects/{project_id}/requirements,client,List Requirements,list_requirements_api_v1_client_projects__project_id__requirements_get
+GET,/api/v1/client/projects/{project_id}/requirements/{requirement_id},client,Get Requirement,get_requirement_api_v1_client_projects__project_id__requirements__requirement_id__get
+POST,/api/v1/client/projects/{project_id}/requirements/{requirement_id}/response,client,Respond To Requirement,respond_to_requirement_api_v1_client_projects__project_id__requirements__requirement_id__response_post
+GET,/api/v1/admin/users,admin,List Users,list_users_api_v1_admin_users_get
+POST,/api/v1/admin/users,admin,Create User,create_user_api_v1_admin_users_post
+GET,/api/v1/admin/users/{user_id},admin,Get User,get_user_api_v1_admin_users__user_id__get
+PATCH,/api/v1/admin/users/{user_id},admin,Update User,update_user_api_v1_admin_users__user_id__patch
+POST,/api/v1/admin/users/{user_id}/deactivate,admin,Deactivate User,deactivate_user_api_v1_admin_users__user_id__deactivate_post
+POST,/api/v1/admin/users/{user_id}/activate,admin,Activate User,activate_user_api_v1_admin_users__user_id__activate_post
+POST,/api/v1/admin/users/{user_id}/invite,admin,Create Invite,create_invite_api_v1_admin_users__user_id__invite_post
+GET,/api/v1/admin/roles,admin,List Roles,list_roles_api_v1_admin_roles_get
+GET,/api/v1/admin/audit-events,admin,List Audit Events,list_audit_events_api_v1_admin_audit_events_get
+GET,/api/v1/organisations,organisations,List Organisations,list_organisations_api_v1_organisations_get
+POST,/api/v1/organisations,organisations,Create Organisation,create_organisation_api_v1_organisations_post
+GET,/api/v1/organisations/{organisation_id},organisations,Get Organisation,get_organisation_api_v1_organisations__organisation_id__get
+PATCH,/api/v1/organisations/{organisation_id},organisations,Update Organisation,update_organisation_api_v1_organisations__organisation_id__patch
+DELETE,/api/v1/organisations/{organisation_id},organisations,Archive Organisation,archive_organisation_api_v1_organisations__organisation_id__delete
+PUT,/api/v1/organisations/{organisation_id}/account-managers,organisations,Set Account Managers,set_account_managers_api_v1_organisations__organisation_id__account_managers_put
+PUT,/api/v1/organisations/{organisation_id}/projects/{project_id}/contacts,organisations,Set Project Contacts,set_project_contacts_api_v1_organisations__organisation_id__projects__project_id__contacts_put
+GET,/api/v1/organisations/{organisation_id}/members,organisations,List Members,list_members_api_v1_organisations__organisation_id__members_get
+POST,/api/v1/organisations/{organisation_id}/members,organisations,Add Member,add_member_api_v1_organisations__organisation_id__members_post
+POST,/api/v1/organisations/{organisation_id}/members/{user_id}/invite,organisations,Renew Member Invite,renew_member_invite_api_v1_organisations__organisation_id__members__user_id__invite_post
+DELETE,/api/v1/organisations/{organisation_id}/members/{user_id},organisations,Remove Member,remove_member_api_v1_organisations__organisation_id__members__user_id__delete
+GET,/api/v1/portfolio,portfolio,Portfolio,portfolio_api_v1_portfolio_get
+GET,/api/v1/access-overview,portfolio,Access Overview,access_overview_api_v1_access_overview_get
+GET,/api/v1/access-overview/export,portfolio,Export Access Overview,export_access_overview_api_v1_access_overview_export_get
+GET,/api/v1/manager/dashboard,manager,Dashboard,dashboard_api_v1_manager_dashboard_get
+GET,/api/v1/projects/{project_id}/overview,manager,Project Overview,project_overview_api_v1_projects__project_id__overview_get
+GET,/api/v1/manager/workload,team,Workload,workload_api_v1_manager_workload_get
+GET,/api/v1/manager/capacity,team,Capacity,capacity_api_v1_manager_capacity_get
+GET,/api/v1/manager/schedule,team,Get Workspace Schedule,get_workspace_schedule_api_v1_manager_schedule_get
+PUT,/api/v1/manager/schedule,team,Set Workspace Schedule,set_workspace_schedule_api_v1_manager_schedule_put
+GET,/api/v1/manager/people/{user_id}/schedule,team,Get Personal Schedule,get_personal_schedule_api_v1_manager_people__user_id__schedule_get
+PUT,/api/v1/manager/people/{user_id}/schedule,team,Set Personal Schedule,set_personal_schedule_api_v1_manager_people__user_id__schedule_put
+DELETE,/api/v1/manager/people/{user_id}/schedule,team,Clear Personal Schedule,clear_personal_schedule_api_v1_manager_people__user_id__schedule_delete
+GET,/api/v1/projects/{project_id}/reservations,team,List Reservations,list_reservations_api_v1_projects__project_id__reservations_get
+POST,/api/v1/projects/{project_id}/reservations,team,Create Reservation,create_reservation_api_v1_projects__project_id__reservations_post
+PATCH,/api/v1/projects/{project_id}/reservations/{reservation_id},team,Update Reservation,update_reservation_api_v1_projects__project_id__reservations__reservation_id__patch
+DELETE,/api/v1/projects/{project_id}/reservations/{reservation_id},team,Archive Reservation,archive_reservation_api_v1_projects__project_id__reservations__reservation_id__delete
+GET,/api/v1/projects/{project_id}/status-reports,reporting,List Status Reports,list_status_reports_api_v1_projects__project_id__status_reports_get
+POST,/api/v1/projects/{project_id}/status-reports,reporting,Create Status Report,create_status_report_api_v1_projects__project_id__status_reports_post
+GET,/api/v1/projects/{project_id}/status-reports/{report_id},reporting,Get Status Report,get_status_report_api_v1_projects__project_id__status_reports__report_id__get
+PATCH,/api/v1/projects/{project_id}/status-reports/{report_id},reporting,Update Status Report,update_status_report_api_v1_projects__project_id__status_reports__report_id__patch
+DELETE,/api/v1/projects/{project_id}/status-reports/{report_id},reporting,Archive Status Report,archive_status_report_api_v1_projects__project_id__status_reports__report_id__delete
+GET,/api/v1/projects/{project_id}/status-reports/{report_id}/pdf,reporting,Download Status Report,download_status_report_api_v1_projects__project_id__status_reports__report_id__pdf_get
+POST,/api/v1/projects/{project_id}/status-reports/{report_id}/publish,reporting,Publish Status Report,publish_status_report_api_v1_projects__project_id__status_reports__report_id__publish_post
+GET,/api/v1/projects/{project_id}/stakeholders,reporting,List Stakeholders,list_stakeholders_api_v1_projects__project_id__stakeholders_get
+POST,/api/v1/projects/{project_id}/stakeholders,reporting,Create Stakeholder,create_stakeholder_api_v1_projects__project_id__stakeholders_post
+PATCH,/api/v1/projects/{project_id}/stakeholders/{stakeholder_id},reporting,Update Stakeholder,update_stakeholder_api_v1_projects__project_id__stakeholders__stakeholder_id__patch
+DELETE,/api/v1/projects/{project_id}/stakeholders/{stakeholder_id},reporting,Archive Stakeholder,archive_stakeholder_api_v1_projects__project_id__stakeholders__stakeholder_id__delete
+GET,/api/v1/projects/{project_id}/finance,finance,Get Finance,get_finance_api_v1_projects__project_id__finance_get
+PUT,/api/v1/projects/{project_id}/finance/budget,finance,Set Budget,set_budget_api_v1_projects__project_id__finance_budget_put
+GET,/api/v1/projects/{project_id}/finance/entries,finance,List Entries,list_entries_api_v1_projects__project_id__finance_entries_get
+POST,/api/v1/projects/{project_id}/finance/entries,finance,Add Entry,add_entry_api_v1_projects__project_id__finance_entries_post
+DELETE,/api/v1/projects/{project_id}/finance/entries/{entry_id},finance,Archive Entry,archive_entry_api_v1_projects__project_id__finance_entries__entry_id__delete
+GET,/api/v1/projects/{project_id}/roadmap,milestones,Get Roadmap,get_roadmap_api_v1_projects__project_id__roadmap_get
+GET,/api/v1/projects/{project_id}/phases,milestones,List Phases,list_phases_api_v1_projects__project_id__phases_get
+POST,/api/v1/projects/{project_id}/phases,milestones,Create Phase,create_phase_api_v1_projects__project_id__phases_post
+PUT,/api/v1/projects/{project_id}/phases/order,milestones,Reorder Phases,reorder_phases_api_v1_projects__project_id__phases_order_put
+GET,/api/v1/projects/{project_id}/phases/{phase_id},milestones,Get Phase,get_phase_api_v1_projects__project_id__phases__phase_id__get
+PATCH,/api/v1/projects/{project_id}/phases/{phase_id},milestones,Update Phase,update_phase_api_v1_projects__project_id__phases__phase_id__patch
+DELETE,/api/v1/projects/{project_id}/phases/{phase_id},milestones,Archive Phase,archive_phase_api_v1_projects__project_id__phases__phase_id__delete
+GET,/api/v1/projects/{project_id}/milestones,milestones,List Milestones,list_milestones_api_v1_projects__project_id__milestones_get
+POST,/api/v1/projects/{project_id}/milestones,milestones,Create Milestone,create_milestone_api_v1_projects__project_id__milestones_post
+GET,/api/v1/projects/{project_id}/milestones/{milestone_id},milestones,Get Milestone,get_milestone_api_v1_projects__project_id__milestones__milestone_id__get
+PATCH,/api/v1/projects/{project_id}/milestones/{milestone_id},milestones,Update Milestone,update_milestone_api_v1_projects__project_id__milestones__milestone_id__patch
+DELETE,/api/v1/projects/{project_id}/milestones/{milestone_id},milestones,Archive Milestone,archive_milestone_api_v1_projects__project_id__milestones__milestone_id__delete
+GET,/api/v1/projects/{project_id}/change-requests,change requests,List Change Requests,list_change_requests_api_v1_projects__project_id__change_requests_get
+POST,/api/v1/projects/{project_id}/change-requests,change requests,Create Change Request,create_change_request_api_v1_projects__project_id__change_requests_post
+GET,/api/v1/projects/{project_id}/change-requests/{request_id},change requests,Get Change Request,get_change_request_api_v1_projects__project_id__change_requests__request_id__get
+PATCH,/api/v1/projects/{project_id}/change-requests/{request_id},change requests,Update Change Request,update_change_request_api_v1_projects__project_id__change_requests__request_id__patch
+POST,/api/v1/projects/{project_id}/change-requests/{request_id}/start-review,change requests,Start Review,start_review_api_v1_projects__project_id__change_requests__request_id__start_review_post
+POST,/api/v1/projects/{project_id}/change-requests/{request_id}/send-to-client,change requests,Send To Client,send_to_client_api_v1_projects__project_id__change_requests__request_id__send_to_client_post
+POST,/api/v1/projects/{project_id}/change-requests/{request_id}/decision,change requests,Decide Change Request,decide_change_request_api_v1_projects__project_id__change_requests__request_id__decision_post
+GET,/api/v1/projects/{project_id}/change-requests/{request_id}/comments,change requests,List Comments,list_comments_api_v1_projects__project_id__change_requests__request_id__comments_get
+POST,/api/v1/projects/{project_id}/change-requests/{request_id}/comments,change requests,Add Comment,add_comment_api_v1_projects__project_id__change_requests__request_id__comments_post
+GET,/api/v1/projects/{project_id}/change-requests/{request_id}/attachments,change requests,List Attachments,list_attachments_api_v1_projects__project_id__change_requests__request_id__attachments_get
+POST,/api/v1/projects/{project_id}/change-requests/{request_id}/attachments,change requests,Upload Attachment,upload_attachment_api_v1_projects__project_id__change_requests__request_id__attachments_post
+GET,/api/v1/projects/{project_id}/change-requests/{request_id}/attachments/{attachment_id}/download,change requests,Download Attachment,download_attachment_api_v1_projects__project_id__change_requests__request_id__attachments__attachment_id__download_get
+GET,/api/v1/change-requests,change requests,List All Change Requests,list_all_change_requests_api_v1_change_requests_get
+GET,/api/v1/projects/{project_id}/documents,data management center,List Documents,list_documents_api_v1_projects__project_id__documents_get
+POST,/api/v1/projects/{project_id}/documents,data management center,Upload Document,upload_document_api_v1_projects__project_id__documents_post
+GET,/api/v1/projects/{project_id}/documents/{document_id}/download,data management center,Download Document,download_document_api_v1_projects__project_id__documents__document_id__download_get
+DELETE,/api/v1/projects/{project_id}/documents/{document_id},data management center,Remove Document,remove_document_api_v1_projects__project_id__documents__document_id__delete
+GET,/api/v1/projects/{project_id}/messages,data management center,List Messages,list_messages_api_v1_projects__project_id__messages_get
+POST,/api/v1/projects/{project_id}/messages,data management center,Post Message,post_message_api_v1_projects__project_id__messages_post
+GET,/api/v1/client/projects/{project_id}/documents,client,List Client Documents,list_client_documents_api_v1_client_projects__project_id__documents_get
+POST,/api/v1/client/projects/{project_id}/documents,client,Upload Client Document,upload_client_document_api_v1_client_projects__project_id__documents_post
+GET,/api/v1/client/projects/{project_id}/documents/{document_id}/download,client,Download Client Document,download_client_document_api_v1_client_projects__project_id__documents__document_id__download_get
+DELETE,/api/v1/client/projects/{project_id}/documents/{document_id},client,Remove Client Document,remove_client_document_api_v1_client_projects__project_id__documents__document_id__delete
+GET,/api/v1/client/projects/{project_id}/messages,client,List Client Messages,list_client_messages_api_v1_client_projects__project_id__messages_get
+POST,/api/v1/client/projects/{project_id}/messages,client,Post Client Message,post_client_message_api_v1_client_projects__project_id__messages_post
+GET,/api/v1/projects/{project_id}/requirements,requirements,List Requirements,list_requirements_api_v1_projects__project_id__requirements_get
+POST,/api/v1/projects/{project_id}/requirements,requirements,Create Requirement,create_requirement_api_v1_projects__project_id__requirements_post
+GET,/api/v1/projects/{project_id}/requirements/{requirement_id},requirements,Get Requirement,get_requirement_api_v1_projects__project_id__requirements__requirement_id__get
+PATCH,/api/v1/projects/{project_id}/requirements/{requirement_id},requirements,Update Requirement,update_requirement_api_v1_projects__project_id__requirements__requirement_id__patch
+DELETE,/api/v1/projects/{project_id}/requirements/{requirement_id},requirements,Archive Requirement,archive_requirement_api_v1_projects__project_id__requirements__requirement_id__delete
+POST,/api/v1/projects/{project_id}/requirements/{requirement_id}/publish,requirements,Publish Requirement,publish_requirement_api_v1_projects__project_id__requirements__requirement_id__publish_post
+GET,/api/v1/projects/{project_id}/sprints,sprints,List Sprints,list_sprints_api_v1_projects__project_id__sprints_get
+POST,/api/v1/projects/{project_id}/sprints,sprints,Create Sprint,create_sprint_api_v1_projects__project_id__sprints_post
+POST,/api/v1/projects/{project_id}/sprints/move-tasks,sprints,Move Tasks,move_tasks_api_v1_projects__project_id__sprints_move_tasks_post
+GET,/api/v1/projects/{project_id}/sprints/{sprint_id},sprints,Get Sprint,get_sprint_api_v1_projects__project_id__sprints__sprint_id__get
+PATCH,/api/v1/projects/{project_id}/sprints/{sprint_id},sprints,Update Sprint,update_sprint_api_v1_projects__project_id__sprints__sprint_id__patch
+DELETE,/api/v1/projects/{project_id}/sprints/{sprint_id},sprints,Archive Sprint,archive_sprint_api_v1_projects__project_id__sprints__sprint_id__delete
+POST,/api/v1/projects/{project_id}/sprints/{sprint_id}/start,sprints,Start Sprint,start_sprint_api_v1_projects__project_id__sprints__sprint_id__start_post
+POST,/api/v1/projects/{project_id}/sprints/{sprint_id}/complete,sprints,Complete Sprint,complete_sprint_api_v1_projects__project_id__sprints__sprint_id__complete_post
+GET,/api/v1/tasks/{task_id}/links,task links,List Links,list_links_api_v1_tasks__task_id__links_get
+POST,/api/v1/tasks/{task_id}/links,task links,Add Link,add_link_api_v1_tasks__task_id__links_post
+DELETE,/api/v1/tasks/{task_id}/links/{link_id},task links,Remove Link,remove_link_api_v1_tasks__task_id__links__link_id__delete
+GET,/api/v1/projects/{project_id}/risks,registers,List risks,list_risks
+POST,/api/v1/projects/{project_id}/risks,registers,Add a risk,create_risk
+GET,/api/v1/projects/{project_id}/risks/{item_id},registers,Get a risk,get_risk
+PATCH,/api/v1/projects/{project_id}/risks/{item_id},registers,Change a risk,update_risk
+DELETE,/api/v1/projects/{project_id}/risks/{item_id},registers,Archive a risk,archive_risk
+GET,/api/v1/projects/{project_id}/issues,registers,List issues,list_issues
+POST,/api/v1/projects/{project_id}/issues,registers,Add a issue,create_issue
+GET,/api/v1/projects/{project_id}/issues/{item_id},registers,Get a issue,get_issue
+PATCH,/api/v1/projects/{project_id}/issues/{item_id},registers,Change a issue,update_issue
+DELETE,/api/v1/projects/{project_id}/issues/{item_id},registers,Archive a issue,archive_issue
+GET,/api/v1/projects/{project_id}/decisions,registers,List decisions,list_decisions
+POST,/api/v1/projects/{project_id}/decisions,registers,Add a decision,create_decision
+GET,/api/v1/projects/{project_id}/decisions/{item_id},registers,Get a decision,get_decision
+PATCH,/api/v1/projects/{project_id}/decisions/{item_id},registers,Change a decision,update_decision
+DELETE,/api/v1/projects/{project_id}/decisions/{item_id},registers,Archive a decision,archive_decision
+GET,/api/v1/picklists,picklists,List Picklists,list_picklists_api_v1_picklists_get
+POST,/api/v1/admin/picklists/{key}/values,picklists,Add Value,add_value_api_v1_admin_picklists__key__values_post
+PATCH,/api/v1/admin/picklists/{key}/values/{value_id},picklists,Update Value,update_value_api_v1_admin_picklists__key__values__value_id__patch
+GET,/api/v1/projects/{project_id}/reports,project reports,List Reports,list_reports_api_v1_projects__project_id__reports_get
+POST,/api/v1/projects/{project_id}/reports,project reports,Generate Report,generate_report_api_v1_projects__project_id__reports_post
+GET,/api/v1/projects/{project_id}/reports/{report_id},project reports,Get Report,get_report_api_v1_projects__project_id__reports__report_id__get
+PUT,/api/v1/projects/{project_id}/reports/{report_id},project reports,Edit Report,edit_report_api_v1_projects__project_id__reports__report_id__put
+DELETE,/api/v1/projects/{project_id}/reports/{report_id},project reports,Archive Report,archive_report_api_v1_projects__project_id__reports__report_id__delete
+POST,/api/v1/projects/{project_id}/reports/{report_id}/share,project reports,Share Report,share_report_api_v1_projects__project_id__reports__report_id__share_post
+GET,/api/v1/projects/{project_id}/reports/{report_id}/pdf,project reports,Download Report,download_report_api_v1_projects__project_id__reports__report_id__pdf_get
+GET,/api/v1/client/projects/{project_id}/shared-reports,project reports,Client List,client_list_api_v1_client_projects__project_id__shared_reports_get
+POST,/api/v1/client/projects/{project_id}/shared-reports,project reports,Client Generate,client_generate_api_v1_client_projects__project_id__shared_reports_post
+GET,/api/v1/client/projects/{project_id}/shared-reports/{report_id},project reports,Client Get,client_get_api_v1_client_projects__project_id__shared_reports__report_id__get
+GET,/api/v1/client/projects/{project_id}/shared-reports/{report_id}/pdf,project reports,Client Pdf,client_pdf_api_v1_client_projects__project_id__shared_reports__report_id__pdf_get
+GET,/api/v1/admin/role-permissions,access policy,Role Matrix,role_matrix_api_v1_admin_role_permissions_get
+PUT,/api/v1/admin/role-permissions/{role}/{permission},access policy,Set Role Permission,set_role_permission_api_v1_admin_role_permissions__role___permission__put
+POST,/api/v1/admin/role-permissions/{role}/reset,access policy,Reset Role,reset_role_api_v1_admin_role_permissions__role__reset_post
+GET,/api/v1/admin/people/{user_id}/project-access,access policy,Person Projects,person_projects_api_v1_admin_people__user_id__project_access_get
+GET,/api/v1/admin/people/{user_id}/project-access/{project_id},access policy,Person Project Access,person_project_access_api_v1_admin_people__user_id__project_access__project_id__get
+PUT,/api/v1/admin/people/{user_id}/project-access/{project_id}/{permission},access policy,Set Project Control,set_project_control_api_v1_admin_people__user_id__project_access__project_id___permission__put
+POST,/api/v1/admin/people/{user_id}/project-access/{project_id}/sections/{section}/reset,access policy,Reset Section,reset_section_api_v1_admin_people__user_id__project_access__project_id__sections__section__reset_post
+GET,/api/v1/me/permissions,access policy,My Permissions,my_permissions_api_v1_me_permissions_get
+GET,/api/v1/projects/{project_id}/client-status,portfolio-health,Get Client Status,get_client_status_api_v1_projects__project_id__client_status_get
+PUT,/api/v1/projects/{project_id}/client-status,portfolio-health,Put Client Status,put_client_status_api_v1_projects__project_id__client_status_put
+GET,/api/v1/projects/{project_id}/health-report,portfolio-health,Get Health Report,get_health_report_api_v1_projects__project_id__health_report_get
+GET,/api/v1/projects/{project_id}/health-report/pdf,portfolio-health,Get Health Report Pdf,get_health_report_pdf_api_v1_projects__project_id__health_report_pdf_get
+GET,/api/v1/projects/{project_id}/team-blocker,portfolio-health,Get Team Blocker,get_team_blocker_api_v1_projects__project_id__team_blocker_get
+PATCH,/api/v1/projects/{project_id}/team-blocker,portfolio-health,Patch Team Blocker,patch_team_blocker_api_v1_projects__project_id__team_blocker_patch
+GET,/api/v1/portfolio-health/roadmap,portfolio-health,Portfolio Roadmap,portfolio_roadmap_api_v1_portfolio_health_roadmap_get
+GET,/api/v1/portfolio-health,portfolio-health,Portfolio Health,portfolio_health_api_v1_portfolio_health_get
+GET,/api/v1/portfolio-health/blocked-tasks,portfolio-health,Portfolio Blocked Tasks,portfolio_blocked_tasks_api_v1_portfolio_health_blocked_tasks_get
+GET,/api/v1/portfolio-health/pdf,portfolio-health,Portfolio Health Pdf,portfolio_health_pdf_api_v1_portfolio_health_pdf_get
+GET,/api/v1/projects/{project_id}/attention-items,portfolio-health,List Items,list_items_api_v1_projects__project_id__attention_items_get
+POST,/api/v1/projects/{project_id}/attention-items,portfolio-health,Create Item,create_item_api_v1_projects__project_id__attention_items_post
+GET,/api/v1/projects/{project_id}/attention-items/{item_id},portfolio-health,Get Item,get_item_api_v1_projects__project_id__attention_items__item_id__get
+PATCH,/api/v1/projects/{project_id}/attention-items/{item_id},portfolio-health,Update Item,update_item_api_v1_projects__project_id__attention_items__item_id__patch
+DELETE,/api/v1/projects/{project_id}/attention-items/{item_id},portfolio-health,Archive Item,archive_item_api_v1_projects__project_id__attention_items__item_id__delete
+POST,/api/v1/projects/{project_id}/attention-items/{item_id}/resolve,portfolio-health,Resolve Item,resolve_item_api_v1_projects__project_id__attention_items__item_id__resolve_post
+GET,/api/v1/projects/{project_id}/attention-items/{item_id}/history,portfolio-health,Item History,item_history_api_v1_projects__project_id__attention_items__item_id__history_get

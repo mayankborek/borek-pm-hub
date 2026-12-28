@@ -6,6 +6,7 @@ import { HEALTH_LABEL } from './labels';
 import { downloadReportPdf, downloadSharedReportPdf, useClientReport, useClientSharedReport, useClientSharedReports, type SharedReportDetail } from './reportsApi';
 import { Link, useParams } from 'react-router-dom';
 import { usePortalPaths } from './portalPaths';
+import { ClientAiReportDialog } from './ClientAiReportDialog';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { longDate, paddedDate, pct } from './format';
 import { Icon } from './icons';
@@ -24,14 +25,16 @@ export function ClientReportsPage() {
   const pp = usePortalPaths();
   const isClient = useAuth().user?.role === 'client';
   const toast = useToast();
-  const { project } = useProjectContext();
+  const { project, today } = useProjectContext();
   const { t, lang } = usePrefs();
   const [search, setSearch] = useState('');
+  const [generating, setGenerating] = useState(false);
   const sharedList = useClientSharedReports(project.id);
 
   const q = search.trim().toLowerCase();
   const shown = project.reports.filter((r) => !q || r.title.toLowerCase().includes(q));
   const shared = (sharedList.data?.items ?? []).filter((r) => !q || r.title.toLowerCase().includes(q));
+  const sharedTitle = shared.some((r) => !r.shared_at) ? 'Shared reports and your drafts' : 'Shared reports';
   const total = project.reports.length + (sharedList.data?.total ?? 0);
 
   return (
@@ -39,7 +42,14 @@ export function ClientReportsPage() {
       <section className="cx-rh">
         <h1>{t('Reports')}</h1>
         <p>{t('View reports shared with you by your Project Manager.')}</p>
+        {isClient && sharedList.data && (
+          <div className="cx-rgen">
+            <button type="button" className="cx-btn" disabled={!sharedList.data.ai_available} aria-describedby={sharedList.data.ai_available ? undefined : 'ai-off'} onClick={() => setGenerating(true)}>+ {t('Generate report')}</button>
+            {!sharedList.data.ai_available && <p id="ai-off">{t('AI reports are not available at the moment.')}</p>}
+          </div>
+        )}
       </section>
+      {generating && <ClientAiReportDialog projectId={project.id} projectName={project.name} today={today} onClose={() => setGenerating(false)} />}
       <div className="cx-rf">
         <span className="cx-rchip">{t('All reports')} <span>{total}</span></span>
         <label className="cx-search">
@@ -82,8 +92,8 @@ export function ClientReportsPage() {
         </section>
       )}
       {!!shared.length && (
-        <section className="cx-card cx-lib" aria-label={t('Shared reports')} style={{ marginTop: 16 }}>
-          <div className="cx-lhd"><b>{t('Shared reports')}</b><span>{project.name}</span></div>
+        <section className="cx-card cx-lib" aria-label={t(sharedTitle)} style={{ marginTop: 16 }}>
+          <div className="cx-lhd"><b>{t(sharedTitle)}</b><span>{project.name}</span></div>
           <div className="cx-cols">
             <span>{t('Report')}</span>
             <span>{t('Period')}</span>
@@ -101,7 +111,7 @@ export function ClientReportsPage() {
                 </div>
               </div>
               <div className="cx-d">{periodLabel(lang, r, t('Overall'))}</div>
-              <div className="cx-d">{r.shared_at ? paddedDate(lang, r.shared_at.slice(0, 10)) : '–'}</div>
+              <div className="cx-d">{r.shared_at ? paddedDate(lang, r.shared_at.slice(0, 10)) : <span className="cx-st"><i />{t('Draft')}</span>}</div>
               <div className="cx-d">{r.prepared_by}</div>
               <button type="button" className="cx-btn cx-dl" onClick={() => downloadSharedReportPdf(project.id, r.id, r.title, !isClient).catch(() => toast.error(t('The report could not be downloaded.')))}>
                 <Icon name="download" className="cx-ico cx-14" /> {t('Download')}
@@ -139,6 +149,8 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
         {t('Back')}
       </Link>
       <h2>{report.title}</h2>
+      {report.written_by_ai && <p className="rep-ainote">{t('Written by AI. Please check the text before you pass it on.')}</p>}
+      {report.ai && !report.ai.for_client && <p className="rep-ainote">{t('Written by AI from internal project information. Please do not pass it on to the client.')}</p>}
       <div className="cp-card">
         <div className="cp-val" style={{ marginTop: 0, fontSize: 'var(--fs-12)' }}>{t('Prepared by {name}', { name: report.prepared_by })}</div>
         <div className="cp-lbl">{t('Reporting period')}</div>
@@ -190,7 +202,11 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
             <Icon name="download" className="cx-ico cx-14" /> {t('Download')}
           </button>
         </div>
-        <div className="cp-note">{t('Shared with your client organisation. Internal comments and working drafts are excluded.')}</div>
+        {report.written_by_ai && !report.shared_at ? (
+          <div className="cp-note">{t('This is a draft. Only you can see it.')}</div>
+        ) : (
+          !(report.ai && !report.ai.for_client) && <div className="cp-note">{t('Shared with your client organisation. Internal comments and working drafts are excluded.')}</div>
+        )}
       </div>
     </div>
   );

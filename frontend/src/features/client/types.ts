@@ -1,9 +1,10 @@
 import type { ProjectStatus } from '@/features/projects/types';
+import type { CrStatus } from './changeRequestsApi';
 import type { TaskStats } from '@/features/projects/taskStatsApi';
 
 export type ClientHealth = 'on_track' | 'at_risk' | 'off_track';
 export type MilestoneState = 'done' | 'late' | 'revised' | 'at_risk' | 'in_progress' | 'planned';
-export type ChangeRequestStatus = 'pending' | 'in_review' | 'approved' | 'declined';
+export type ChangeRequestStatus = CrStatus;
 
 export interface ClientMilestone {
   id: string;
@@ -53,6 +54,7 @@ export interface WorkItem {
 }
 
 export interface ClientChangeRequest {
+  id: string;
   ref: string;
   title: string;
   status: ChangeRequestStatus;

@@ -63,9 +63,10 @@ class ChangeRequestVersion(BaseModel):
 
 
 class ChangeRequestUpdate(BaseModel):
-    """Project lead or Manager, while the request is open (pending or in review): correct it
-    and fill in the impact. Send `version` plus only the fields that change; null clears an
-    optional field."""
+    """Correct a request and fill in the impact. Send `version` plus only the fields that change;
+    null clears an optional field. Internal projects: the project lead, while pending or in
+    review. Client projects: the client's Account Manager, in review only, and only the
+    assessment (impact, milestone, requested_date, size)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -144,8 +145,21 @@ class ChangeRequestOut(BaseModel):
     reason: str | None
     milestone: MilestoneBrief | None
     requested_date: date | None
+    client_milestone: MilestoneBrief | None = Field(
+        description="Client projects: the milestone the request named before it was assessed."
+    )
+    client_requested_date: date | None = Field(
+        description="Client projects: the date asked for before the assessment. Null = none, or "
+        "the review started before this was recorded."
+    )
+    assessed_due_date: date | None = Field(
+        description="Client projects: the milestone's due date when the assessment was sent."
+    )
     status: ChangeRequestStatus
     review_started_at: datetime | None
+    sent_to_client_at: datetime | None = Field(
+        description="Client projects: when the assessment was sent to the client."
+    )
     impact_schedule_value: int | None
     impact_schedule_unit: ImpactUnit | None
     impact_effort_value: int | None
@@ -173,8 +187,8 @@ class ChangeRequestListOut(BaseModel):
     items: list[ChangeRequestOut]
     total: int
     counts: dict[str, int] = Field(
-        description="Requests per status (pending, in_review, approved, declined) and `total`, "
-        "unfiltered."
+        description="Requests per status (pending, in_review, waiting_for_client, approved, "
+        "declined) and `total`, unfiltered."
     )
 
 
@@ -250,5 +264,6 @@ class PortfolioChangeRequestListOut(BaseModel):
         description="Requests per status and `total` over all your projects, unfiltered."
     )
     waiting: int = Field(
-        description="Still waiting for a decision (pending + in review), unfiltered."
+        description="Still waiting for a decision (pending, in review or waiting for the "
+        "client), unfiltered."
     )

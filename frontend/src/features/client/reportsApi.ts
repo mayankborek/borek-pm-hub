@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, applyAuth, retryUnlessClientError } from '@/shared/api/client';
 import { env } from '@/shared/config/env';
 import { useAuth } from '@/features/auth/AuthContext';
-import type { ReportSection } from '@/features/reports/reportsStaffApi';
+import type { ReportAi, ReportSection, ReportSettings } from '@/features/reports/reportsStaffApi';
 import type { ClientHealth } from './types';
 
 /** GET /client/projects/{id}/reports/{rid}: the published report with its written sections. */
@@ -54,6 +54,7 @@ export interface SharedReportBrief {
   period_start: string | null;
   period_end: string | null;
   prepared_by: string;
+  /** Null = a draft of the client's own that nobody else sees. */
   shared_at: string | null;
 }
 
@@ -69,6 +70,10 @@ export interface SharedReportDetail extends SharedReportBrief {
     tables: { key: string; heading: string; columns: string[]; rows: string[][]; total_rows: number }[];
   };
   generated_at: string;
+  /** Clients only: their own report, written by the AI. */
+  written_by_ai?: boolean;
+  /** Staff only: how the AI wrote it. */
+  ai?: ReportAi | null;
 }
 
 /** Staff list/detail (GET /projects/{id}/reports) carry prepared_by as a person; the portal views want a name. */
@@ -90,9 +95,9 @@ export function useClientSharedReports(projectId: string) {
     queryKey: ['shared-reports', audience, projectId],
     enabled: !!audience && !!projectId,
     queryFn: async () => {
-      if (audience === 'client') return api<{ items: SharedReportBrief[]; total: number }>(`/client/projects/${projectId}/shared-reports`);
+      if (audience === 'client') return api<{ items: SharedReportBrief[]; total: number; ai_available?: boolean }>(`/client/projects/${projectId}/shared-reports`);
       const page = await api<{ items: StaffBrief[]; total: number }>(`/projects/${projectId}/reports?shared_with=${audience}&page_size=100`);
-      return { items: page.items.map(fromStaff), total: page.total };
+      return { items: page.items.map(fromStaff), total: page.total, ai_available: undefined };
     },
   });
 }
@@ -108,6 +113,16 @@ export function useClientSharedReport(projectId: string, reportId: string | unde
       const r = await api<Omit<SharedReportDetail, 'prepared_by'> & { prepared_by: { name: string } }>(`/projects/${projectId}/reports/${reportId}`);
       return fromStaff(r) as SharedReportDetail;
     },
+  });
+}
+
+/** The client's own report. A paid AI call: never repeated automatically. */
+export function useGenerateClientReport(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: (d: ReportSettings) => api<SharedReportDetail>(`/client/projects/${projectId}/shared-reports`, { method: 'POST', body: JSON.stringify(d) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['shared-reports', 'client', projectId] }),
   });
 }
 

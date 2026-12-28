@@ -13,6 +13,8 @@ from app.change_requests.router import all_router as all_change_requests_router
 from app.change_requests.router import router as change_requests_router
 from app.client.router import router as client_router
 from app.dashboard.router import router as dashboard_router
+from app.data_center.router import client_router as client_data_center_router
+from app.data_center.router import router as data_center_router
 from app.finance.router import router as finance_router
 from app.manager.router import router as manager_router
 from app.milestones.router import router as milestones_router
@@ -62,6 +64,8 @@ api_router.include_router(finance_router)
 api_router.include_router(milestones_router)
 api_router.include_router(change_requests_router)
 api_router.include_router(all_change_requests_router)
+api_router.include_router(data_center_router)
+api_router.include_router(client_data_center_router)
 api_router.include_router(requirements_router)
 api_router.include_router(sprints_router)
 api_router.include_router(task_links_router)

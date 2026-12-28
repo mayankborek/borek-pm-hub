@@ -3,42 +3,63 @@
 Staff: people who write status reports (project leads, Managers, the client's Account Manager)
 generate, edit and share. Project leads and Managers read every report of the project; an
 Account Manager reads the ones shared with the Account Manager and their own. Clients read the
-ones shared with the client portal (app/client). Developers do not see generated reports.
+ones shared with the client portal (app/client) and the ones they made themselves; staff do not see
+a client's own report until it is shared. Developers do not see generated reports.
 A shared report cannot be edited (what people were given stays as it is): unshare it first.
+
+A report of type other can be written by the AI from a prompt (ai_context, ai_writer). It is saved
+only when the whole text is there and is then a draft like any other.
 """
 
+import hashlib
+import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.audit.service import record_audit
-from app.auth.permissions import is_account_manager, sees_all_projects
+from app.auth.permissions import (
+    client_condition,
+    is_account_manager,
+    is_client,
+    sees_all_projects,
+)
 from app.core.errors import AppError
 from app.milestones import service as roadmap
 from app.notifications.service import account_managers, client_contacts, managers, notify
 from app.organisations.models import Organisation
 from app.organisations.schemas import PersonBrief
 from app.portfolio_health.report_schemas import ReportSection
+from app.project_reports import ai_writer
 from app.project_reports import content as builder
+from app.project_reports.ai_context import build_facts
+from app.project_reports.ai_writer import AiRuntime
 from app.project_reports.content import milestone_kpis
 from app.project_reports.models import Audience, PeriodKind, ProjectReport, ReportKind
 from app.project_reports.schemas import (
     ClientReportBrief,
     ClientReportDetail,
+    ReportAi,
     ReportBrief,
     ReportContent,
     ReportFilters,
+    ReportLanguage,
     ReportOut,
     ReportSettings,
     Table,
 )
 from app.projects.membership import lead_rights_in
 from app.projects.models import Project
+from app.projects.service import ensure_writable
 from app.users.models import User
+
+# The same person sending the same prompt again within this time gets the report they already have
+# (a retry after a lost connection, a double click).
+REPEAT_WINDOW = timedelta(minutes=10)
 
 
 def not_found() -> AppError:
@@ -62,6 +83,14 @@ def _readable_by(user: User) -> Any:
     )
 
 
+def _not_a_clients_draft() -> Any:
+    """A report a client made stays theirs until it is shared."""
+    return or_(
+        func.cardinality(ProjectReport.shared_with) > 0,
+        ProjectReport.prepared_by.not_in(select(User.id).where(client_condition())),
+    )
+
+
 async def list_reports(
     session: AsyncSession,
     user: User,
@@ -75,6 +104,7 @@ async def list_reports(
     conditions: list[Any] = [
         ProjectReport.project_id == project_id,
         ProjectReport.archived_at.is_(None),
+        _not_a_clients_draft(),
     ]
     if not await _sees_all(session, user, project_id):
         conditions.append(_readable_by(user))
@@ -101,6 +131,7 @@ async def get_report(
             ProjectReport.id == report_id,
             ProjectReport.project_id == project_id,
             ProjectReport.archived_at.is_(None),
+            _not_a_clients_draft(),
         )
     )
     if report is None:
@@ -119,27 +150,138 @@ async def _apply(
     report: ProjectReport,
     project: Project,
     data: ReportSettings,
+    runtime: AiRuntime,
 ) -> None:
     assert data.period_kind is not None
-    built = await builder.build(
-        session, actor, project, data.kind, data.period_start, data.period_end, data.filters
-    )
+    summary, ai = data.summary, None
+    if data.prompt:
+        built, summary = await _written_by_ai(session, actor, project, data, runtime)
+        ai = ReportAi(
+            prompt=data.prompt,
+            language=data.language or ReportLanguage.EN,
+            for_client=data.for_client,
+        )
+    else:
+        built = await builder.build(
+            session, actor, project, data.kind, data.period_start, data.period_end, data.filters
+        )
+        ai = _ai_info(report)
+        if ai and summary:
+            # Someone edits the AI's text: it stays marked as such (what it was based on decides
+            # who may get it), and its figures stay while it is about the same period.
+            ai.edited = ai.edited or summary != report.summary
+            if data.kind == ReportKind.OTHER and (data.period_start, data.period_end) == (
+                report.period_start,
+                report.period_end,
+            ):
+                built = ReportContent.model_validate(report.content)
+        else:
+            ai = None
     report.kind = data.kind.value
     report.title = data.title or builder.default_title(data.kind, data.period_kind)
     report.period_kind = data.period_kind.value
     report.period_start = data.period_start
     report.period_end = data.period_end
-    report.summary = data.summary
+    report.summary = summary
     report.filters = data.filters.model_dump(mode="json", exclude_defaults=True)
-    report.content = built.model_dump(mode="json")
+    report.content = built.model_dump(mode="json") | (
+        {"ai": ai.model_dump(mode="json")} if ai else {}
+    )
     report.generated_at = datetime.now(UTC)
 
 
+def _ai_info(report: ProjectReport) -> ReportAi | None:
+    saved = (report.content or {}).get("ai")
+    return ReportAi.model_validate(saved) if saved else None
+
+
+async def _written_by_ai(
+    session: AsyncSession,
+    actor: User,
+    project: Project,
+    data: ReportSettings,
+    runtime: AiRuntime,
+) -> tuple[ReportContent, str]:
+    """The figures and the text. The person's access was checked by the caller; the project data is
+    filtered before the AI provider gets it."""
+    assert data.prompt and data.title
+    if data.for_client:
+        _require_client_portal(project)
+    facts = await build_facts(
+        session,
+        actor,
+        project,
+        (data.period_start, data.period_end),
+        for_client=data.for_client,
+        max_chars=runtime.settings.ai_max_context_chars,
+    )
+    if facts.is_empty:
+        raise AppError(
+            409,
+            "REPORT_DATA_INSUFFICIENT",
+            "There is no project data for this report in the reporting period.",
+        )
+    runtime.gate.count(actor.id, runtime.settings)
+    await session.commit()  # nothing to save yet: gives the connection back during the long call
+    text = await ai_writer.write(
+        runtime.settings,
+        facts,
+        title=data.title,
+        period=_period(data.period_start, data.period_end),
+        prompt=data.prompt,
+        language=data.language or ReportLanguage.EN,
+        project_code=project.code,
+    )
+    await session.refresh(project)
+    ensure_writable(project)  # archived or cancelled in the meantime
+    return ReportContent(kpis=facts.kpis), text
+
+
 async def generate(
+    session: AsyncSession, actor: User, project: Project, data: ReportSettings, runtime: AiRuntime
+) -> ProjectReport:
+    if not data.prompt:
+        return await _create(session, actor, project, data, runtime)
+    runtime.ensure_configured()
+    with runtime.gate.enter(actor.id, runtime.settings):
+        repeated = await _same_request(session, actor, project, data)
+        return repeated or await _create(session, actor, project, data, runtime)
+
+
+def _request_key(actor: User, project: Project, data: ReportSettings) -> str:
+    request = [str(actor.id), str(project.id), data.model_dump(mode="json")]
+    return hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+
+
+async def _same_request(
     session: AsyncSession, actor: User, project: Project, data: ReportSettings
+) -> ProjectReport | None:
+    return await session.scalar(
+        select(ProjectReport)
+        .where(
+            ProjectReport.project_id == project.id,
+            ProjectReport.prepared_by == actor.id,
+            ProjectReport.archived_at.is_(None),
+            ProjectReport.generated_at >= datetime.now(UTC) - REPEAT_WINDOW,
+            ProjectReport.content["request_key"].astext == _request_key(actor, project, data),
+        )
+        .limit(1)
+    )
+
+
+async def _create(
+    session: AsyncSession, actor: User, project: Project, data: ReportSettings, runtime: AiRuntime
 ) -> ProjectReport:
     report = ProjectReport(project_id=project.id, prepared_by=actor.id)
-    await _apply(session, actor, report, project, data)
+    await _apply(session, actor, report, project, data, runtime)
+    if data.prompt:
+        # Another worker process may have written the same report meanwhile: the lock lasts until
+        # the commit, so only one of them is saved.
+        key = _request_key(actor, project, data)
+        await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
+        if repeated := await _same_request(session, actor, project, data):
+            return repeated
+        report.content = report.content | {"request_key": key}
     session.add(report)
     await session.flush()
     record_audit(
@@ -149,7 +291,7 @@ async def generate(
         "project_report",
         report.id,
         project_id=project.id,
-        after={"kind": report.kind, "title": report.title},
+        after=_audited(report),
     )
     await session.commit()
     await session.refresh(report)
@@ -163,6 +305,7 @@ async def edit(
     report: ProjectReport,
     data: ReportSettings,
     version: int,
+    runtime: AiRuntime,
 ) -> ProjectReport:
     """Edit report: new settings, data generated again now (same report, prepared by the
     editor). Not while it is shared."""
@@ -174,7 +317,12 @@ async def edit(
             "REPORT_SHARED",
             "This report is shared. Stop sharing it before you change it, or generate a new one.",
         )
-    await _apply(session, actor, report, project, data)
+    if data.prompt:
+        runtime.ensure_configured()
+        with runtime.gate.enter(actor.id, runtime.settings):
+            await _apply(session, actor, report, project, data, runtime)
+    else:
+        await _apply(session, actor, report, project, data, runtime)
     report.prepared_by = actor.id
     record_audit(
         session,
@@ -183,11 +331,27 @@ async def edit(
         "project_report",
         report.id,
         project_id=project.id,
-        after={"kind": report.kind, "title": report.title},
+        after=_audited(report),
     )
     await _commit(session)
     await session.refresh(report)
     return report
+
+
+def _audited(report: ProjectReport) -> dict[str, Any]:
+    ai = _ai_info(report)
+    return {"kind": report.kind, "title": report.title} | (
+        {"ai": True, "for_client": ai.for_client} if ai else {}
+    )
+
+
+def _require_client_portal(project: Project) -> None:
+    if project.project_type != "external" or project.client_organisation_id is None:
+        raise AppError(
+            409,
+            "NO_CLIENT_PORTAL",
+            "Only external projects with a client can share reports with the client portal.",
+        )
 
 
 async def _commit(session: AsyncSession) -> None:
@@ -210,14 +374,17 @@ async def share(
     if version != report.version:
         raise _conflict()
     wanted = sorted({a.value for a in audiences})
-    if Audience.CLIENT.value in wanted and (
-        project.project_type != "external" or project.client_organisation_id is None
-    ):
-        raise AppError(
-            409,
-            "NO_CLIENT_PORTAL",
-            "Only external projects with a client can share reports with the client portal.",
-        )
+    if Audience.CLIENT.value in wanted:
+        _require_client_portal(project)
+        ai = _ai_info(report)
+        if ai and not ai.for_client:
+            # Free text can not be filtered when the client opens it, unlike tables and figures.
+            raise AppError(
+                409,
+                "AI_REPORT_INTERNAL",
+                "This report was written from internal project data. Generate it for the client "
+                "to share it with the client portal.",
+            )
     added = set(wanted) - set(report.shared_with)
     if wanted == sorted(report.shared_with):
         return report
@@ -330,13 +497,18 @@ async def report_out(session: AsyncSession, report: ProjectReport, project: Proj
         summary=report.summary,
         filters=ReportFilters.model_validate(report.filters or {}),
         content=ReportContent.model_validate(report.content),
+        ai=_ai_info(report),
     )
 
 
-def period_text(report: ProjectReport) -> str:
-    if report.period_start is None or report.period_end is None:
+def _period(start: date | None, end: date | None) -> str:
+    if start is None or end is None:
         return "Overall"
-    return f"{report.period_start:%d.%m.%Y} - {report.period_end:%d.%m.%Y}"
+    return f"{start:%d.%m.%Y} - {end:%d.%m.%Y}"
+
+
+def period_text(report: ProjectReport) -> str:
+    return _period(report.period_start, report.period_end)
 
 
 # --- client portal ----------------------------------------------------------------------------
@@ -426,18 +598,43 @@ async def client_view(
     return content
 
 
-def _shared_with_client() -> Any:
-    return ProjectReport.shared_with.contains([Audience.CLIENT.value]) & (
-        ProjectReport.archived_at.is_(None)
+def _readable_by_client(user: User) -> Any:
+    """Shared with the client portal, or made by this client."""
+    return (
+        ProjectReport.shared_with.contains([Audience.CLIENT.value])
+        | (ProjectReport.prepared_by == user.id)
+    ) & ProjectReport.archived_at.is_(None)
+
+
+async def generate_for_client(
+    session: AsyncSession, user: User, project: Project, data: ReportSettings, runtime: AiRuntime
+) -> ProjectReport:
+    """A client's own report, written by the AI only from what the portal shows them. The other
+    types and manual text for clients are Final Changes 5 and not available yet."""
+    assert is_client(user)
+    if data.kind != ReportKind.OTHER or not data.prompt:
+        raise AppError(
+            422,
+            "REPORT_TYPE_NOT_AVAILABLE",
+            "Only a report of type other with a prompt can be generated here.",
+        )
+    ensure_writable(project)
+    return await generate(
+        session, user, project, data.model_copy(update={"for_client": True}), runtime
     )
 
 
-async def client_reports(session: AsyncSession, project: Project) -> list[ClientReportBrief]:
+async def client_reports(
+    session: AsyncSession, user: User, project: Project
+) -> list[ClientReportBrief]:
     reports = list(
         await session.scalars(
             select(ProjectReport)
-            .where(ProjectReport.project_id == project.id, _shared_with_client())
-            .order_by(ProjectReport.shared_at.desc(), ProjectReport.id)
+            .where(ProjectReport.project_id == project.id, _readable_by_client(user))
+            .order_by(
+                func.coalesce(ProjectReport.shared_at, ProjectReport.created_at).desc(),
+                ProjectReport.id,
+            )
         )
     )
     people = await _people(session, {r.prepared_by for r in reports})
@@ -457,13 +654,13 @@ async def client_reports(session: AsyncSession, project: Project) -> list[Client
 
 
 async def client_report(
-    session: AsyncSession, project: Project, report_id: uuid.UUID
+    session: AsyncSession, user: User, project: Project, report_id: uuid.UUID
 ) -> tuple[ProjectReport, ClientReportDetail]:
     report = await session.scalar(
         select(ProjectReport).where(
             ProjectReport.id == report_id,
             ProjectReport.project_id == project.id,
-            _shared_with_client(),
+            _readable_by_client(user),
         )
     )
     if report is None:
@@ -486,4 +683,5 @@ async def client_report(
             session, project, ReportKind(report.kind), ReportContent.model_validate(report.content)
         ),
         generated_at=report.generated_at,
+        written_by_ai=report.prepared_by == user.id and _ai_info(report) is not None,
     )

@@ -44,10 +44,11 @@ flowchart LR
 | `app/task_links/` | Links between tasks: blocks / is blocked by, relates to, duplicates, clones |
 | `app/sprints/` | Sprints (planned, active, completed), spillover, sprint history, backlog filter |
 | `app/milestones/` | Phases, milestones and the roadmap (staff and client views) |
-| `app/change_requests/` | Change requests: raise, review, decide, impact, comments, internal notes, files |
+| `app/change_requests/` | Change requests: raise, review, impact, decision (internal: the lead; client projects: the Account Manager assesses, the client approves), comments, internal notes, files |
 | `app/requirements/` | Requirements with versions, publishing for client acceptance, the client's answer |
+| `app/data_center/` | Data Management Center of client projects: documents and one conversation (clients, lead PM, Account Manager, Manager). Routes for staff (`/projects/{id}/documents`, `/projects/{id}/messages`) and the same under `/client` for clients |
 | `app/registers/` | Risks, issues and decisions (`/risks`, `/issues`, `/decisions` per project) |
-| `app/project_reports/` | Generated reports: generate, preview, share in the app, PDF (`/projects/{id}/reports`, client `/client/projects/{id}/shared-reports`) |
+| `app/project_reports/` | Generated reports: generate, preview, share in the app, PDF (`/projects/{id}/reports`, client `/client/projects/{id}/shared-reports`); type Other can be written by AI from a prompt (see below) |
 | `app/reporting/` | Status reports (draft, published, PDF) and stakeholders (incl. RACI) |
 | `app/client/` | The client portal (`/client/...`): published data of the client's own projects only |
 | `app/manager/`, `app/portfolio/`, `app/capacity/` | Manager dashboard, project overview, delivery cards (next action), workload, capacity (planned from active tasks; reservations are stored but not counted) |
@@ -187,6 +188,10 @@ docker compose up --build
 (`python -m scripts.bootstrap_users`; add `--reset-passwords` to overwrite). On a server run the same
 command after `alembic upgrade head`, with the variables set in that environment.
 
+**Before releasing the client approval of change requests**, run `python -m scripts.check_account_managers`.
+It only reads: it lists clients with a live project and no active Account Manager. Their change requests
+cannot be assessed until a Manager assigns one.
+
 **Any other account** is created with plain SQL. Get a hash with `python -m scripts.hash_password`, then:
 
 ```sql
@@ -198,6 +203,25 @@ WHERE email = 'name@example.com';
 ```
 
 `global_role` is `pm` or `developer`. To switch someone off: `UPDATE users SET is_active = false ...`.
+
+## AI-written reports
+
+A report of type `other` with a `prompt` (instead of a `summary`) is written by an AI model:
+`POST` / `PUT /projects/{id}/reports` for the people who may generate reports, and
+`POST /client/projects/{id}/shared-reports` for clients. Off until `AI_PROVIDER`, `AI_API_KEY` and
+`AI_MODEL` are set (`backend/.env`; all settings with explanations are in `live.env.example`).
+
+- `app/project_reports/ai_context.py` reads and filters the project data **before** anything is
+  sent. Clients (and staff with `for_client: true`) get only what the client portal shows. Not put
+  in for anyone: names of people, effort, money, comments, files, chat.
+- `app/project_reports/ai_writer.py` holds the instructions, the check of the answer and the limits.
+- `app/core/ai.py` calls the provider. Tests replace `ai.deliver`; no test needs a key.
+- The text is saved as the report's `summary`, a draft like any other. A staff report written from
+  internal data can not be shared with the client (409 `AI_REPORT_INTERNAL`).
+- Both report lists answer `ai_available`, so the screens say so up front while no provider is set up.
+- Errors by code: `AI_NOT_CONFIGURED`, `AI_UNAVAILABLE`, `AI_OVERLOADED`, `AI_BUSY` (503),
+  `AI_TIMEOUT` (504), `AI_INVALID_RESPONSE` (502), `AI_REPORT_IN_PROGRESS`,
+  `REPORT_DATA_INSUFFICIENT` (409), `RATE_LIMITED` (429). Nothing is saved in any of these cases.
 
 ## Checks (the same ones CI runs)
 

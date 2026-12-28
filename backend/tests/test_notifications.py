@@ -10,8 +10,9 @@ import pytest_asyncio
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.access_policy.models import ProjectPermissionSetting
 from app.common.enums import GlobalRole, ProjectRole
-from app.notifications.models import Notification
+from app.notifications.models import Notification, NotificationSetting
 from app.notifications.service import delete_old, settings_for
 from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
@@ -255,7 +256,11 @@ async def test_a_new_attachment_tells_assignee_and_creator(
 # --- change requests, reports, milestones, requirements -----------------------------------------
 
 
-async def test_change_request_flow(client: httpx.AsyncClient, world: World) -> None:
+async def test_change_request_flow_on_a_client_project(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    manager = await make_user(session, GlobalRole.MANAGER, email="boss@borek.example")
+    await session.commit()
     raised = await ok(
         client,
         world.contact,
@@ -267,31 +272,118 @@ async def test_change_request_flow(client: httpx.AsyncClient, world: World) -> N
 
     assert await types(client, world.pm) == ["change_request.submitted"]
     assert await types(client, world.am) == ["change_request.submitted"]
+    assert await types(client, manager) == ["change_request.submitted"]
     assert await types(client, world.dev) == []  # developers are not part of change requests
     assert await inbox(client, world.contact) == []  # the actor
 
-    reviewed = await ok(client, world.pm, "POST", f"{path}/start-review", {"version": 1})
+    reviewed = await ok(client, world.am, "POST", f"{path}/start-review", {"version": 1})
     await ok(client, world.pm, "POST", f"{path}/comments", {"body": "Note", "internal": True})
     await ok(client, world.pm, "POST", f"{path}/comments", {"body": "We look at it"})
+    assessed = await ok(
+        client,
+        world.am,
+        "PATCH",
+        path,
+        {
+            "version": reviewed["version"],
+            "impact_schedule_value": 0,
+            "impact_schedule_unit": "days",
+            "impact_effort_value": 77,
+            "impact_effort_unit": "hours",
+            "impact_scope": "One more page",
+        },
+    )
+    sent = await ok(
+        client, world.am, "POST", f"{path}/send-to-client", {"version": assessed["version"]}
+    )
+
+    client_items = await inbox(client, world.contact)
+    assert [n["type"] for n in client_items] == [
+        "change_request.approval_needed",
+        "change_request.commented",
+        "change_request.review_started",
+    ]
+    assert client_items[0]["params"] == {"code": "CR-01", "title": "New page"}  # no effort
+    assert client_items[1]["params"]["internal"] is False
+    assert await inbox(client, world.other_contact) == []  # another client
+
+    await ok(
+        client,
+        world.contact,
+        "POST",
+        f"/client{path}/decision",
+        {"version": sent["version"], "decision": "approved", "note": "Fine"},
+    )
+    for user in (world.pm, world.am, manager):
+        decided = [n for n in await inbox(client, user) if n["type"] == "change_request.decided"]
+        assert [n["params"]["decision"] for n in decided] == ["approved"]  # one each
+    assert len(await inbox(client, world.contact)) == 3  # their own decision is not news
+    assert await types(client, world.dev) == []
+    assert "change_request.commented" in await types(client, world.am)
+    am_comments = [n for n in await inbox(client, world.am) if n["type"].endswith("commented")]
+    assert [n["params"]["internal"] for n in am_comments] == [False, True]
+
+
+async def test_change_request_flow_on_an_internal_project_is_unchanged(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    manager = await make_user(session, GlobalRole.MANAGER, email="boss@borek.example")
+    second = await make_user(session, GlobalRole.PM, email="pm2@borek.example")
+    world.project.project_type = "internal"
+    world.project.client_organisation_id = None
+    session.add(
+        ProjectMember(
+            project_id=world.project.id, user_id=second.id, project_role=ProjectRole.PROJECT_LEAD
+        )
+    )
+    await session.commit()
+    base = f"/projects/{world.project.id}/change-requests"
+    raised = await ok(client, second, "POST", base, {"title": "New page", "description": "x"})
+    path = f"{base}/{raised['id']}"
+    reviewed = await ok(client, world.pm, "POST", f"{path}/start-review", {"version": 1})
     await ok(
         client,
         world.pm,
         "POST",
         f"{path}/decision",
-        {"version": reviewed["version"], "decision": "approved", "note": "Fine"},
+        {"version": reviewed["version"], "decision": "approved"},
     )
 
-    client_items = await inbox(client, world.contact)
-    assert [n["type"] for n in client_items] == [
+    assert await types(client, world.pm) == ["change_request.submitted"]
+    assert await types(client, second) == [
         "change_request.decided",
-        "change_request.commented",
         "change_request.review_started",
     ]
-    assert client_items[0]["params"]["decision"] == "approved"
-    assert client_items[1]["params"]["internal"] is False
-    assert "change_request.commented" in await types(client, world.am)
-    am_comments = [n for n in await inbox(client, world.am) if n["type"].endswith("commented")]
-    assert [n["params"]["internal"] for n in am_comments] == [False, True]
+    for user in (manager, world.am, world.contact):
+        assert await types(client, user) == []
+
+
+async def test_change_request_notifications_respect_settings_and_access(
+    client: httpx.AsyncClient, session: AsyncSession, world: World
+) -> None:
+    """A muted setting, and an Account Manager whose view of change requests is switched off."""
+    muted = await make_user(session, GlobalRole.MANAGER, email="boss@borek.example")
+    session.add(NotificationSetting(user_id=muted.id, muted=["change_requests"]))
+    session.add(
+        ProjectPermissionSetting(
+            project_id=world.project.id,
+            user_id=world.am.id,
+            permission="view_change_requests",
+            enabled=False,
+            updated_by=world.admin.id,
+        )
+    )
+    await session.commit()
+    await ok(
+        client,
+        world.contact,
+        "POST",
+        f"/client/projects/{world.project.id}/change-requests",
+        {"title": "New page", "description": "x"},
+    )
+    assert await types(client, world.pm) == ["change_request.submitted"]
+    assert await types(client, muted) == []
+    assert await types(client, world.am) == []
 
 
 async def test_publishing_a_report_tells_the_client_and_the_account_manager(
@@ -399,6 +491,7 @@ async def test_settings_per_role_and_muting(client: httpx.AsyncClient, world: Wo
         "reports",
         "milestones",
         "projects",
+        "data_center",
     ]
     assert all(s["enabled"] for s in staff["settings"])
     assert [s["key"] for s in developer["settings"]] == [
@@ -426,6 +519,7 @@ async def test_settings_per_role_and_muting(client: httpx.AsyncClient, world: Wo
         "requirements",
         "reports",
         "milestones",
+        "data_center",
     ]
     assert admin["settings"] == []
 

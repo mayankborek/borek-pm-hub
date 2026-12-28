@@ -19,6 +19,7 @@ export const HEALTH_TONE: Record<ClientHealth, Tone> = {
 export const CR_LABEL: Record<ChangeRequestStatus, string> = {
   pending: 'Submitted',
   in_review: 'In review',
+  waiting_for_client: 'Waiting for client',
   approved: 'Approved',
   declined: 'Declined',
 };

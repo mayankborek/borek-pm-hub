@@ -30,12 +30,17 @@ function headline(n: ApiNotification, role: Role): string {
   switch (n.type) {
     case 'change_request.review_started':
       return 'Your change request is in review';
+    case 'change_request.approval_needed':
+      return 'Your approval is needed for a change request';
     case 'change_request.decided':
+      // On a client project the client decides, and the team hears about it.
+      if (n.params.by_client) return n.params.decision === 'approved' ? 'The client approved a change request' : 'The client declined a change request';
       return n.params.decision === 'approved' ? 'Your change request was approved' : 'Your change request was declined';
     case 'change_request.commented':
       return 'New message on your change request';
     case 'change_request.submitted':
-      return role === 'client' ? 'A change request was raised for you' : 'A change request was raised';
+      if (role === 'client') return 'A change request was raised for you';
+      return n.params.by_client ? 'The client raised a change request' : 'A change request was raised';
     case 'status_report.published':
       return 'A progress report is available';
     case 'milestone.shared':
@@ -68,6 +73,16 @@ function headline(n: ApiNotification, role: Role): string {
         : t('{who} updated {task}', { who: n.actor?.name ?? t('Someone'), task: `“${String(n.params.title ?? n.params.key ?? t('a task'))}”` });
     case 'pre_project.assigned':
       return t('{client} was assigned to a Project Manager', { client: String(n.params.client ?? n.params.code ?? t('A Pre-Project')) });
+    case 'project_document.added':
+      return t('{who} added the document {file}', { who: n.actor?.name ?? t('Someone'), file: `“${String(n.params.name ?? t('a file'))}”` });
+    case 'project_message.posted': {
+      const who = n.actor?.name ?? t('Someone');
+      const text = String(n.params.text ?? '');
+      if (text) return t('{who} wrote: {text}', { who, text: `“${text.length > 120 ? `${text.slice(0, 120)}…` : text}”` });
+      return Number(n.params.files) > 1
+        ? t('{who} sent {n} files', { who, n: Number(n.params.files) })
+        : t('{who} sent {file}', { who, file: `“${String(n.params.file ?? t('a file'))}”` });
+    }
     case 'project.member_added':
       return t('You were added to {name}', { name: String(n.params.name ?? t('a project')) });
     case 'status_board.blocker_raised':
@@ -79,14 +94,15 @@ function headline(n: ApiNotification, role: Role): string {
   }
 }
 
-/** Where each role's screens live. Account Managers have no change request or requirement tab. */
+/** Where each role's screens live. Account Managers have no requirement tab. */
 const SCREENS = {
   client: {
     projects: () => paths.clientProjects,
     project: paths.clientProject,
     milestones: paths.clientMilestones,
     report: paths.clientReport,
-    changeRequests: paths.clientChangeRequests,
+    dataCenter: paths.clientDataCenter,
+    changeRequest: paths.clientChangeRequest,
     requirements: paths.clientProject,
   },
   manager: {
@@ -94,7 +110,8 @@ const SCREENS = {
     project: paths.managerProject,
     milestones: paths.managerMilestones,
     report: paths.managerReport,
-    changeRequests: paths.managerChangeRequests,
+    dataCenter: paths.managerDataCenter,
+    changeRequest: paths.managerChangeRequest,
     requirements: paths.managerProject,
   },
   pm: {
@@ -102,7 +119,8 @@ const SCREENS = {
     project: paths.project,
     milestones: paths.projectMilestones,
     report: paths.projectReport,
-    changeRequests: paths.projectChangeRequests,
+    dataCenter: paths.projectDataCenter,
+    changeRequest: paths.projectChangeRequest,
     requirements: paths.projectChangeRequests,
   },
   account_manager: {
@@ -110,7 +128,8 @@ const SCREENS = {
     project: paths.amProject,
     milestones: paths.amMilestones,
     report: paths.amReport,
-    changeRequests: paths.amProject,
+    dataCenter: paths.amDataCenter,
+    changeRequest: paths.amChangeRequest,
     requirements: paths.amProject,
   },
 };
@@ -132,9 +151,12 @@ function target(n: ApiNotification, role: Role): string {
     case 'task':
       return role === 'pm' ? paths.task(n.entity_id) : role === 'manager' ? paths.managerTask(n.entity_id) : screens.project(project);
     case 'change_request':
-      return screens.changeRequests(project);
+      return screens.changeRequest(project, n.entity_id);
     case 'status_report':
       return screens.report(project, n.entity_id);
+    case 'project_document':
+    case 'project_message':
+      return screens.dataCenter(project);
     case 'milestone':
       return screens.milestones(project);
     case 'requirement':
@@ -179,6 +201,10 @@ export function useNotificationFeed(role: Role | undefined) {
     items: role ? (list.data?.items.map((n) => toItem(n, role)) ?? []) : [],
     unread: list.data?.unread_count ?? 0,
     markRead: (id: string) => readOne.mutate(id),
+    /** Opening one: what it is about has changed, so the screen behind it reads it again. */
+    refreshScreens: () => {
+      for (const key of ['client-cr', 'staff-cr', 'client-portal']) void qc.invalidateQueries({ queryKey: [key] });
+    },
     markAllRead: () => readAll.mutate(),
   };
 }

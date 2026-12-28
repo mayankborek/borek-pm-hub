@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attention.models import AttentionItem, AttentionState
 from app.auth.permissions import Action, Resource, can
-from app.change_requests.models import ChangeRequest, ChangeRequestStatus
+from app.change_requests.models import OPEN_STATUSES, ChangeRequest
 from app.common.enums import (
     BlockedCategory,
     ProjectRole,
@@ -77,7 +77,6 @@ _ORDER = {
     HealthLevel.ON_TRACK: 2,
 }
 _OPEN_ITEM_STATES = (AttentionState.OPEN.value, AttentionState.COMMUNICATED.value)
-_WAITING_CR = (ChangeRequestStatus.PENDING.value, ChangeRequestStatus.IN_REVIEW.value)
 
 
 def assess(
@@ -268,7 +267,7 @@ async def portfolio_health(
             session,
             ChangeRequest,
             ChangeRequest.project_id.in_(ids),
-            ChangeRequest.status.in_(_WAITING_CR),
+            ChangeRequest.status.in_(OPEN_STATUSES),
         )
         if ids
         else {}

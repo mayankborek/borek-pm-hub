@@ -193,7 +193,7 @@ async def test_client_workflow_from_first_sign_in_to_a_decided_change_request(
     )
     assert "accepted" in str(pm_view)
 
-    # Change request: client raises, PM reviews and approves, client sees the decision.
+    # Change request: client raises, Account Manager assesses and sends, client approves.
     raised = await ok(
         client,
         c,
@@ -212,18 +212,42 @@ async def test_client_workflow_from_first_sign_in_to_a_decided_change_request(
     staff = f"/projects/{world.project.id}/change-requests/{raised['id']}"
     await ok(
         client,
-        world.pm,
+        world.am,
         "POST",
         f"{staff}/start-review",
-        {"version": await fresh(client, world.pm, staff)},
+        {"version": await fresh(client, world.am, staff)},
     )
     await ok(
         client,
-        world.pm,
-        "POST",
-        f"{staff}/decision",
-        {"version": await fresh(client, world.pm, staff), "decision": "approved", "note": "OK"},
+        world.am,
+        "PATCH",
+        staff,
+        {
+            "version": await fresh(client, world.am, staff),
+            "impact_schedule_value": 2,
+            "impact_schedule_unit": "weeks",
+            "impact_effort_value": 3,
+            "impact_effort_unit": "days",
+            "impact_scope": "One more review round",
+        },
     )
+    await ok(
+        client,
+        world.am,
+        "POST",
+        f"{staff}/send-to-client",
+        {"version": await fresh(client, world.am, staff)},
+    )
+    assert (await ok(client, c, "GET", "/client/portal"))["kpis"]["awaiting_input"] == 1
+    sent = await ok(client, c, "GET", f"{base}/change-requests/{raised['id']}")
+    await ok(
+        client,
+        c,
+        "POST",
+        f"{base}/change-requests/{raised['id']}/decision",
+        {"version": sent["version"], "decision": "approved", "note": "OK"},
+    )
+    assert (await ok(client, c, "GET", "/client/portal"))["kpis"]["awaiting_input"] == 0
     seen = await ok(client, c, "GET", f"{base}/change-requests/{raised['id']}")
     assert (seen["status"], seen["decision_note"]) == ("approved", "OK")
     roadmap = await ok(client, c, "GET", f"{base}/roadmap")
@@ -232,7 +256,7 @@ async def test_client_workflow_from_first_sign_in_to_a_decided_change_request(
     # Notifications stay inside the client's projects.
     notes = await ok(client, c, "GET", "/me/notifications")
     types = {n["type"] for n in notes["items"]}
-    assert "change_request.decided" in types
+    assert "change_request.approval_needed" in types
     assert all(
         n.get("project", {}).get("id", str(world.project.id)) == str(world.project.id)
         for n in notes["items"]

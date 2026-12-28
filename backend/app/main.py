@@ -16,10 +16,14 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
 )
 from app.health.router import router as health_router
+from app.project_reports.ai_writer import GenerationGate
 
 
-def _upload_limit_bytes() -> int:
-    return get_settings().max_upload_mb * 1024 * 1024
+def _upload_limit_bytes(path: str) -> int:
+    settings = get_settings()
+    # A chat message carries several files; every other upload is one file.
+    message = path.endswith("/messages")
+    return (settings.max_message_upload_mb if message else settings.max_upload_mb) * 1024 * 1024
 
 
 def create_app() -> FastAPI:
@@ -39,6 +43,7 @@ def create_app() -> FastAPI:
     application.state.login_limiter = SlidingWindowLimiter()
     # "Forgot password" emails per address per hour, so nobody can flood someone's mailbox.
     application.state.reset_limiter = SlidingWindowLimiter(window_seconds=3600)
+    application.state.ai_gate = GenerationGate()
 
     # Middleware added first runs innermost. Order, outside in: request ID, no-store, security
     # headers, CORS, body size (so a 413 still gets CORS headers and the browser can read it).

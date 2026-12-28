@@ -126,10 +126,10 @@ async def test_each_role_sees_the_requests_of_its_projects(
 async def test_size_is_set_by_the_lead_also_after_the_decision(
     client: httpx.AsyncClient, world: World
 ) -> None:
-    cr = await raise_cr(client, world.lead, world.aaa, "New report")
+    cr = await raise_cr(client, world.lead, world.bbb, "New report")
     assert cr["size"] is None
-    decided = await decide(client, world, world.aaa, cr)
-    url = f"{API}/projects/{world.aaa.id}/change-requests/{cr['id']}"
+    decided = await decide(client, world, world.bbb, cr)
+    url = f"{API}/projects/{world.bbb.id}/change-requests/{cr['id']}"
 
     sized = await call(
         client, world.lead, "PATCH", url, {"version": decided["version"], "size": "major"}
@@ -142,7 +142,7 @@ async def test_size_is_set_by_the_lead_also_after_the_decision(
     )
     assert closed.status_code == 409
     assert closed.json()["error"]["code"] == "CHANGE_REQUEST_CLOSED"
-    # the Account Manager raises and reads, but does not size
+    # the Account Manager only reads an internal project
     am = await call(
         client, world.am, "PATCH", url, {"version": sized.json()["version"], "size": "minor"}
     )
@@ -154,15 +154,15 @@ async def test_size_is_set_by_the_lead_also_after_the_decision(
 
 
 async def test_filters_and_paging(client: httpx.AsyncClient, world: World) -> None:
-    first = await raise_cr(client, world.lead, world.aaa, "Logo swap")
+    first = await raise_cr(client, world.other_pm, world.ccc, "Logo swap")
     second = await raise_cr(client, world.lead, world.bbb, "Extra dashboard")
     await raise_cr(client, world.lead, world.bbb, "Wording")
-    decided = await decide(client, world, world.aaa, first)
+    decided = await decide(client, world, world.ccc, first)
     await call(
         client,
-        world.lead,
+        world.other_pm,
         "PATCH",
-        f"{API}/projects/{world.aaa.id}/change-requests/{first['id']}",
+        f"{API}/projects/{world.ccc.id}/change-requests/{first['id']}",
         {"version": decided["version"], "size": "minor"},
     )
     await call(
@@ -183,6 +183,7 @@ async def test_filters_and_paging(client: httpx.AsyncClient, world: World) -> No
         "total": 3,
         "pending": 2,
         "in_review": 0,
+        "waiting_for_client": 0,
         "approved": 1,
         "declined": 0,
     }

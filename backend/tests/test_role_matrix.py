@@ -28,6 +28,7 @@ from app.change_requests.models import ChangeRequest
 from app.common.enums import GlobalRole
 from app.core.config import Settings, get_settings
 from app.core.database import get_session
+from app.data_center.models import ProjectDocument
 from app.finance.models import FinanceEntry, ProjectBudget
 from app.main import create_app
 from app.milestones.models import Milestone, ProjectPhase
@@ -73,7 +74,9 @@ OWNERS = LEADS | {"dev_member"}  # lead rights, or the author of the comment or 
 REPORTERS = LEADS | {"am_own"}
 MONEY = {"manager", "am_own"}
 CHANGE_PEOPLE = LEADS | {"am_own"}  # read and comment on change requests (CR 7)
-CHANGE_LEADS = {"pm_lead"}  # raise, assess, decide and attach files: the project lead only
+CHANGE_LEADS = {"pm_lead"}  # raise and attach files: the project lead only
+# The matrix project is a client project: its Account Manager assesses, its client decides.
+CHANGE_REVIEWERS = {"am_own"}
 # Task changes: Managers are paused for now (Mayank 14.12.2026, MANAGER_PAUSED_ACTIONS).
 TASK_WORKERS = WORKERS - {"manager"}
 TASK_LEADS = LEADS - {"manager"}
@@ -155,6 +158,7 @@ def cases(w: World) -> list[Case]:
     v = w.values
     csv = {"file": ("t.csv", b"Issue key;Summary\nX-1;One\n", "text/csv")}
     txt = {"file": ("a.txt", b"hello", "text/plain")}
+    message = {"files": ("a.txt", b"hello", "text/plain")}
     entry = {"kind": "spend", "amount": "1", "entry_date": "2026-11-06", "description": "x"}
     p = "/projects/{project_id}"
     t = "/tasks/{task_id}"
@@ -349,6 +353,12 @@ def cases(w: World) -> list[Case]:
         Case("GET", "/client/projects/{project_id}/roadmap", everywhere({"client"})),
         Case("GET", "/client/projects/{project_id}/shared-reports", everywhere({"client"})),
         Case(
+            "POST",
+            "/client/projects/{project_id}/shared-reports",
+            everywhere({"client"}),
+            {"kind": "other", "title": "Mine", "prompt": "Summarise the project"},
+        ),
+        Case(
             "GET",
             "/client/projects/{project_id}/shared-reports/{generated_report_id}",
             everywhere({"client"}),
@@ -410,6 +420,34 @@ def cases(w: World) -> list[Case]:
             everywhere({"client"}),
             {"version_number": 1, "decision": "accepted"},
         ),
+        # Data Management Center: the four roles, on their own routes; only the uploader's role
+        # removes (one document was added by the project lead, the other by the client)
+        Case("GET", f"{p}/documents", inside_project(CHANGE_PEOPLE)),
+        Case("POST", f"{p}/documents", inside_project(CHANGE_PEOPLE), files=txt),
+        Case(
+            "GET",
+            f"{p}/documents/{{pm_document_id}}/download",
+            inside_project(CHANGE_PEOPLE),
+        ),
+        Case("DELETE", f"{p}/documents/{{pm_document_id}}", inside_project({"pm_lead"})),
+        Case("GET", "/client/projects/{project_id}/documents", everywhere({"client"})),
+        Case("POST", "/client/projects/{project_id}/documents", everywhere({"client"}), files=txt),
+        Case(
+            "GET",
+            "/client/projects/{project_id}/documents/{client_document_id}/download",
+            everywhere({"client"}),
+        ),
+        Case(
+            "DELETE",
+            "/client/projects/{project_id}/documents/{client_document_id}",
+            everywhere({"client"}),
+        ),
+        Case("GET", f"{p}/messages", inside_project(CHANGE_PEOPLE)),
+        Case("POST", f"{p}/messages", inside_project(CHANGE_PEOPLE), files=message),
+        Case("GET", "/client/projects/{project_id}/messages", everywhere({"client"})),
+        Case(
+            "POST", "/client/projects/{project_id}/messages", everywhere({"client"}), files=message
+        ),
         # requirements: everyone who sees the project reads them; leads write and publish
         Case("GET", f"{p}/requirements", inside_project(READERS)),
         Case(
@@ -429,8 +467,8 @@ def cases(w: World) -> list[Case]:
             {"version": 999},
         ),
         Case("DELETE", f"{p}/requirements/{{requirement_id}}", inside_project(LEADS)),
-        # change requests: Managers and the client's Account Manager read and comment;
-        # only the project lead raises, assesses, decides and attaches files
+        # change requests: Managers and the client's Account Manager read and comment; only the
+        # project lead raises and attaches files, only the Account Manager assesses
         Case("GET", f"{p}/change-requests/{{request_id}}/comments", inside_project(CHANGE_PEOPLE)),
         Case(
             "POST",
@@ -463,19 +501,31 @@ def cases(w: World) -> list[Case]:
         Case(
             "PATCH",
             f"{p}/change-requests/{{request_id}}",
-            inside_project(CHANGE_LEADS),
+            inside_project(CHANGE_REVIEWERS),
             {"version": 999},
         ),
         Case(
             "POST",
             f"{p}/change-requests/{{request_id}}/start-review",
-            inside_project(CHANGE_LEADS),
+            inside_project(CHANGE_REVIEWERS),
             {"version": 999},
         ),
         Case(
             "POST",
+            f"{p}/change-requests/{{request_id}}/send-to-client",
+            inside_project(CHANGE_REVIEWERS),
+            {"version": 999},
+        ),
+        Case(
+            "POST",
+            "/client/projects/{project_id}/change-requests/{request_id}/decision",
+            everywhere({"client"}),
+            {"version": 999, "decision": "approved"},
+        ),
+        Case(
+            "POST",
             f"{p}/change-requests/{{request_id}}/decision",
-            inside_project(CHANGE_LEADS),
+            inside_project(CHANGE_REVIEWERS),  # and then 409 CLIENT_DECIDES
             {"version": 999, "decision": "approved"},
         ),
         # roadmap: everyone who sees the project reads it; leads change it
@@ -1018,6 +1068,19 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
             uploaded_by=ids["manager"],
         )
         s.add(document)
+        shared = {
+            role: ProjectDocument(
+                project_id=project.id,
+                file_name="shared.txt",
+                storage_key="matrix-missing-file",
+                content_type="text/plain",
+                size_bytes=5,
+                uploaded_by=ids[actor],
+                uploader_role=role,
+            )
+            for role, actor in (("pm", "pm_lead"), ("client", "client"))
+        }
+        s.add_all(shared.values())
         await s.flush()
         await s.commit()
         ids |= {
@@ -1037,6 +1100,8 @@ async def _build_world(connection: AsyncConnection) -> tuple[dict[str, uuid.UUID
             "generated_report_id": generated.id,
             "record_id": pre_project.id,
             "document_id": document.id,
+            "pm_document_id": shared["pm"].id,
+            "client_document_id": shared["client"].id,
             "second_task_id": second.id,
             "link_id": link.id,
             "risk_id": registers["risk"].id,
@@ -1080,6 +1145,8 @@ def _classify(response: httpx.Response) -> str:
         return "404"
     if code == 404 and response.json().get("error", {}).get("code") == "FILE_MISSING":
         return "ok"  # past every check; the matrix has no file on disk
+    if code == 503 and response.json().get("error", {}).get("code") == "AI_NOT_CONFIGURED":
+        return "ok"  # past every check; tests have no AI provider
     if code < 300 or code == 409:  # 409: past the checks, stopped by the stale version or a rule
         return "ok"
     return f"unexpected {code}: {response.text[:120]}"
@@ -1100,6 +1167,8 @@ def _api_routes() -> set[tuple[str, str]]:
 def _route_of(path: str) -> str:
     return (
         path.replace("{draft_id}", "{report_id}")
+        .replace("{pm_document_id}", "{document_id}")
+        .replace("{client_document_id}", "{document_id}")
         .replace("{generated_report_id}", "{report_id}")
         .replace("{member_id}", "{user_id}")
         .replace("{cr_attachment_id}", "{attachment_id}")

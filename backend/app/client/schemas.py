@@ -102,7 +102,8 @@ class ClientProjectOut(BaseModel):
     published_by: PublishedBy | None
     latest_update: LatestUpdate | None
     awaiting_input: int = Field(
-        description="Client actions: requirements of this project waiting for your answer."
+        description="Client actions: requirements of this project waiting for your answer and "
+        "change requests waiting for your approval."
     )
     project_manager: ClientPersonOut | None = Field(
         description="The project lead; null = Project Manager not assigned yet."
@@ -139,9 +140,9 @@ class ClientReportOut(ClientReportBrief):
 
 
 class ClientUpdateOut(BaseModel):
-    """A client-visible event: a published report, a change request raised, taken into review
-    or decided, or a shared milestone shared ("Milestone schedule published") or reached.
-    For "Recent updates" (dashboard) and "Recent activity" (overview)."""
+    """A client-visible event: a published report, a change request raised, taken into review,
+    sent for approval or decided, or a shared milestone shared ("Milestone schedule published")
+    or reached. For "Recent updates" (dashboard) and "Recent activity" (overview)."""
 
     kind: Literal["report", "change_request", "milestone"]
     project_id: uuid.UUID
@@ -176,8 +177,20 @@ class ClientChangeRequestOut(ClientChangeRequestBrief):
     description: str
     reason: str | None
     milestone: ClientMilestoneRef | None = Field(description="Only if shown to the client.")
-    requested_date: date | None
+    requested_date: date | None = Field(
+        description="The date asked for; once the assessment is sent, the new date it proposes."
+    )
+    client_requested_date: date | None = Field(
+        description="The date asked for before the assessment, if it was recorded."
+    )
+    assessed_due_date: date | None = Field(
+        description="The milestone's date when the assessment was sent; the approval would move it."
+    )
     review_started_at: datetime | None = Field(description="For the request timeline.")
+    sent_to_client_at: datetime | None = Field(
+        description="When the assessment was sent for approval. The impact fields are null until "
+        "then; status waiting_for_client = your decision is needed."
+    )
     impact_schedule_value: int | None = Field(
         description="How far the delivery moves, in impact_schedule_unit (minus = earlier)."
     )
@@ -187,12 +200,14 @@ class ClientChangeRequestOut(ClientChangeRequestBrief):
     decided_at: datetime | None
     submitted_by: str = Field(description="Name of the person who raised it.")
     submitted_at: datetime
+    version: int = Field(description="Send it with your decision: it names what you reviewed.")
 
 
 class ClientChangeRequestListOut(BaseModel):
     items: list[ClientChangeRequestOut] = Field(description="Newest first.")
     counts: dict[str, int] = Field(
-        description="Requests per status (pending, in_review, approved, declined) and `total`."
+        description="Requests per status (pending, in_review, waiting_for_client, approved, "
+        "declined) and `total`."
     )
 
 
@@ -218,7 +233,8 @@ class ClientKpis(BaseModel):
 
     active_projects: int = Field(description="Projects with status 'active'.")
     awaiting_input: int = Field(
-        description="Requirements whose current version waits for the client's answer."
+        description="Requirements whose current version waits for the client's answer, plus "
+        "change requests waiting for the client's approval."
     )
     upcoming_milestones: int = Field(description="Shared, open, due in the next 14 days.")
     shared_reports: int = Field(description="Published reports.")

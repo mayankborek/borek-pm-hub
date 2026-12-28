@@ -1463,6 +1463,120 @@
         "title": "Body_import_project_tasks_api_v1_projects__project_id__tasks_import_post",
         "type": "object"
       },
+      "Body_post_client_message_api_v1_client_projects__project_id__messages_post": {
+        "properties": {
+          "body": {
+            "default": "",
+            "description": "At most 10,000 characters.",
+            "title": "Body",
+            "type": "string"
+          },
+          "document_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Documents of this project to attach.",
+            "title": "Document Ids"
+          },
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New files; they become project documents.",
+            "title": "Files"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chosen by the sender. Sending it again returns the saved message.",
+            "title": "Id"
+          }
+        },
+        "title": "Body_post_client_message_api_v1_client_projects__project_id__messages_post",
+        "type": "object"
+      },
+      "Body_post_message_api_v1_projects__project_id__messages_post": {
+        "properties": {
+          "body": {
+            "default": "",
+            "description": "At most 10,000 characters.",
+            "title": "Body",
+            "type": "string"
+          },
+          "document_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Documents of this project to attach.",
+            "title": "Document Ids"
+          },
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New files; they become project documents.",
+            "title": "Files"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chosen by the sender. Sending it again returns the saved message.",
+            "title": "Id"
+          }
+        },
+        "title": "Body_post_message_api_v1_projects__project_id__messages_post",
+        "type": "object"
+      },
       "Body_upload_attachment_api_v1_projects__project_id__change_requests__request_id__attachments_post": {
         "properties": {
           "file": {
@@ -1493,6 +1607,21 @@
         "title": "Body_upload_change_request_attachment_api_v1_client_projects__project_id__change_requests__request_id__attachments_post",
         "type": "object"
       },
+      "Body_upload_client_document_api_v1_client_projects__project_id__documents_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "multipart/form-data field 'file'",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_client_document_api_v1_client_projects__project_id__documents_post",
+        "type": "object"
+      },
       "Body_upload_document_api_v1_pre_projects__record_id__documents_post": {
         "properties": {
           "file": {
@@ -1506,6 +1635,21 @@
           "file"
         ],
         "title": "Body_upload_document_api_v1_pre_projects__record_id__documents_post",
+        "type": "object"
+      },
+      "Body_upload_document_api_v1_projects__project_id__documents_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "multipart/form-data field 'file'",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_document_api_v1_projects__project_id__documents_post",
         "type": "object"
       },
       "Body_upload_file_api_v1_tasks__task_id__attachments_post": {
@@ -1834,7 +1978,7 @@
             "additionalProperties": {
               "type": "integer"
             },
-            "description": "Requests per status (pending, in_review, approved, declined) and `total`, unfiltered.",
+            "description": "Requests per status (pending, in_review, waiting_for_client, approved, declined) and `total`, unfiltered.",
             "title": "Counts",
             "type": "object"
           },
@@ -1860,6 +2004,43 @@
       },
       "ChangeRequestOut": {
         "properties": {
+          "assessed_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client projects: the milestone's due date when the assessment was sent.",
+            "title": "Assessed Due Date"
+          },
+          "client_milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client projects: the milestone the request named before it was assessed."
+          },
+          "client_requested_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client projects: the date asked for before the assessment. Null = none, or the review started before this was recorded.",
+            "title": "Client Requested Date"
+          },
           "code": {
             "description": "CR-01, CR-02 ... per project.",
             "title": "Code",
@@ -2032,6 +2213,19 @@
             ],
             "title": "Review Started At"
           },
+          "sent_to_client_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client projects: when the assessment was sent to the client.",
+            "title": "Sent To Client At"
+          },
           "size": {
             "anyOf": [
               {
@@ -2077,8 +2271,12 @@
           "reason",
           "milestone",
           "requested_date",
+          "client_milestone",
+          "client_requested_date",
+          "assessed_due_date",
           "status",
           "review_started_at",
+          "sent_to_client_at",
           "impact_schedule_value",
           "impact_schedule_unit",
           "impact_effort_value",
@@ -2108,10 +2306,11 @@
         "type": "string"
       },
       "ChangeRequestStatus": {
-        "description": "pending (just raised) -> in_review (the lead started the review) -> approved | declined.\nThe frontend labels approved as \"Accepted\".",
+        "description": "Internal projects: pending (just raised) -> in_review (the lead started the review) ->\napproved | declined, decided by the lead.\nClient projects: pending -> in_review (the Account Manager assesses) -> waiting_for_client\n(assessment sent) -> approved | declined, decided by the client.\nThe frontend labels approved as \"Accepted\".",
         "enum": [
           "pending",
           "in_review",
+          "waiting_for_client",
           "approved",
           "declined"
         ],
@@ -2120,7 +2319,7 @@
       },
       "ChangeRequestUpdate": {
         "additionalProperties": false,
-        "description": "Project lead or Manager, while the request is open (pending or in review): correct it\nand fill in the impact. Send `version` plus only the fields that change; null clears an\noptional field.",
+        "description": "Correct a request and fill in the impact. Send `version` plus only the fields that change;\nnull clears an optional field. Internal projects: the project lead, while pending or in\nreview. Client projects: the client's Account Manager, in review only, and only the\nassessment (impact, milestone, requested_date, size).",
         "properties": {
           "description": {
             "anyOf": [
@@ -2352,7 +2551,7 @@
             "additionalProperties": {
               "type": "integer"
             },
-            "description": "Requests per status (pending, in_review, approved, declined) and `total`.",
+            "description": "Requests per status (pending, in_review, waiting_for_client, approved, declined) and `total`.",
             "title": "Counts",
             "type": "object"
           },
@@ -2375,6 +2574,32 @@
       "ClientChangeRequestOut": {
         "description": "No effort hours and no internal people: what the client may see of a request.",
         "properties": {
+          "assessed_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The milestone's date when the assessment was sent; the approval would move it.",
+            "title": "Assessed Due Date"
+          },
+          "client_requested_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date asked for before the assessment, if it was recorded.",
+            "title": "Client Requested Date"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -2476,6 +2701,7 @@
                 "type": "null"
               }
             ],
+            "description": "The date asked for; once the assessment is sent, the new date it proposes.",
             "title": "Requested Date"
           },
           "review_started_at": {
@@ -2490,6 +2716,19 @@
             ],
             "description": "For the request timeline.",
             "title": "Review Started At"
+          },
+          "sent_to_client_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the assessment was sent for approval. The impact fields are null until then; status waiting_for_client = your decision is needed.",
+            "title": "Sent To Client At"
           },
           "status": {
             "$ref": "#/components/schemas/ChangeRequestStatus"
@@ -2507,6 +2746,11 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "version": {
+            "description": "Send it with your decision: it names what you reviewed.",
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -2518,14 +2762,18 @@
           "reason",
           "milestone",
           "requested_date",
+          "client_requested_date",
+          "assessed_due_date",
           "review_started_at",
+          "sent_to_client_at",
           "impact_schedule_value",
           "impact_schedule_unit",
           "impact_scope",
           "decision_note",
           "decided_at",
           "submitted_by",
-          "submitted_at"
+          "submitted_at",
+          "version"
         ],
         "title": "ClientChangeRequestOut",
         "type": "object"
@@ -2718,7 +2966,7 @@
             "type": "integer"
           },
           "awaiting_input": {
-            "description": "Requirements whose current version waits for the client's answer.",
+            "description": "Requirements whose current version waits for the client's answer, plus change requests waiting for the client's approval.",
             "title": "Awaiting Input",
             "type": "integer"
           },
@@ -3174,7 +3422,7 @@
             "type": "array"
           },
           "awaiting_input": {
-            "description": "Client actions: requirements of this project waiting for your answer.",
+            "description": "Client actions: requirements of this project waiting for your answer and change requests waiting for your approval.",
             "title": "Awaiting Input",
             "type": "integer"
           },
@@ -3423,7 +3671,7 @@
       "ClientProjectOut": {
         "properties": {
           "awaiting_input": {
-            "description": "Client actions: requirements of this project waiting for your answer.",
+            "description": "Client actions: requirements of this project waiting for your answer and change requests waiting for your approval.",
             "title": "Awaiting Input",
             "type": "integer"
           },
@@ -3687,6 +3935,7 @@
                 "type": "null"
               }
             ],
+            "description": "Null = a draft of the client's own that nobody else sees.",
             "title": "Shared At"
           },
           "summary": {
@@ -3703,6 +3952,11 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "written_by_ai": {
+            "description": "The client's own report, written by the AI. Always false for reports of the project team.",
+            "title": "Written By Ai",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3718,13 +3972,19 @@
           "client_name",
           "summary",
           "content",
-          "generated_at"
+          "generated_at",
+          "written_by_ai"
         ],
         "title": "ClientReportDetail",
         "type": "object"
       },
       "ClientReportListOut": {
         "properties": {
+          "ai_available": {
+            "description": "Reports can be written from a prompt; false = no AI provider is set up.",
+            "title": "Ai Available",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/app__project_reports__schemas__ClientReportBrief"
@@ -3739,7 +3999,8 @@
         },
         "required": [
           "items",
-          "total"
+          "total",
+          "ai_available"
         ],
         "title": "ClientReportListOut",
         "type": "object"
@@ -4450,7 +4711,7 @@
         "type": "object"
       },
       "ClientUpdateOut": {
-        "description": "A client-visible event: a published report, a change request raised, taken into review\nor decided, or a shared milestone shared (\"Milestone schedule published\") or reached.\nFor \"Recent updates\" (dashboard) and \"Recent activity\" (overview).",
+        "description": "A client-visible event: a published report, a change request raised, taken into review,\nsent for approval or decided, or a shared milestone shared (\"Milestone schedule published\")\nor reached. For \"Recent updates\" (dashboard) and \"Recent activity\" (overview).",
         "properties": {
           "change_request_id": {
             "anyOf": [
@@ -4694,6 +4955,17 @@
         "title": "ControlOut",
         "type": "object"
       },
+      "DataCenterRole": {
+        "description": "The global roles that use the Data Management Center (never Developers).",
+        "enum": [
+          "client",
+          "pm",
+          "account_manager",
+          "manager"
+        ],
+        "title": "DataCenterRole",
+        "type": "string"
+      },
       "DeliveryEvent": {
         "description": "For \"Recent updates\" (dashboard) and \"Recent activity\" (project overview).",
         "properties": {
@@ -4803,7 +5075,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/DocumentOut"
+              "$ref": "#/components/schemas/app__preprojects__schemas__DocumentOut"
             },
             "title": "Items",
             "type": "array"
@@ -4816,50 +5088,43 @@
         "title": "DocumentList",
         "type": "object"
       },
-      "DocumentOut": {
+      "DocumentListOut": {
         "properties": {
-          "content_type": {
-            "title": "Content Type",
-            "type": "string"
+          "can_upload": {
+            "description": "False on a cancelled or archived project.",
+            "title": "Can Upload",
+            "type": "boolean"
           },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
+          "items": {
+            "description": "Newest first.",
+            "items": {
+              "$ref": "#/components/schemas/app__data_center__schemas__DocumentOut"
+            },
+            "title": "Items",
+            "type": "array"
           },
-          "file_name": {
-            "title": "File Name",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "size_bytes": {
-            "title": "Size Bytes",
+          "page": {
+            "title": "Page",
             "type": "integer"
           },
-          "uploaded_by": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonBrief"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Documents matching the search (all pages).",
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
-          "id",
-          "file_name",
-          "content_type",
-          "size_bytes",
-          "uploaded_by",
-          "created_at"
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "can_upload"
         ],
-        "title": "DocumentOut",
+        "title": "DocumentListOut",
         "type": "object"
       },
       "EstimateUnit": {
@@ -6453,6 +6718,108 @@
           "project_role"
         ],
         "title": "MembershipOut",
+        "type": "object"
+      },
+      "MessageAttachmentOut": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "removed": {
+            "description": "The document was removed: it can not be downloaded.",
+            "title": "Removed",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "file_name",
+          "content_type",
+          "size_bytes",
+          "removed"
+        ],
+        "title": "MessageAttachmentOut",
+        "type": "object"
+      },
+      "MessageListOut": {
+        "properties": {
+          "can_send": {
+            "description": "False on a cancelled or archived project.",
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "has_older": {
+            "description": "Ask again with `before` = the id of the first item.",
+            "title": "Has Older",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_older",
+          "can_send"
+        ],
+        "title": "MessageListOut",
+        "type": "object"
+      },
+      "MessageOut": {
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/MessageAttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "body": {
+            "description": "Plain text; '' when the message has only files.",
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/PersonOut"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "sender",
+          "attachments",
+          "created_at"
+        ],
+        "title": "MessageOut",
         "type": "object"
       },
       "MicrosoftConfigOut": {
@@ -8819,6 +9186,31 @@
         "title": "PersonCapacity",
         "type": "object"
       },
+      "PersonOut": {
+        "description": "Name and role only: clients read these lists too, so no email address.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/DataCenterRole",
+            "description": "Their role when they added it."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "title": "PersonOut",
+        "type": "object"
+      },
       "PersonProjectAccessOut": {
         "properties": {
           "access": {
@@ -9414,7 +9806,7 @@
             "type": "integer"
           },
           "waiting": {
-            "description": "Still waiting for a decision (pending + in review), unfiltered.",
+            "description": "Still waiting for a decision (pending, in review or waiting for the client), unfiltered.",
             "title": "Waiting",
             "type": "integer"
           }
@@ -9432,6 +9824,43 @@
       },
       "PortfolioChangeRequestOut": {
         "properties": {
+          "assessed_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client projects: the milestone's due date when the assessment was sent.",
+            "title": "Assessed Due Date"
+          },
+          "client_milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client projects: the milestone the request named before it was assessed."
+          },
+          "client_requested_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client projects: the date asked for before the assessment. Null = none, or the review started before this was recorded.",
+            "title": "Client Requested Date"
+          },
           "code": {
             "description": "CR-01, CR-02 ... per project.",
             "title": "Code",
@@ -9607,6 +10036,19 @@
             ],
             "title": "Review Started At"
           },
+          "sent_to_client_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client projects: when the assessment was sent to the client.",
+            "title": "Sent To Client At"
+          },
           "size": {
             "anyOf": [
               {
@@ -9652,8 +10094,12 @@
           "reason",
           "milestone",
           "requested_date",
+          "client_milestone",
+          "client_requested_date",
+          "assessed_due_date",
           "status",
           "review_started_at",
+          "sent_to_client_at",
           "impact_schedule_value",
           "impact_schedule_unit",
           "impact_effort_value",
@@ -11702,7 +12148,7 @@
             "type": "boolean"
           },
           "change_requests_waiting": {
-            "description": "Pending + in review.",
+            "description": "Pending, in review or waiting for the client.",
             "title": "Change Requests Waiting",
             "type": "integer"
           },
@@ -13184,6 +13630,36 @@
         "title": "RegisterUpdate",
         "type": "object"
       },
+      "ReportAi": {
+        "description": "How the AI wrote the summary. Never part of what a client reads.",
+        "properties": {
+          "edited": {
+            "default": false,
+            "description": "Someone changed the text afterwards.",
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "for_client": {
+            "description": "Written only from what the client may see; else sharing it with the client answers 409 AI_REPORT_INTERNAL.",
+            "title": "For Client",
+            "type": "boolean"
+          },
+          "language": {
+            "$ref": "#/components/schemas/ReportLanguage"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "language",
+          "for_client"
+        ],
+        "title": "ReportAi",
+        "type": "object"
+      },
       "ReportAttentionItem": {
         "properties": {
           "id": {
@@ -13599,8 +14075,25 @@
             "$ref": "#/components/schemas/ReportFilters",
             "description": "Narrow the data (see ReportFilters)."
           },
+          "for_client": {
+            "default": false,
+            "description": "Only with `prompt`: write it only from what the client may see. A report written without this can not be shared with the client portal.",
+            "title": "For Client",
+            "type": "boolean"
+          },
           "kind": {
             "$ref": "#/components/schemas/ReportKind"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `prompt`: en or de. Left out: en."
           },
           "period_end": {
             "anyOf": [
@@ -13636,6 +14129,18 @@
               }
             ],
             "title": "Period Start"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for type other: what the AI should write about (at most 2000 characters). The answer becomes the report's `summary`.",
+            "title": "Prompt"
           },
           "summary": {
             "anyOf": [
@@ -13677,7 +14182,7 @@
       },
       "ReportFilters": {
         "additionalProperties": false,
-        "description": "Narrows the data of a report; every field is optional, an empty list = no filter.\n- tasks: `status_ids`, `assignee_ids` (`unassigned` for tasks nobody has), `sprint_id`;\n- milestones: `milestone_states` (reached / ahead / late);\n- change_requests: `request_statuses` (pending, in_review, approved, declined).\nThe other types take no filters.",
+        "description": "Narrows the data of a report; every field is optional, an empty list = no filter.\n- tasks: `status_ids`, `assignee_ids` (`unassigned` for tasks nobody has), `sprint_id`;\n- milestones: `milestone_states` (reached / ahead / late);\n- change_requests: `request_statuses` (pending, in_review, waiting_for_client,\n  approved, declined).\nThe other types take no filters.",
         "properties": {
           "assignee_ids": {
             "default": [],
@@ -13703,7 +14208,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 4,
+            "maxItems": 5,
             "title": "Request Statuses",
             "type": "array"
           },
@@ -13749,8 +14254,21 @@
         "title": "ReportKind",
         "type": "string"
       },
+      "ReportLanguage": {
+        "enum": [
+          "en",
+          "de"
+        ],
+        "title": "ReportLanguage",
+        "type": "string"
+      },
       "ReportListOut": {
         "properties": {
+          "ai_available": {
+            "description": "Reports can be written from a prompt; false = no AI provider is set up.",
+            "title": "Ai Available",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ReportBrief"
@@ -13775,13 +14293,25 @@
           "items",
           "total",
           "page",
-          "page_size"
+          "page_size",
+          "ai_available"
         ],
         "title": "ReportListOut",
         "type": "object"
       },
       "ReportOut": {
         "properties": {
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportAi"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the AI wrote the summary from a prompt."
+          },
           "client_name": {
             "anyOf": [
               {
@@ -14214,14 +14744,31 @@
       },
       "ReportSettings": {
         "additionalProperties": false,
-        "description": "Generate (POST) and Edit (PUT, same fields + version). Periods:\n- tasks, milestones, change_requests: `custom` with period_start and period_end;\n- project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;\n  saved as that Monday to Sunday);\n- other: `overall`; `title` and `summary` (the expert summary) are required.",
+        "description": "Generate (POST) and Edit (PUT, same fields + version). Periods:\n- tasks, milestones, change_requests: `custom` with period_start and period_end;\n- project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;\n  saved as that Monday to Sunday);\n- other: `overall`, `weekly` or `custom`; `title` is required, and either `summary` (written by\n  the person) or `prompt` (the AI writes the summary from the project's data).",
         "properties": {
           "filters": {
             "$ref": "#/components/schemas/ReportFilters",
             "description": "Narrow the data (see ReportFilters)."
           },
+          "for_client": {
+            "default": false,
+            "description": "Only with `prompt`: write it only from what the client may see. A report written without this can not be shared with the client portal.",
+            "title": "For Client",
+            "type": "boolean"
+          },
           "kind": {
             "$ref": "#/components/schemas/ReportKind"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `prompt`: en or de. Left out: en."
           },
           "period_end": {
             "anyOf": [
@@ -14257,6 +14804,18 @@
               }
             ],
             "title": "Period Start"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for type other: what the AI should write about (at most 2000 characters). The answer becomes the report's `summary`.",
+            "title": "Prompt"
           },
           "summary": {
             "anyOf": [
@@ -19235,6 +19794,51 @@
         "title": "NextMilestone",
         "type": "object"
       },
+      "app__data_center__schemas__DocumentOut": {
+        "properties": {
+          "can_remove": {
+            "description": "You have the uploader's role and the project is open.",
+            "title": "Can Remove",
+            "type": "boolean"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "uploaded_by": {
+            "$ref": "#/components/schemas/PersonOut"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "content_type",
+          "size_bytes",
+          "uploaded_by",
+          "created_at",
+          "can_remove"
+        ],
+        "title": "DocumentOut",
+        "type": "object"
+      },
       "app__manager__schemas__NextMilestone": {
         "description": "The open milestone due first (late ones included, so a missed date is not hidden).",
         "properties": {
@@ -19268,6 +19872,52 @@
           "state"
         ],
         "title": "NextMilestone",
+        "type": "object"
+      },
+      "app__preprojects__schemas__DocumentOut": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "content_type",
+          "size_bytes",
+          "uploaded_by",
+          "created_at"
+        ],
+        "title": "DocumentOut",
         "type": "object"
       },
       "app__project_reports__schemas__ClientReportBrief": {
@@ -19322,6 +19972,7 @@
                 "type": "null"
               }
             ],
+            "description": "Null = a draft of the client's own that nobody else sees.",
             "title": "Shared At"
           },
           "title": {
@@ -21151,7 +21802,7 @@
     },
     "/api/v1/change-requests": {
       "get": {
-        "description": "Read only: the change requests of all your projects in one table (Manager: all; Account\nManager: their clients' projects; PM: the projects they lead), newest first,\neach with its project, size, status, delivery and impact. `counts` and `waiting` (pending +\nin review) are over all of them, before the filters. Changes happen inside each project.\nDevelopers, Clients and Admins: 403 (Portfolio overview access, BE-01).",
+        "description": "Read only: the change requests of all your projects in one table (Manager: all; Account\nManager: their clients' projects; PM: the projects they lead), newest first,\neach with its project, size, status, delivery and impact. `counts` and `waiting` (not\ndecided yet) are over all of them, before the filters. Changes happen inside each project.\nDevelopers, Clients and Admins: 403 (Portfolio overview access, BE-01).",
         "operationId": "list_all_change_requests_api_v1_change_requests_get",
         "parameters": [
           {
@@ -21789,6 +22440,434 @@
         ]
       }
     },
+    "/api/v1/client/projects/{project_id}/change-requests/{request_id}/decision": {
+      "post": {
+        "description": "Approve or decline the assessment you were sent, with an optional note; final. Send the\n`version` you reviewed. Approving moves the milestone to the new date. 409:\nNOT_WAITING_FOR_CLIENT before it was sent, CHANGE_REQUEST_CLOSED once decided,\nVERSION_CONFLICT for another version, MILESTONE_CHANGED when the milestone is no longer as\nassessed (declining still works).",
+        "operationId": "decide_change_request_api_v1_client_projects__project_id__change_requests__request_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRequestDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientChangeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Change Request",
+        "tags": [
+          "client"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/documents": {
+      "get": {
+        "description": "Newest first. `q` searches all of the project's documents, not only one page. 409\nNOT_A_CLIENT_PROJECT on an internal project.",
+        "operationId": "list_client_documents_api_v1_client_projects__project_id__documents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "File name or name of who added it.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "File name or name of who added it.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Client Documents",
+        "tags": [
+          "client"
+        ]
+      },
+      "post": {
+        "description": "One file per request. Allowed: documents, spreadsheets, images, PDFs, text, audio; at most\nMAX_UPLOAD_MB.",
+        "operationId": "upload_client_document_api_v1_client_projects__project_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_client_document_api_v1_client_projects__project_id__documents_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__data_center__schemas__DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Client Document",
+        "tags": [
+          "client"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/documents/{document_id}": {
+      "delete": {
+        "description": "Only people with the uploader's role (`can_remove` in the list).",
+        "operationId": "remove_client_document_api_v1_client_projects__project_id__documents__document_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Client Document",
+        "tags": [
+          "client"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/documents/{document_id}/download": {
+      "get": {
+        "description": "The file itself, always as a download (logged). 404 for a removed document.",
+        "operationId": "download_client_document_api_v1_client_projects__project_id__documents__document_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Client Document",
+        "tags": [
+          "client"
+        ]
+      }
+    },
+    "/api/v1/client/projects/{project_id}/messages": {
+      "get": {
+        "description": "The newest messages, oldest first. For older ones send the first id as `before`.",
+        "operationId": "list_client_messages_api_v1_client_projects__project_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only messages older than this one.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only messages older than this one.",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Client Messages",
+        "tags": [
+          "client"
+        ]
+      },
+      "post": {
+        "description": "Text, files, or both. At most 20 files, MAX_UPLOAD_MB each and MAX_MESSAGE_UPLOAD_MB\ntogether. The sender is the signed-in user.",
+        "operationId": "post_client_message_api_v1_client_projects__project_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_post_client_message_api_v1_client_projects__project_id__messages_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Client Message",
+        "tags": [
+          "client"
+        ]
+      }
+    },
     "/api/v1/client/projects/{project_id}/reports/{report_id}": {
       "get": {
         "operationId": "get_report_api_v1_client_projects__project_id__reports__report_id__get",
@@ -22103,7 +23182,7 @@
     },
     "/api/v1/client/projects/{project_id}/shared-reports": {
       "get": {
-        "description": "Generated reports the project team shared with the client portal, newest share first.",
+        "description": "Generated reports the project team shared with the client portal and the client's own ones\n(`shared_at` null while nobody else sees them), newest first.",
         "operationId": "client_list_api_v1_client_projects__project_id__shared_reports_get",
         "parameters": [
           {
@@ -22140,6 +23219,73 @@
           }
         },
         "summary": "Client List",
+        "tags": [
+          "project reports"
+        ]
+      },
+      "post": {
+        "description": "The client's own report, written by the AI from a `prompt` (type other only; 422\nREPORT_TYPE_NOT_AVAILABLE for anything else). It only uses what the client portal shows this\nclient, and stays a draft that only they see.",
+        "operationId": "client_generate_api_v1_client_projects__project_id__shared_reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientReportDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "AI_REPORT_IN_PROGRESS, REPORT_DATA_INSUFFICIENT, NO_CLIENT_PORTAL, PROJECT_ARCHIVED or PROJECT_CANCELLED"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many AI reports in an hour (Retry-After)"
+          },
+          "502": {
+            "description": "AI_INVALID_RESPONSE"
+          },
+          "503": {
+            "description": "AI_NOT_CONFIGURED, AI_UNAVAILABLE, AI_OVERLOADED or AI_BUSY"
+          },
+          "504": {
+            "description": "AI_TIMEOUT"
+          }
+        },
+        "summary": "Client Generate",
         "tags": [
           "project reports"
         ]
@@ -24957,7 +26103,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DocumentOut"
+                  "$ref": "#/components/schemas/app__preprojects__schemas__DocumentOut"
                 }
               }
             },
@@ -26204,7 +27350,7 @@
         ]
       },
       "patch": {
-        "description": "While open (pending or in review): correct it and fill in the impact (409\nCHANGE_REQUEST_CLOSED once decided). `size` (major / medium / minor) can also be set after\nthe decision, alone.",
+        "description": "Correct it and fill in the impact (409 CHANGE_REQUEST_CLOSED once decided). Internal\nproject: the lead, while pending or in review. Client project: the Account Manager, the\nassessment only, while in review (409 REVIEW_NOT_STARTED before, WAITING_FOR_CLIENT once\nsent). `size` (major / medium / minor) can also be set after the decision, alone.",
         "operationId": "update_change_request_api_v1_projects__project_id__change_requests__request_id__patch",
         "parameters": [
           {
@@ -26568,7 +27714,7 @@
     },
     "/api/v1/projects/{project_id}/change-requests/{request_id}/decision": {
       "post": {
-        "description": "Approve or decline an in-review request (409 REVIEW_NOT_STARTED while pending); final.\nApproving a request with a milestone and a requested date moves the milestone to that date\n(it then shows as revised).",
+        "description": "Internal projects: approve or decline an in-review request (409 REVIEW_NOT_STARTED while\npending); final. On a client project only the client decides (409 CLIENT_DECIDES).\nApproving a request with a milestone and a requested date moves the milestone to that date\n(it then shows as revised).",
         "operationId": "decide_change_request_api_v1_projects__project_id__change_requests__request_id__decision_post",
         "parameters": [
           {
@@ -26630,9 +27776,73 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/change-requests/{request_id}/send-to-client": {
+      "post": {
+        "description": "Client projects, the client's Account Manager: in_review -> waiting_for_client. Needs the\nimpact on schedule, effort and scope (422); the assessment can not change afterwards. 409\nNOT_A_CLIENT_PROJECT on an internal project.",
+        "operationId": "send_to_client_api_v1_projects__project_id__change_requests__request_id__send_to_client_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRequestVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send To Client",
+        "tags": [
+          "change requests"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/change-requests/{request_id}/start-review": {
       "post": {
-        "description": "pending -> in_review (409 NOT_PENDING otherwise).",
+        "description": "pending -> in_review (409 NOT_PENDING otherwise). Internal project: the lead; client\nproject: the client's Account Manager.",
         "operationId": "start_review_api_v1_projects__project_id__change_requests__request_id__start_review_post",
         "parameters": [
           {
@@ -27057,6 +28267,244 @@
         "summary": "Change a decision",
         "tags": [
           "registers"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents": {
+      "get": {
+        "description": "Newest first. `q` searches all of the project's documents, not only one page. 409\nNOT_A_CLIENT_PROJECT on an internal project.",
+        "operationId": "list_documents_api_v1_projects__project_id__documents_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "File name or name of who added it.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "File name or name of who added it.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Documents",
+        "tags": [
+          "data management center"
+        ]
+      },
+      "post": {
+        "description": "One file per request. Allowed: documents, spreadsheets, images, PDFs, text, audio; at most\nMAX_UPLOAD_MB.",
+        "operationId": "upload_document_api_v1_projects__project_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_api_v1_projects__project_id__documents_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__data_center__schemas__DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Document",
+        "tags": [
+          "data management center"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{document_id}": {
+      "delete": {
+        "description": "Only people with the uploader's role (`can_remove` in the list).",
+        "operationId": "remove_document_api_v1_projects__project_id__documents__document_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Document",
+        "tags": [
+          "data management center"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/{document_id}/download": {
+      "get": {
+        "description": "The file itself, always as a download (logged). 404 for a removed document.",
+        "operationId": "download_document_api_v1_projects__project_id__documents__document_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Document",
+        "tags": [
+          "data management center"
         ]
       }
     },
@@ -27964,6 +29412,132 @@
         "summary": "Change Member Role",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/messages": {
+      "get": {
+        "description": "The newest messages, oldest first. For older ones send the first id as `before`.",
+        "operationId": "list_messages_api_v1_projects__project_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only messages older than this one.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only messages older than this one.",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Messages",
+        "tags": [
+          "data management center"
+        ]
+      },
+      "post": {
+        "description": "Text, files, or both. At most 20 files, MAX_UPLOAD_MB each and MAX_MESSAGE_UPLOAD_MB\ntogether. The sender is the signed-in user.",
+        "operationId": "post_message_api_v1_projects__project_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_post_message_api_v1_projects__project_id__messages_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Message",
+        "tags": [
+          "data management center"
         ]
       }
     },
@@ -29046,7 +30620,7 @@
         ]
       },
       "post": {
-        "description": "Generate report: the project's data for the type and period, kept as it is now (the\npreview). Nobody else sees it until it is shared.",
+        "description": "Generate report: the project's data for the type and period, kept as it is now (the\npreview). Nobody else sees it until it is shared.\n\nType other with a `prompt`: the AI writes the summary from the project data the person may\nread. Can take up to a minute. Nothing is saved when it fails; the same request again within\nten minutes answers with the report that is already there.",
         "operationId": "generate_report_api_v1_projects__project_id__reports_post",
         "parameters": [
           {
@@ -29081,6 +30655,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "AI_REPORT_IN_PROGRESS, REPORT_DATA_INSUFFICIENT, NO_CLIENT_PORTAL, PROJECT_ARCHIVED or PROJECT_CANCELLED"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -29090,6 +30667,18 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many AI reports in an hour (Retry-After)"
+          },
+          "502": {
+            "description": "AI_INVALID_RESPONSE"
+          },
+          "503": {
+            "description": "AI_NOT_CONFIGURED, AI_UNAVAILABLE, AI_OVERLOADED or AI_BUSY"
+          },
+          "504": {
+            "description": "AI_TIMEOUT"
           }
         },
         "summary": "Generate Report",
@@ -29196,7 +30785,7 @@
         ]
       },
       "put": {
-        "description": "Edit report: new settings, the data is generated again. 409 REPORT_SHARED while it is\nshared with anyone.",
+        "description": "Edit report: new settings, the data is generated again. 409 REPORT_SHARED while it is\nshared with anyone. An AI-written report: send `summary` to save the text as edited by hand (no\nAI call), or `prompt` to have it written again.",
         "operationId": "edit_report_api_v1_projects__project_id__reports__report_id__put",
         "parameters": [
           {
@@ -29241,6 +30830,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "AI_REPORT_IN_PROGRESS, REPORT_DATA_INSUFFICIENT, NO_CLIENT_PORTAL, PROJECT_ARCHIVED or PROJECT_CANCELLED"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -29250,6 +30842,18 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many AI reports in an hour (Retry-After)"
+          },
+          "502": {
+            "description": "AI_INVALID_RESPONSE"
+          },
+          "503": {
+            "description": "AI_NOT_CONFIGURED, AI_UNAVAILABLE, AI_OVERLOADED or AI_BUSY"
+          },
+          "504": {
+            "description": "AI_TIMEOUT"
           }
         },
         "summary": "Edit Report",
@@ -29314,7 +30918,7 @@
     },
     "/api/v1/projects/{project_id}/reports/{report_id}/share": {
       "post": {
-        "description": "Send report = share inside the app (no email): the full list of audiences who can\nview it (account_manager, client, manager); [] stops sharing. Newly added audiences get a\nnotification. `client` needs an external project with a client.",
+        "description": "Send report = share inside the app (no email): the full list of audiences who can\nview it (account_manager, client, manager); [] stops sharing. Newly added audiences get a\nnotification. `client` needs an external project with a client; an AI-written report must have\nbeen generated with `for_client` (409 AI_REPORT_INTERNAL).",
         "operationId": "share_report_api_v1_projects__project_id__reports__report_id__share_post",
         "parameters": [
           {

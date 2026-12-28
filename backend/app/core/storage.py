@@ -24,6 +24,12 @@ def path_for(key: str) -> Path:
     return _root() / key
 
 
+def discard(key: str) -> None:
+    """Remove a stored file whose database row was never saved (not deleting user data). Not
+    async, so it also runs when the request is being cancelled."""
+    path_for(key).unlink(missing_ok=True)
+
+
 @asynccontextmanager
 async def new_file() -> AsyncIterator[tuple[str, AsyncFile[bytes]]]:
     """Open a new file for writing in chunks; yields (key, file).

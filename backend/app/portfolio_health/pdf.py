@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attention.models import AttentionItem, AttentionState
 from app.change_requests import service as change_requests
+from app.change_requests.models import OPEN_STATUSES
 from app.common.enums import ProjectType
 from app.portfolio_health import overview
 from app.portfolio_health.schemas import (
@@ -535,7 +536,7 @@ async def overview_pdf(
         }
         for out, (_, project) in zip(outs, found, strict=False)
     ]
-    waiting = sum(1 for r, _ in found if r.status in ("pending", "in_review"))
+    waiting = sum(1 for r, _ in found if r.status in OPEN_STATUSES)
     tab = {
         None: "All projects",
         ProjectType.INTERNAL: "Internal",

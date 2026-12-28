@@ -162,3 +162,19 @@
 .rep-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .rep-checks label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 .rep-filter-label { color: var(--muted); font-size: var(--fs-12); margin-bottom: 4px; display: block; }
+
+/* Other (AI): prompt, status and notes. */
+.rep-body { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rep-prompt { display: grid; gap: 4px; }
+.rep-modal .rep-prompt p, .rep-promptf { font-size: var(--fs-12); color: var(--muted); }
+.rep-promptf { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.rep .rep-aibox, .rep-modal .rep-aibox { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); font-size: var(--fs-12); color: var(--ink); }
+.rep-modal .rep-aierr { border-color: var(--err); background: var(--err-bg); }
+.rep-ainote { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0; font-size: var(--fs-12); color: var(--muted); }
+.rep-spin { flex: none; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--link); border-radius: 50%; animation: rep-spin 1s linear infinite; }
+@keyframes rep-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rep-spin { animation: none; } }
+.rep-modal .rep-type input { flex: none; }
+.rep-modal .rep-stack select { max-width: none; }
+.rep-modal .btn.primary:disabled { background: var(--disabled); border-color: var(--disabled); color: #fff; cursor: not-allowed; }
+.rep-modal select { appearance: auto; }

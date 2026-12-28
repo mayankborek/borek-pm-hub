@@ -6,19 +6,19 @@ import { Pill } from '@/shared/ui/Pill';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { CrStatus } from '@/features/client/changeRequestsApi';
+import { SIZE_LABEL } from './ClientProjectRequest';
 import { STATUS } from './ProjectChangeRequestsPage';
 import { useAllChangeRequests, type CrSize, type PortfolioCr } from './changeRequestsStaffApi';
 import '@/features/accountManager/am.css';
 import '@/features/portfolioHealth/portfolioHealth.css';
 
-const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'approved', 'declined'];
+const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'waiting_for_client', 'approved', 'declined'];
 const SIZES: CrSize[] = ['major', 'medium', 'minor'];
-const SIZE_LABEL: Record<CrSize, string> = { major: 'Major', medium: 'Medium', minor: 'Minor' };
 const PAGE_SIZE = 50;
 const day = (stamp: string | null) => (stamp ? stamp.slice(0, 10) : '–');
 
 /**
- * Read-only roll-up of every change request the signed-in Manager or Account Manager can see. One call to
+ * Roll-up of every change request the signed-in Manager or Account Manager can see. One call to
  * GET /change-requests: the server applies the access rules, the filters and the paging, and sends the
  * per-status counts and the number still waiting (those two ignore the filters).
  */

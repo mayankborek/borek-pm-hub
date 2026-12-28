@@ -15,7 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.change_requests import service as change_requests
 from app.change_requests.models import ChangeRequest, ChangeRequestStatus
-from app.change_requests.schemas import AttachmentOut, ChangeRequestCreate, CommentOut
+from app.change_requests.schemas import (
+    AttachmentOut,
+    ChangeRequestCreate,
+    ChangeRequestDecision,
+    ChangeRequestOut,
+    CommentOut,
+)
 from app.client.schemas import (
     HEALTH_OF_RAG,
     ClientAttachmentOut,
@@ -132,7 +138,7 @@ async def _visible_milestones(
 ) -> list[MilestoneOut]:
     """Milestones marked visible to the client, by due date."""
     shown = [m for m in await roadmap.active_milestones(session, project_ids) if m.client_visible]
-    return await roadmap.milestones_out(session, shown)
+    return await roadmap.milestones_out(session, shown, for_client=True)
 
 
 def _client_milestone(m: MilestoneOut, phase_name: str | None = None) -> ClientMilestoneOut:
@@ -226,6 +232,8 @@ async def _events(
             steps = [(cr.created_at, ChangeRequestStatus.PENDING)]
             if cr.review_started_at:
                 steps.append((cr.review_started_at, ChangeRequestStatus.IN_REVIEW))
+            if cr.sent_to_client_at:
+                steps.append((cr.sent_to_client_at, ChangeRequestStatus.WAITING_FOR_CLIENT))
             if cr.decided_at:
                 steps.append((cr.decided_at, ChangeRequestStatus(cr.status)))
             events += [
@@ -276,7 +284,12 @@ async def _projects_out(
             with_progress.setdefault(report.project_id, report)
     publishers = await _people(session, {r.published_by for r in newest.values() if r.published_by})
     leads = await _leads(session, [p.id for p in projects])
-    awaiting = await requirements.awaiting_answer_by_project(session, [p.id for p in projects])
+    awaiting = Counter(
+        await requirements.awaiting_answer_by_project(session, [p.id for p in projects])
+    )
+    awaiting.update(
+        await change_requests.awaiting_client_by_project(session, [p.id for p in projects])
+    )
     out = []
     for p in projects:
         progress = await roadmap.project_progress(session, p.id)
@@ -310,7 +323,7 @@ async def _projects_out(
                     if latest
                     else None
                 ),
-                awaiting_input=awaiting.get(p.id, 0),
+                awaiting_input=awaiting[p.id],
                 project_manager=ClientPersonOut(name=lead.name, email=lead.email) if lead else None,
                 next_milestone=(
                     NextMilestone(
@@ -357,9 +370,7 @@ async def portal(session: AsyncSession, user: User) -> ClientPortalOut:
         projects=items,
         kpis=ClientKpis(
             active_projects=sum(1 for p in projects if p.status == ProjectStatus.ACTIVE.value),
-            awaiting_input=await requirements.awaiting_answer_count(
-                session, [p.id for p in projects]
-            ),
+            awaiting_input=sum(item.awaiting_input for item in items),
             upcoming_milestones=len(soon),
             shared_reports=len(reports),
         ),
@@ -484,8 +495,12 @@ async def project_roadmap(
     """Only phases and milestones marked visible to the client. A visible milestone in a hidden
     phase is shown outside any phase. A phase's status and completed share count all of its
     milestones (a summary; hidden milestones themselves never appear)."""
-    project = await get_project(session, user, project_id)
-    full = await roadmap.build_roadmap(session, project.id)
+    return await roadmap_of(session, await get_project(session, user, project_id))
+
+
+async def roadmap_of(session: AsyncSession, project: Project) -> ClientRoadmapOut:
+    """The same for a project whose access was already checked."""
+    full = await roadmap.build_roadmap(session, project.id, for_client=True)
     phases = [(phase, out) for phase, out, _ in full.phases if phase.client_visible]
     shown_phase_ids = {phase.id for phase, _ in phases}
     visible = [m for m in full.milestones if m.client_visible]
@@ -561,10 +576,12 @@ async def _requests_out(
     session: AsyncSession, requests: list[ChangeRequest]
 ) -> list[ClientChangeRequestOut]:
     full = await change_requests.requests_out(session, requests)
-    milestone_ids = {r.milestone_id for r in requests if r.milestone_id}
+    milestone_ids = {
+        m for r in requests for m in (r.milestone_id, r.client_milestone_id) if m is not None
+    }
     shown = (
         {
-            m.id
+            m.id: m
             for m in await session.scalars(
                 select(Milestone).where(
                     Milestone.id.in_(milestone_ids), Milestone.client_visible.is_(True)
@@ -572,10 +589,14 @@ async def _requests_out(
             )
         }
         if milestone_ids
-        else set()
+        else {}
     )
-    return [
-        ClientChangeRequestOut(
+
+    def out(request: ChangeRequest, r: ChangeRequestOut) -> ClientChangeRequestOut:
+        milestone_id, new_date = request.dates_for_client
+        milestone = shown.get(milestone_id) if milestone_id else None
+        assessed = request.shown_to_client
+        return ClientChangeRequestOut(
             id=r.id,
             code=r.code,
             title=r.title,
@@ -583,22 +604,26 @@ async def _requests_out(
             description=r.description,
             reason=r.reason,
             milestone=(
-                ClientMilestoneRef(code=r.milestone.code, name=r.milestone.name)
-                if r.milestone and r.milestone.id in shown
-                else None
+                ClientMilestoneRef(code=milestone.code, name=milestone.name) if milestone else None
             ),
-            requested_date=r.requested_date if r.milestone and r.milestone.id in shown else None,
+            requested_date=new_date if milestone else None,
+            client_requested_date=(
+                r.client_requested_date if request.client_milestone_id in shown else None
+            ),
+            assessed_due_date=r.assessed_due_date if milestone else None,
             review_started_at=r.review_started_at,
-            impact_schedule_value=r.impact_schedule_value,
-            impact_schedule_unit=r.impact_schedule_unit,
-            impact_scope=r.impact_scope,
+            sent_to_client_at=r.sent_to_client_at,
+            impact_schedule_value=r.impact_schedule_value if assessed else None,
+            impact_schedule_unit=r.impact_schedule_unit if assessed else None,
+            impact_scope=r.impact_scope if assessed else None,
             decision_note=r.decision_note,
             decided_at=r.decided_at,
             submitted_by=r.submitted_by.name,
             submitted_at=r.created_at,
+            version=r.version,
         )
-        for r in full
-    ]
+
+    return [out(request, r) for request, r in zip(requests, full, strict=True)]
 
 
 async def list_change_requests(
@@ -624,6 +649,22 @@ async def submit_change_request(
     project = await get_project(session, user, project_id)
     ensure_writable(project)
     request = await change_requests.create_request(session, user, project.id, data)
+    return (await _requests_out(session, [request]))[0]
+
+
+async def decide_change_request(
+    session: AsyncSession,
+    user: User,
+    project_id: uuid.UUID,
+    request_id: uuid.UUID,
+    data: ChangeRequestDecision,
+) -> ClientChangeRequestOut:
+    """Approve or decline the assessment. The project stays locked until the commit, so its
+    client can not change in between."""
+    await change_requests.lock_project(session, project_id)
+    project = await get_project(session, user, project_id)
+    ensure_writable(project)
+    request = await change_requests.client_decide(session, user, project.id, request_id, data)
     return (await _requests_out(session, [request]))[0]
 
 

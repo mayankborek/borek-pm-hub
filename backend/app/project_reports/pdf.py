@@ -56,6 +56,7 @@ def build_pdf(
     generated_on: date,
     audience: str,
     summary: str | None,
+    summary_heading: str = "Expert summary",
     content: ReportContent,
     kicker: str = "Project report",
     date_columns: frozenset[str] = frozenset(
@@ -91,7 +92,7 @@ def build_pdf(
         pdf.facts([(f.label, f.value or "-") for f in content.facts])
 
     if summary:
-        pdf.heading("Expert summary")
+        pdf.heading(summary_heading)
         pdf.paragraph(summary)
 
     draw_sections(pdf, content.sections)

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attention.models import AttentionItem, AttentionState
-from app.change_requests.models import ChangeRequest, ChangeRequestStatus
+from app.change_requests.models import OPEN_STATUSES, ChangeRequest
 from app.common.enums import StatusCategory
 from app.core.errors import AppError
 from app.milestones import service as milestones
@@ -40,7 +40,6 @@ RAG_OF = {
     HealthLevel.NEEDS_ATTENTION: Rag.AMBER,
     HealthLevel.NEEDS_INTERVENTION: Rag.RED,
 }
-OPEN_CR = (ChangeRequestStatus.PENDING.value, ChangeRequestStatus.IN_REVIEW.value)
 OPEN_RISK = ("open", "mitigating")
 OPEN_ISSUE = ("open", "in_progress")
 OPEN_ATTENTION = (AttentionState.OPEN.value, AttentionState.COMMUNICATED.value)
@@ -142,7 +141,7 @@ async def project_health_report(
     crs = list(
         await session.scalars(
             select(ChangeRequest)
-            .where(ChangeRequest.project_id == project_id, ChangeRequest.status.in_(OPEN_CR))
+            .where(ChangeRequest.project_id == project_id, ChangeRequest.status.in_(OPEN_STATUSES))
             .order_by(ChangeRequest.created_at.desc())
         )
     )

@@ -1,21 +1,17 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { RoleSidebar } from '@/layouts/RoleSidebar';
+import { Outlet, useLocation } from 'react-router-dom';
 import { navItems, paths } from '@/app/routes';
-import { usePreProjectsTab } from '@/features/auth/permissionsApi';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import flowLogo from '@/assets/borek-flow-nav-white.svg';
-import solutionsLogo from '@/assets/borek-solutions-nav-white.svg';
 import { Notifications } from '@/features/client/Notifications';
 import { UserMenu } from '@/features/client/UserMenu';
 import '@/features/client/clientPortal.css';
-import { DevProjectsNav } from './DevProjectsNav';
 import './pmShell.css';
 
 export function AppLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { t } = usePrefs();
-  const preProjects = usePreProjectsTab();
   if (!user) return null;
 
   const title =
@@ -35,6 +31,8 @@ export function AppLayout() {
         ? 'Milestones'
         : /^\/projects\/[^/]+\/offer\/?$/.test(pathname)
         ? 'Project Offer'
+        : /^\/projects\/[^/]+\/data-management-center\/?$/.test(pathname)
+        ? 'Data Management Center'
         : /^\/projects\/[^/]+\/settings(\/|$)/.test(pathname)
         ? 'Settings'
         : /^\/projects\/[^/]+\/change-requests\/?$/.test(pathname)
@@ -45,24 +43,10 @@ export function AppLayout() {
         ? 'Task details'
         : navItems.find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))?.label ?? 'Borek Flow';
 
-  const items = navItems.filter((i) => i.roles.includes(user.role) && (i.to !== paths.preProjects || preProjects));
 
   return (
-    <div className="shell pm">
-      <aside className="sidebar">
-        <Link to={paths.dashboard} className="brand" aria-label="Borek Flow">
-          <img src={flowLogo} alt="Borek Flow" width={130} height={35} />
-        </Link>
-        <nav aria-label={t('Main')}>
-          {items.map((item) => (
-            <NavLink key={item.to} to={item.to} className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-              {t(item.label)}
-            </NavLink>
-          ))}
-          {user.role === 'developer' && <DevProjectsNav />}
-        </nav>
-        <img className="corp" src={solutionsLogo} alt="Borek Solutions Group" width={93} height={24} />
-      </aside>
+    <div className="shell pm role-sidebar-shell">
+      <RoleSidebar />
 
       <div className="main">
         <header className="topbar">

@@ -408,6 +408,10 @@ async def test_milestone_and_change_request_reports(
         submitted_by=world.contact.id,
         impact_schedule_value=3,
         impact_schedule_unit="days",
+        # A client project: the report shows the impact from the moment the client may read it.
+        status="waiting_for_client",
+        review_started_at=at(date(2026, 11, 6)),
+        sent_to_client_at=at(date(2026, 11, 7)),
     )
     old = ChangeRequest(
         project_id=p.id, code="CR-01", title="Old", description="x", submitted_by=world.pm.id
@@ -431,7 +435,7 @@ async def test_milestone_and_change_request_reports(
     assert m_rows[0][2:4] == ["2026-10-30", "2026-11-02"]  # baseline -> forecast
     c_rows = requests["content"]["tables"][0]["rows"]
     assert [(r[0], r[1], r[5]) for r in c_rows] == [
-        ("CR-02 · Extend delivery review", "Pending", "+3 days")
+        ("CR-02 · Extend delivery review", "Waiting for client", "+3 days")
     ]
     assert c_rows[0][2] == world.contact.name  # submitted by
 

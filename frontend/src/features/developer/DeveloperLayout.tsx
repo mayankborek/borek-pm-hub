@@ -1,10 +1,9 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { RoleSidebar } from '@/layouts/RoleSidebar';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { initials, usePopover } from '@/features/admin/AdminUi';
-import flowLogo from '@/assets/bf-flow-logo.svg';
-import borekLogo from '@/assets/bf-borek-logo.svg';
 import { BellIcon } from '@/shared/ui/BellBadge';
 import { useDevNotifications } from './devNotifications';
 import '@/features/admin/admin.css';
@@ -88,21 +87,11 @@ export function DeveloperLayout() {
   const profile = usePopover();
   if (!user) return null;
 
-  const onProjects = pathname.startsWith('/projects') || pathname.startsWith(`${paths.tasks}/`);
   const board = /^\/projects\/[^/]+\/board\/?$/.test(pathname);
 
   return (
-    <div className="bf-app dv-app">
-      <aside className="bf-side">
-        <Link to={paths.myWork} aria-label={t('Borek Flow home')}>
-          <img className="bf-brand" src={flowLogo} alt="Borek Flow" />
-        </Link>
-        <nav aria-label={t('Main')}>
-          <NavLink to={paths.myWork} className={pathname === paths.myWork ? 'on' : 'dim'}>{t('My Work')}</NavLink>
-          <NavLink to={paths.projects} className={onProjects ? 'on' : 'dim'}>{t('Projects')}</NavLink>
-        </nav>
-        <img className="bf-foot" src={borekLogo} alt="Borek Solutions Group" />
-      </aside>
+    <div className="bf-app dv-app role-sidebar-shell">
+      <RoleSidebar />
 
       <div className={board ? 'bf-main dv-main white' : 'bf-main dv-main'}>
         <header className="bf-top">

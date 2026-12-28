@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { paths } from '@/app/routes';
 import { usePortalPaths } from './portalPaths';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { dayMonth, initialsOf, longDate, paddedDate, pct } from './format';
@@ -23,7 +24,8 @@ export function ClientOverviewPage() {
   const filled = Math.round(((project.progress ?? 0) / 100) * SEGMENTS);
   const trend = (project.progressTrend ?? []).slice(-MAX_WEEKS);
   const target = project.targetDate === undefined ? project.dueDate : project.targetDate;
-  const inReview = project.changeRequests.find((c) => c.status === 'in_review');
+  const approvals = project.changeRequests.filter((c) => c.status === 'waiting_for_client');
+  const recent = approvals[0] ?? project.changeRequests.find((c) => c.status === 'in_review');
   const manager = project.publishedBy;
   const nextDate = next && dayMonth(lang, next.dueDate).split(' ');
 
@@ -110,7 +112,13 @@ export function ClientOverviewPage() {
             <Icon name="check" />
             <div className="cx-n">{project.clientActions}</div>
             <div className="cx-l">{t('Client actions')}</div>
-            <div className="cx-s">{project.clientActions ? t('Waiting on you') : t('Nothing pending')}</div>
+            <div className="cx-s">
+              {approvals.length ? (
+                <Link to={approvals.length === 1 ? paths.clientChangeRequest(project.id, approvals[0].id) : pp.changeRequests(project.id)}>{t('Waiting on you')}</Link>
+              ) : (
+                t(project.clientActions ? 'Waiting on you' : 'Nothing pending')
+              )}
+            </div>
           </div>
         </div>
 
@@ -139,11 +147,11 @@ export function ClientOverviewPage() {
             <span className="cx-lh"><Icon name="activity" /> {t('Recent activity')}</span>
           </div>
           <div className="cx-box">
-            {inReview ? (
+            {recent ? (
               <>
-                <div className="cx-t">{t('Change request in review')}</div>
-                <div className="cx-s">{inReview.ref} · {inReview.title}</div>
-                <Link to={pp.changeRequests(project.id)}>
+                <div className="cx-t">{t(approvals.length ? 'Your approval is needed' : 'Change request in review')}</div>
+                <div className="cx-s">{recent.ref} · {recent.title}</div>
+                <Link to={paths.clientChangeRequest(project.id, recent.id)}>
                   {t('View request')} <Icon name="arrow" className="cx-ico cx-11" strokeWidth={2} />
                 </Link>
               </>

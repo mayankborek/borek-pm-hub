@@ -1,18 +1,21 @@
 """Generated reports (BB-21 / RD-11): Reports tab > Generate report > Report preview >
-Download / Send (share in the app) / Edit report. Clients read shared ones in the portal."""
+Download / Send (share in the app) / Edit report. Clients read shared ones in the portal and have
+the AI write their own (type other)."""
 
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action, require
 from app.client import service as client_service
 from app.common.validation import PageParam, PageSizeParam
+from app.core.config import Settings, get_settings
 from app.core.database import SessionDep
 from app.project_reports import service
+from app.project_reports.ai_writer import AiRuntime
 from app.project_reports.models import Audience, ProjectReport, ReportKind
 from app.project_reports.pdf import build_pdf
 from app.project_reports.schemas import (
@@ -35,6 +38,27 @@ CLIENT = "/client/projects/{project_id}/shared-reports"
 PDF: dict[int | str, dict[str, Any]] = {
     200: {"content": {"application/pdf": {"schema": {"type": "string"}}}}
 }
+
+# What generating from a prompt can answer, besides 401, 403, 404 and 422.
+AI_ERRORS: dict[int | str, dict[str, Any]] = {
+    409: {
+        "description": "AI_REPORT_IN_PROGRESS, REPORT_DATA_INSUFFICIENT, NO_CLIENT_PORTAL, "
+        "PROJECT_ARCHIVED or PROJECT_CANCELLED"
+    },
+    429: {"description": "RATE_LIMITED: too many AI reports in an hour (Retry-After)"},
+    502: {"description": "AI_INVALID_RESPONSE"},
+    503: {"description": "AI_NOT_CONFIGURED, AI_UNAVAILABLE, AI_OVERLOADED or AI_BUSY"},
+    504: {"description": "AI_TIMEOUT"},
+}
+
+
+def _ai_runtime(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> AiRuntime:
+    return AiRuntime(settings=settings, gate=request.app.state.ai_gate)
+
+
+AiDep = Annotated[AiRuntime, Depends(_ai_runtime)]
 
 AUDIENCE_LABEL = {"account_manager": "Account Manager", "client": "Client", "manager": "Manager"}
 
@@ -76,6 +100,8 @@ async def _pdf_response(
         generated_on=report.generated_at.date(),
         audience=audience,
         summary=report.summary,
+        # "Expert" would claim a person wrote it
+        summary_heading="Summary" if "ai" in report.content else "Expert summary",
         content=(
             await service.client_view(
                 session,
@@ -110,6 +136,8 @@ async def list_reports(
     ] = None,
     page: PageParam = 1,
     page_size: PageSizeParam = 50,
+    *,
+    ai: AiDep,
 ) -> ReportListOut:
     """Newest first. Project leads and Managers see every report; the client's Account
     Manager sees the ones shared with the Account Manager and their own."""
@@ -124,18 +152,26 @@ async def list_reports(
         page_size=page_size,
     )
     return ReportListOut(
-        items=await service.briefs(session, reports), total=total, page=page, page_size=page_size
+        items=await service.briefs(session, reports),
+        total=total,
+        page=page,
+        page_size=page_size,
+        ai_available=ai.settings.ai_configured,
     )
 
 
-@router.post(STAFF, response_model=ReportOut, status_code=201)
+@router.post(STAFF, response_model=ReportOut, status_code=201, responses=AI_ERRORS)
 async def generate_report(
-    project_id: uuid.UUID, body: ReportSettings, user: CurrentUser, session: SessionDep
+    project_id: uuid.UUID, body: ReportSettings, user: CurrentUser, session: SessionDep, ai: AiDep
 ) -> ReportOut:
     """Generate report: the project's data for the type and period, kept as it is now (the
-    preview). Nobody else sees it until it is shared."""
+    preview). Nobody else sees it until it is shared.
+
+    Type other with a `prompt`: the AI writes the summary from the project data the person may
+    read. Can take up to a minute. Nothing is saved when it fails; the same request again within
+    ten minutes answers with the report that is already there."""
     project = await _project(session, user, project_id, writable=True)
-    report = await service.generate(session, user, project, body)
+    report = await service.generate(session, user, project, body, ai)
     return await service.report_out(session, report, project)
 
 
@@ -148,20 +184,22 @@ async def get_report(
     return await service.report_out(session, report, project)
 
 
-@router.put(STAFF + "/{report_id}", response_model=ReportOut)
+@router.put(STAFF + "/{report_id}", response_model=ReportOut, responses=AI_ERRORS)
 async def edit_report(
     project_id: uuid.UUID,
     report_id: uuid.UUID,
     body: ReportEdit,
     user: CurrentUser,
     session: SessionDep,
+    ai: AiDep,
 ) -> ReportOut:
     """Edit report: new settings, the data is generated again. 409 REPORT_SHARED while it is
-    shared with anyone."""
+    shared with anyone. An AI-written report: send `summary` to save the text as edited by hand (no
+    AI call), or `prompt` to have it written again."""
     project = await _project(session, user, project_id, writable=True)
     report = await service.get_report(session, user, project_id, report_id)
     settings = ReportSettings.model_validate(body.model_dump(exclude={"version"}))
-    report = await service.edit(session, user, project, report, settings, body.version)
+    report = await service.edit(session, user, project, report, settings, body.version, ai)
     return await service.report_out(session, report, project)
 
 
@@ -175,7 +213,8 @@ async def share_report(
 ) -> ReportOut:
     """Send report = share inside the app (no email): the full list of audiences who can
     view it (account_manager, client, manager); [] stops sharing. Newly added audiences get a
-    notification. `client` needs an external project with a client."""
+    notification. `client` needs an external project with a client; an AI-written report must have
+    been generated with `for_client` (409 AI_REPORT_INTERNAL)."""
     project = await _project(session, user, project_id, writable=True)
     report = await service.get_report(session, user, project_id, report_id)
     report = await service.share(session, user, project, report, body.audiences, body.version)
@@ -210,13 +249,30 @@ async def archive_report(
 
 @router.get(CLIENT, response_model=ClientReportListOut)
 async def client_list(
-    project_id: uuid.UUID, user: CurrentUser, session: SessionDep
+    project_id: uuid.UUID, user: CurrentUser, session: SessionDep, ai: AiDep
 ) -> ClientReportListOut:
-    """Generated reports the project team shared with the client portal, newest share first."""
+    """Generated reports the project team shared with the client portal and the client's own ones
+    (`shared_at` null while nobody else sees them), newest first."""
     require(user, Action.CLIENT_PORTAL)
     project = await client_service.get_project(session, user, project_id)
-    items = await service.client_reports(session, project)
-    return ClientReportListOut(items=items, total=len(items))
+    items = await service.client_reports(session, user, project)
+    return ClientReportListOut(
+        items=items, total=len(items), ai_available=ai.settings.ai_configured
+    )
+
+
+@router.post(CLIENT, response_model=ClientReportDetail, status_code=201, responses=AI_ERRORS)
+async def client_generate(
+    project_id: uuid.UUID, body: ReportSettings, user: CurrentUser, session: SessionDep, ai: AiDep
+) -> ClientReportDetail:
+    """The client's own report, written by the AI from a `prompt` (type other only; 422
+    REPORT_TYPE_NOT_AVAILABLE for anything else). It only uses what the client portal shows this
+    client, and stays a draft that only they see."""
+    require(user, Action.CLIENT_PORTAL)
+    project = await client_service.get_project(session, user, project_id)
+    report = await service.generate_for_client(session, user, project, body, ai)
+    _, detail = await service.client_report(session, user, project, report.id)
+    return detail
 
 
 @router.get(CLIENT + "/{report_id}", response_model=ClientReportDetail)
@@ -225,7 +281,7 @@ async def client_get(
 ) -> ClientReportDetail:
     require(user, Action.CLIENT_PORTAL)
     project = await client_service.get_project(session, user, project_id)
-    _, detail = await service.client_report(session, project, report_id)
+    _, detail = await service.client_report(session, user, project, report_id)
     return detail
 
 
@@ -235,5 +291,6 @@ async def client_pdf(
 ) -> Response:
     require(user, Action.CLIENT_PORTAL)
     project = await client_service.get_project(session, user, project_id)
-    report, _ = await service.client_report(session, project, report_id)
-    return await _pdf_response(session, report, project, "Client", for_client=True)
+    report, _ = await service.client_report(session, user, project, report_id)
+    audience = "Client" if report.shared_with else "Not shared"
+    return await _pdf_response(session, report, project, audience, for_client=True)

@@ -34,12 +34,10 @@ KNOWN_DIFFERENCES = {
     # My Tasks is off for Managers by default; an administrator can switch it on (role matrix).
     ("GET", "/me/tasks"),
     ("GET", "/dashboard/me"),
-    # Change requests: Managers read and comment (approved CR 7); the lead decides.
+    # Change requests: Managers read and comment (approved CR 7); the lead raises. Neither reviews
+    # them on a client project (the matrix project).
     ("POST", "/projects/{project_id}/change-requests/{request_id}/attachments"),
     ("POST", "/projects/{project_id}/change-requests"),
-    ("PATCH", "/projects/{project_id}/change-requests/{request_id}"),
-    ("POST", "/projects/{project_id}/change-requests/{request_id}/start-review"),
-    ("POST", "/projects/{project_id}/change-requests/{request_id}/decision"),
     # Project Health attention board: the PM who leads the project owns it, never the Manager.
     ("PUT", "/projects/{project_id}/client-status"),
     ("PATCH", "/projects/{project_id}/team-blocker"),
@@ -47,6 +45,8 @@ KNOWN_DIFFERENCES = {
     ("PATCH", "/projects/{project_id}/attention-items/{attention_id}"),
     ("POST", "/projects/{project_id}/attention-items/{attention_id}/resolve"),
     ("DELETE", "/projects/{project_id}/attention-items/{attention_id}"),
+    # Data Management Center: a file is removed only by the uploader's role.
+    ("DELETE", "/projects/{project_id}/documents/{pm_document_id}"),
     # Manager-only oversight (money, capacity, people access) and who raises Pre-Projects.
     ("GET", "/portfolio"),
     ("GET", "/manager/dashboard"),

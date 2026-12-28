@@ -275,7 +275,9 @@ class ProjectHealthRow(BaseModel):
     client: HealthClient
     team: HealthTeam
     attention_items_open: int = Field(description="Open + communicated attention items.")
-    change_requests_waiting: int = Field(description="Pending + in review.")
+    change_requests_waiting: int = Field(
+        description="Pending, in review or waiting for the client."
+    )
     board_version: int = Field(description="Status board version for saving (0 = never saved).")
     can_edit: bool = Field(description="True only for the PM who leads this project.")
     health: ProjectHealth

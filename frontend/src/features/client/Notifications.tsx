@@ -73,6 +73,7 @@ export function Notifications() {
               <li key={n.id}>
                 <Link className={n.unread ? 'cp-notif-item cp-unread' : 'cp-notif-item'} to={n.to} onClick={() => {
                   if (n.unread) feed.markRead(n.id);
+                  feed.refreshScreens();
                   setOpen(false);
                 }}>
                   <span className="cp-notif-avatar" aria-hidden="true">BF</span>

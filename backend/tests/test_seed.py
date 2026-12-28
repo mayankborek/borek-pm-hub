@@ -166,3 +166,21 @@ async def test_a_seeded_admin_whose_email_changed_does_not_come_back(session: As
     report = await ensure_core_accounts(session, PASSWORD)
     assert report[0] == "kept admin@borek.test"
     assert (await session.execute(select(func.count()).select_from(User))).scalar_one() == 2
+
+
+async def test_seed_reuses_bootstrapped_accounts_and_their_ids(session: AsyncSession) -> None:
+    admin = await make_user(session, GlobalRole.ADMIN, "admin@borek.test")
+    pm = await make_user(session, GlobalRole.PM, "pm@borek.test")
+    admin.password_hash = hash_password("existing-admin-password")
+    original_admin_id, original_pm_id = admin.id, pm.id
+    await session.flush()
+
+    await seed(session, password=PASSWORD)
+
+    users = (await session.scalars(select(User))).all()
+    assert len(users) == 7
+    await session.refresh(admin)
+    assert admin.id == original_admin_id
+    assert verify_password("existing-admin-password", admin.password_hash or "")
+    assert all(p.created_by == original_pm_id for p in await session.scalars(select(Project)))
+    assert all(t.created_by == original_pm_id for t in await session.scalars(select(Task)))

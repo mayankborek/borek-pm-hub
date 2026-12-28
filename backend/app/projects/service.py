@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, and_, case, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
@@ -20,6 +20,7 @@ from app.auth.permissions import (
     sees_all_projects,
     works_on_tasks_condition,
 )
+from app.change_requests.models import ChangeRequest, ChangeRequestStatus
 from app.common.enums import (
     MembershipSource,
     OrganisationType,
@@ -33,6 +34,7 @@ from app.common.enums import (
 from app.common.validation import like_escape
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.data_center.models import ProjectDocument, ProjectMessage
 from app.notifications import events as notification_events
 from app.organisations import members as organisation_members
 from app.organisations import service as organisation_service
@@ -474,6 +476,45 @@ async def create_project(
     return project, contact
 
 
+async def _check_no_shared_content(session: AsyncSession, project: Project) -> None:
+    """The client is fixed once the Data Management Center holds anything, removed documents
+    included: the next client would read what was shared with this one. The row lock waits for
+    uploads and messages under way (`data_center.access` holds a shared lock on the project)."""
+    await session.execute(select(Project.id).where(Project.id == project.id).with_for_update())
+    if await session.scalar(
+        select(
+            or_(
+                exists().where(ProjectDocument.project_id == project.id),
+                exists().where(ProjectMessage.project_id == project.id),
+            )
+        )
+    ):
+        raise AppError(
+            409,
+            "CLIENT_LOCKED",
+            "The client can not be changed: documents or messages were already shared in this "
+            "project's Data Management Center.",
+        )
+
+
+async def _check_no_waiting_request(session: AsyncSession, project: Project) -> None:
+    """The client (and with it the type) stays while an assessment waits for that client's
+    approval. Called after the row lock above, which sending an assessment waits for."""
+    if await session.scalar(
+        select(
+            exists().where(
+                ChangeRequest.project_id == project.id,
+                ChangeRequest.status == ChangeRequestStatus.WAITING_FOR_CLIENT.value,
+            )
+        )
+    ):
+        raise AppError(
+            409,
+            "CLIENT_LOCKED",
+            "The client can not be changed while a change request waits for the client's approval.",
+        )
+
+
 async def update_project(
     session: AsyncSession, project_id: uuid.UUID, data: ProjectUpdate, actor: User
 ) -> Project:
@@ -536,6 +577,9 @@ async def update_project(
                 }
             ],
         )
+    if new_client != project.client_organisation_id:
+        await _check_no_shared_content(session, project)
+        await _check_no_waiting_request(session, project)
     if new_client and new_client != project.client_organisation_id:
         await _check_client_organisation(session, new_client)
     if (

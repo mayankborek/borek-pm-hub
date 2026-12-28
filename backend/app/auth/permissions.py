@@ -62,14 +62,16 @@ class Action(StrEnum):
     # Create, change, complete and archive phases and milestones (the roadmap). Reading the
     # roadmap is PROJECT_VIEW.
     MILESTONE_MANAGE = "milestone:manage"
-    # Change requests: read them, raise one, and (leads + Managers) fill in impact and decide.
-    # Developers have none of these. Clients raise and read theirs through /client/...
+    # Change requests: read them, raise one, and review them. Developers have none of these.
+    # Clients raise, read and decide theirs through /client/...
     CHANGE_REQUEST_VIEW = "change_request:view"
     CHANGE_REQUEST_SUBMIT = "change_request:submit"
     # Add a comment to a request (the shared conversation or an internal note). The Manager and
-    # the Account Manager review requests read and comment only: they have this and VIEW, never
-    # SUBMIT or DECIDE (Rina 14.12.2026).
+    # the Account Manager have this and VIEW, never SUBMIT (Rina 14.12.2026).
     CHANGE_REQUEST_COMMENT = "change_request:comment"
+    # Start the review, fill in the impact and, on internal projects, decide: the project lead.
+    # On client projects only the client's Account Manager has it, to assess and send to the
+    # client; the decision itself is the client's (Final Changes 6).
     CHANGE_REQUEST_DECIDE = "change_request:decide"
     # Requirements: create, edit, publish for client acceptance and archive (leads + Managers).
     # Reading them is PROJECT_VIEW. Clients read and answer through /client/...
@@ -101,6 +103,10 @@ class Action(StrEnum):
     # PMs (the projects they lead) and Account Managers (their clients' projects). Which
     # projects each one sees is `overview_project_ids()`; Developers, Clients and Admins: 403.
     PORTFOLIO_OVERVIEW_VIEW = "portfolio_overview:view"
+    # Data Management Center of a client project: read and add documents and messages (the project's
+    # lead PM, the client's Account Manager, Managers). Clients use it through CLIENT_PORTAL.
+    # Always call it through app.data_center.access, which also refuses internal projects.
+    DATA_CENTER_USE = "data_center:use"
     # The client portal (/client/...): client contacts only, and only their organisation's
     # external projects. Nobody else, not even the Manager, uses these routes.
     CLIENT_PORTAL = "client:portal"
@@ -117,6 +123,7 @@ class Resource:
     # An Account Manager on an internal project: they read every internal project (Mayank
     # 11.12.2026), without being a member.
     is_internal_reader: bool = False
+    is_client_project: bool = False  # an external project: its client decides change requests
     assignee_id: uuid.UUID | None = None
     creator_id: uuid.UUID | None = None
     # The user's own switches in this project, per action (Administrator screen 10).
@@ -152,6 +159,7 @@ _PM_ONLY = frozenset(
         Action.REGISTER_MANAGE,
         Action.PEOPLE_VIEW,
         Action.RESERVATION_MANAGE,
+        Action.DATA_CENTER_USE,
         Action.DASHBOARD_VIEW,
         Action.USER_LIST,
     }
@@ -208,6 +216,7 @@ _ACCOUNT_MANAGER_ON_PROJECT = frozenset(
         Action.CHANGE_REQUEST_COMMENT,
         Action.PEOPLE_VIEW,
         Action.STATUS_BOARD_VIEW,
+        Action.DATA_CENTER_USE,
     }
 )
 # Account Managers read every internal project (Mayank 11.12.2026): overview, tasks, reports
@@ -368,6 +377,14 @@ def can(user: User, action: Action, resource: Resource | None = None) -> bool:
     the user's switch in this project, then their role's matrix switch."""
     if is_manager(user) and action in MANAGER_PAUSED_ACTIONS:
         return False
+    if (
+        action is Action.CHANGE_REQUEST_DECIDE
+        and resource is not None
+        and resource.is_client_project
+        and not (is_account_manager(user) and resource.is_account_manager)
+    ):
+        # Fixed rule, before any switch: a lead or Manager can never step around the client.
+        return False
     allowed = _built_in(user, action, resource)
     if not user.is_active or is_admin(user) or is_client(user) or action in ADMIN_ONLY:
         return allowed
@@ -417,6 +434,12 @@ def _built_in(user: User, action: Action, resource: Resource | None) -> bool:
     resource = resource or Resource()
     if is_account_manager(user):
         if resource.is_account_manager and action in _ACCOUNT_MANAGER_ON_PROJECT:
+            return True
+        if (
+            action is Action.CHANGE_REQUEST_DECIDE
+            and resource.is_account_manager
+            and resource.is_client_project
+        ):
             return True
         if resource.is_internal_reader and action in _ACCOUNT_MANAGER_ON_INTERNAL:
             return True

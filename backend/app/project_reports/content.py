@@ -7,8 +7,8 @@ from typing import Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.change_requests.models import ChangeRequest
-from app.common.enums import StatusCategory
+from app.change_requests.models import OPEN_STATUSES, ChangeRequest
+from app.common.enums import ProjectType, StatusCategory
 from app.milestones import service as roadmap
 from app.portfolio_health import report as health_report
 from app.portfolio_health.report_sections import sections as health_sections
@@ -47,6 +47,7 @@ MILESTONE_STATE = {
 CR_STATUS = {
     "pending": "Pending",
     "in_review": "In review",
+    "waiting_for_client": "Waiting for client",
     "approved": "Accepted",
     "declined": "Declined",
 }
@@ -270,6 +271,17 @@ UNPHASED_KEY = "unphased"
 PHASE_KEY = "phase:"
 
 
+def milestone_in_period(
+    due: date, baseline: date, reached: date | None, start: date, end: date
+) -> bool:
+    """Its baseline or current due date is in the period, or it was reached in it."""
+    return (
+        start <= due <= end
+        or start <= baseline <= end
+        or (reached is not None and start <= reached <= end)
+    )
+
+
 def _milestone_row(m: Any, baseline: date, reached: date | None, today: date) -> list[str]:
     """One milestone line. Status is the roadmap's own state folded into Reached / Ahead / Late
     (the same words as the report filter); at risk and revised stay visible as a note."""
@@ -342,11 +354,7 @@ async def milestones_content(
             group = _milestone_group(m.state.value, m.done, m.due_date, today)
             if filters.milestone_states and group not in filters.milestone_states:
                 continue
-            if (
-                start <= m.due_date <= end
-                or start <= baseline <= end
-                or (reached is not None and start <= reached <= end)
-            ):
+            if milestone_in_period(m.due_date, baseline, reached, start, end):
                 rows.append(_milestone_row(m, baseline, reached, today))
         if rows or key.startswith(PHASE_KEY):
             shown, all_rows = _cut(rows)
@@ -387,8 +395,11 @@ async def change_requests_content(
 ) -> ReportContent:
     """Requests raised or decided in the period, narrowed to the chosen statuses. Each row:
     ID and title, status, who submitted it and when, size, the schedule impact and the decision
-    (who and when). Effort stays out (internal); the impact is the one the client sees too."""
+    (who and when). Effort stays out (internal); the impact is the one the client sees too, so
+    on a client project only once it was sent to them (these reports can be shared with them)."""
     filters = filters or ReportFilters()
+    project = await session.get(Project, project_id)
+    client_project = project is not None and project.project_type == ProjectType.EXTERNAL.value
     in_period = and_(
         ChangeRequest.created_at >= _start(start), ChangeRequest.created_at < _after(end)
     )
@@ -425,7 +436,12 @@ async def change_requests_content(
             people.get(r.submitted_by, ""),
             r.created_at.date().isoformat(),
             (r.size or "").capitalize() or "-",
-            impact_text(r.impact_schedule_value, r.impact_schedule_unit) or "Not assessed",
+            (
+                impact_text(r.impact_schedule_value, r.impact_schedule_unit)
+                if r.shown_to_client or not client_project
+                else ""
+            )
+            or "Not assessed",
             _decision(r, people),
         ]
         for r in found
@@ -437,7 +453,7 @@ async def change_requests_content(
             Kpi(
                 key="open",
                 label="Open",
-                value=str(by_status.get("pending", 0) + by_status.get("in_review", 0)),
+                value=str(sum(by_status.get(s, 0) for s in OPEN_STATUSES)),
             ),
             Kpi(key="approved", label="Accepted", value=str(by_status.get("approved", 0))),
             Kpi(key="declined", label="Declined", value=str(by_status.get("declined", 0))),

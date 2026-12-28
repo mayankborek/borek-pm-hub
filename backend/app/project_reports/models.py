@@ -73,13 +73,16 @@ class ProjectReport(IdMixin, TimestampMixin, Base):
     period_kind: Mapped[str] = mapped_column(String(10), nullable=False)
     period_start: Mapped[date | None] = mapped_column(Date)
     period_end: Mapped[date | None] = mapped_column(Date)
-    # The "expert summary": the PM's own analysis (required for kind other, optional otherwise).
+    # The "expert summary": the PM's own analysis (required for kind other, optional otherwise), or
+    # for kind other the text the AI wrote from a prompt.
     summary: Mapped[str | None] = mapped_column(Text)
     # What the PM narrowed the data to (status, assignee, sprint ...; see schemas.ReportFilters).
     filters: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
-    # The figures and tables as generated (see schemas.ReportContent). Never recomputed.
+    # The figures and tables as generated (see schemas.ReportContent). Never recomputed. When the AI
+    # wrote the summary, the extra key "ai" says how (schemas.ReportAi); it is not part of
+    # ReportContent, so it never reaches a client.
     content: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )

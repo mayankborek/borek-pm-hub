@@ -64,7 +64,7 @@ interface ApiDetail {
   }[];
   milestones: ApiMilestone[];
   progress_trend: { week_end: string; percent: number }[];
-  change_requests: { code: string; title: string; status: ChangeRequestStatus }[];
+  change_requests: { id: string; code: string; title: string; status: ChangeRequestStatus }[];
 }
 
 type Get = <T>(path: string) => Promise<T>;
@@ -72,6 +72,7 @@ type Get = <T>(path: string) => Promise<T>;
 export const CR_UPDATE: Record<string, string> = {
   pending: 'Change request raised',
   in_review: 'Change request moved to In review',
+  waiting_for_client: 'Change request waiting for client approval',
   approved: 'Change request approved',
   declined: 'Change request declined',
 };
@@ -118,7 +119,7 @@ function projectOf(p: ApiProject, d: ApiDetail): ClientProject {
         changeRequestRef: m.change_request_code ?? undefined,
       }),
     ),
-    changeRequests: d.change_requests.map((c) => ({ ref: c.code, title: c.title, status: c.status })),
+    changeRequests: d.change_requests.map((c) => ({ id: c.id, ref: c.code, title: c.title, status: c.status })),
     reports: d.reports.map(
       (r): ClientReport => ({
         id: r.id,

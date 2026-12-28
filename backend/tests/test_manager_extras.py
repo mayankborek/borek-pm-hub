@@ -116,6 +116,9 @@ async def test_staff_download_published_reports_only(
 async def test_change_request_delivery_follows_the_milestone(
     client: httpx.AsyncClient, world: World, session: AsyncSession
 ) -> None:
+    world.project.project_type = "internal"  # the lead decides there
+    world.project.client_organisation_id = None
+    await session.commit()
     milestone = await ok(
         client,
         world.pm,

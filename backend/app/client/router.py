@@ -12,7 +12,11 @@ from fastapi.responses import FileResponse
 
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action, require
-from app.change_requests.schemas import ChangeRequestCreate, ClientCommentCreate
+from app.change_requests.schemas import (
+    ChangeRequestCreate,
+    ChangeRequestDecision,
+    ClientCommentCreate,
+)
 from app.client import service
 from app.client.pdf import build_report_pdf
 from app.client.schemas import (
@@ -122,6 +126,23 @@ async def download_report(
 
 
 CR_PATH = "/projects/{project_id}/change-requests/{request_id}"
+
+
+@router.post(f"{CR_PATH}/decision", response_model=ClientChangeRequestOut)
+async def decide_change_request(
+    project_id: uuid.UUID,
+    request_id: uuid.UUID,
+    body: ChangeRequestDecision,
+    user: CurrentUser,
+    session: SessionDep,
+) -> ClientChangeRequestOut:
+    """Approve or decline the assessment you were sent, with an optional note; final. Send the
+    `version` you reviewed. Approving moves the milestone to the new date. 409:
+    NOT_WAITING_FOR_CLIENT before it was sent, CHANGE_REQUEST_CLOSED once decided,
+    VERSION_CONFLICT for another version, MILESTONE_CHANGED when the milestone is no longer as
+    assessed (declining still works)."""
+    require(user, Action.CLIENT_PORTAL)
+    return await service.decide_change_request(session, user, project_id, request_id, body)
 
 
 @router.get(f"{CR_PATH}/comments", response_model=list[ClientCommentOut])

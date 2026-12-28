@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { RoadmapChart } from '@/features/milestones/MilestonesPage';
 import type { Milestone, Roadmap, RoadmapPhase } from '@/features/milestones/milestonesApi';
 import '@/features/milestones/milestones.css';
+import { isOpenCr } from './changeRequestsApi';
 import { longDate, shortDate } from './format';
 import { useProjectContext } from './ClientProjectLayout';
 import { MILESTONE_BADGE } from './labels';
@@ -80,8 +81,8 @@ export function ClientMilestonesPage() {
   };
   const all = [...api_.phases.flatMap((p) => p.milestones), ...api_.unphased_milestones];
   const shown = all.find((m) => m.id === open);
-  const openCrs = project.changeRequests.filter((c) => c.status === 'pending' || c.status === 'in_review');
-  const awaiting = project.changeRequests.filter((c) => c.status === 'in_review').length;
+  const openCrs = project.changeRequests.filter((c) => isOpenCr(c.status));
+  const awaiting = project.changeRequests.filter((c) => c.status === 'waiting_for_client').length;
   const range = r.range_start && r.range_end ? ` · ${shortDate(lang, r.range_start)}–${longDate(lang, r.range_end)}` : '';
 
   return (
@@ -101,7 +102,7 @@ export function ClientMilestonesPage() {
         />
       </section>
       <div className="cp-mcards">
-        <Kpi label={t('Open change requests')} value={openCrs.length} hint={t('{n} awaiting a published decision', { n: awaiting })} />
+        <Kpi label={t('Open change requests')} value={openCrs.length} hint={t('{n} waiting for your approval', { n: awaiting })} />
       </div>
       {shown && <MilestoneInfo milestone={shown} onClose={() => setOpen(null)} />}
     </>

@@ -1,5 +1,6 @@
 """Change requests: raise, fill in impact, decide; the milestone move on approval; the client's
-view and the access rules."""
+view and the access rules. `world` is a client project, `inside` the same project as an internal
+one. The client's approval step is in tests/test_change_request_approval.py."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -18,6 +19,15 @@ from tests.test_auth import HEADER, build_app, client_for
 
 API = "/api/v1"
 TODAY = datetime.now(UTC).date()
+
+
+IMPACT = {
+    "impact_schedule_value": 14,
+    "impact_schedule_unit": "days",
+    "impact_effort_value": 5,
+    "impact_effort_unit": "days",
+    "impact_scope": "Two more review rounds",
+}
 
 
 def day(offset: int) -> str:
@@ -91,6 +101,23 @@ async def world(client: httpx.AsyncClient, session: AsyncSession) -> World:
     return w
 
 
+@pytest_asyncio.fixture
+async def inside(session: AsyncSession, world: World) -> World:
+    """The same project as an internal one: the project lead reviews and decides."""
+    world.project.project_type = "internal"
+    world.project.client_organisation_id = None
+    await session.commit()
+    return world
+
+
+def is_internal(w: World) -> bool:
+    return w.project.project_type == "internal"
+
+
+def reviewer(w: World) -> User:
+    return w.pm if is_internal(w) else w.am
+
+
 def crs(w: World) -> str:
     return f"/projects/{w.project.id}/change-requests"
 
@@ -107,11 +134,12 @@ async def milestone(client: httpx.AsyncClient, w: World, m: dict[str, Any]) -> d
 
 
 async def raise_move(client: httpx.AsyncClient, w: World, to: int) -> dict[str, Any]:
+    """By the client, or by the lead on an internal project."""
     result: dict[str, Any] = await ok(
         client,
-        w.contact,
+        w.pm if is_internal(w) else w.contact,
         "POST",
-        client_crs(w),
+        crs(w) if is_internal(w) else client_crs(w),
         {
             "title": "Extend delivery review",
             "description": "We need two more weeks.",
@@ -128,7 +156,7 @@ async def review(client: httpx.AsyncClient, w: World, request_id: str) -> dict[s
     current = await ok(client, w.pm, "GET", f"{crs(w)}/{request_id}")
     result: dict[str, Any] = await ok(
         client,
-        w.pm,
+        reviewer(w),
         "POST",
         f"{crs(w)}/{request_id}/start-review",
         {"version": current["version"]},
@@ -139,15 +167,22 @@ async def review(client: httpx.AsyncClient, w: World, request_id: str) -> dict[s
 async def decide(
     client: httpx.AsyncClient, w: World, request_id: str, decision: str, note: str | None = None
 ) -> dict[str, Any]:
-    """Start the review if needed, then decide, always with the current version."""
+    """Start the review if needed, then decide, always with the current version. On a client
+    project the Account Manager assesses and sends first, and the client decides."""
     current = await ok(client, w.pm, "GET", f"{crs(w)}/{request_id}")
     if current["status"] == "pending":
         current = await review(client, w, request_id)
+    path = f"{crs(w)}/{request_id}"
+    if not is_internal(w):
+        current = await ok(client, w.am, "PATCH", path, {"version": current["version"], **IMPACT})
+        current = await ok(
+            client, w.am, "POST", f"{path}/send-to-client", {"version": current["version"]}
+        )
     result: dict[str, Any] = await ok(
         client,
-        w.pm,
+        w.pm if is_internal(w) else w.contact,
         "POST",
-        f"{crs(w)}/{request_id}/decision",
+        f"{path if is_internal(w) else f'{client_crs(w)}/{request_id}'}/decision",
         {"version": current["version"], "decision": decision, "note": note},
     )
     return result
@@ -172,6 +207,7 @@ async def test_staff_raise_requests_with_codes_and_counts(
         "total": 2,
         "pending": 2,
         "in_review": 0,
+        "waiting_for_client": 0,
         "approved": 0,
         "declined": 0,
     }
@@ -217,13 +253,13 @@ async def test_client_cannot_pick_a_hidden_milestone(
 
 
 async def test_lead_fills_in_impact_and_approves_which_moves_the_milestone(
-    client: httpx.AsyncClient, world: World
+    client: httpx.AsyncClient, inside: World
 ) -> None:
-    raised = await raise_move(client, world, 19)
-    path = f"{crs(world)}/{raised['id']}"
+    raised = await raise_move(client, inside, 19)
+    path = f"{crs(inside)}/{raised['id']}"
     assessed = await ok(
         client,
-        world.pm,
+        inside.pm,
         "PATCH",
         path,
         {
@@ -238,31 +274,24 @@ async def test_lead_fills_in_impact_and_approves_which_moves_the_milestone(
 
     assert (assessed["impact_schedule_value"], assessed["impact_schedule_unit"]) == (2, "weeks")
     assert (assessed["impact_effort_value"], assessed["impact_effort_unit"]) == (40, "hours")
-    approved = await decide(client, world, raised["id"], "approved", "Agreed in the call")
+    approved = await decide(client, inside, raised["id"], "approved", "Agreed in the call")
 
     assert approved["status"] == "approved"
-    assert approved["decided_by"]["id"] == str(world.pm.id)
+    assert approved["decided_by"]["id"] == str(inside.pm.id)
     assert approved["decided_at"] is not None
-    m = await milestone(client, world, world.shown)
+    m = await milestone(client, inside, inside.shown)
     assert (m["due_date"], m["original_due_date"], m["state"]) == (day(19), day(5), "revised")
     assert (m["requested_date"], m["change_request_code"]) == (None, "CR-01")
-    roadmap = await ok(client, world.contact, "GET", f"/client/projects/{world.project.id}/roadmap")
-    shown = roadmap["unphased_milestones"][0]
-    assert (shown["state"], shown["due_date"], shown["original_due_date"]) == (
-        "revised",
-        day(19),
-        day(5),
-    )
 
 
 async def test_a_second_approval_keeps_the_first_original_date(
-    client: httpx.AsyncClient, world: World
+    client: httpx.AsyncClient, inside: World
 ) -> None:
     for to in (19, 26):
-        raised = await raise_move(client, world, to)
-        await decide(client, world, raised["id"], "approved")
+        raised = await raise_move(client, inside, to)
+        await decide(client, inside, raised["id"], "approved")
 
-    m = await milestone(client, world, world.shown)
+    m = await milestone(client, inside, inside.shown)
 
     assert (m["due_date"], m["original_due_date"], m["change_request_code"]) == (
         day(26),
@@ -272,32 +301,32 @@ async def test_a_second_approval_keeps_the_first_original_date(
 
 
 async def test_declining_leaves_the_milestone_alone(
-    client: httpx.AsyncClient, world: World
+    client: httpx.AsyncClient, inside: World
 ) -> None:
-    raised = await raise_move(client, world, 19)
+    raised = await raise_move(client, inside, 19)
 
-    declined = await decide(client, world, raised["id"], "declined", "Date is fixed by the launch")
+    declined = await decide(client, inside, raised["id"], "declined", "Date is fixed by the launch")
 
     assert declined["status"] == "declined"
-    m = await milestone(client, world, world.shown)
+    m = await milestone(client, inside, inside.shown)
     assert (m["due_date"], m["original_due_date"], m["state"]) == (day(5), None, "planned")
     assert (m["requested_date"], m["change_request_code"]) == (None, None)
 
 
-async def test_a_decision_is_final(client: httpx.AsyncClient, world: World) -> None:
-    raised = await raise_move(client, world, 19)
-    path = f"{crs(world)}/{raised['id']}"
-    decided = await decide(client, world, raised["id"], "declined")
+async def test_a_decision_is_final(client: httpx.AsyncClient, inside: World) -> None:
+    raised = await raise_move(client, inside, 19)
+    path = f"{crs(inside)}/{raised['id']}"
+    decided = await decide(client, inside, raised["id"], "declined")
 
     again = await call(
         client,
-        world.pm,
+        inside.pm,
         "POST",
         f"{path}/decision",
         {"version": decided["version"], "decision": "approved"},
     )
     edit = await call(
-        client, world.pm, "PATCH", path, {"version": decided["version"], "title": "x"}
+        client, inside.pm, "PATCH", path, {"version": decided["version"], "title": "x"}
     )
 
     assert again.json()["error"]["code"] == "CHANGE_REQUEST_CLOSED"
@@ -305,24 +334,24 @@ async def test_a_decision_is_final(client: httpx.AsyncClient, world: World) -> N
 
 
 async def test_approving_a_move_of_a_reached_milestone_is_refused(
-    client: httpx.AsyncClient, world: World
+    client: httpx.AsyncClient, inside: World
 ) -> None:
-    raised = await raise_move(client, world, 19)
+    raised = await raise_move(client, inside, 19)
     await ok(
         client,
-        world.pm,
+        inside.pm,
         "PATCH",
-        f"/projects/{world.project.id}/milestones/{world.shown['id']}",
-        {"version": world.shown["version"], "done": True},
+        f"/projects/{inside.project.id}/milestones/{inside.shown['id']}",
+        {"version": inside.shown["version"], "done": True},
     )
 
-    reviewed = await review(client, world, raised["id"])
+    reviewed = await review(client, inside, raised["id"])
 
     response = await call(
         client,
-        world.pm,
+        inside.pm,
         "POST",
-        f"{crs(world)}/{raised['id']}/decision",
+        f"{crs(inside)}/{raised['id']}/decision",
         {"version": reviewed["version"], "decision": "approved"},
     )
 
@@ -330,49 +359,49 @@ async def test_approving_a_move_of_a_reached_milestone_is_refused(
     assert response.json()["error"]["code"] == "MILESTONE_DONE"
 
 
-async def test_a_stale_version_is_refused(client: httpx.AsyncClient, world: World) -> None:
-    raised = await raise_move(client, world, 19)
-    path = f"{crs(world)}/{raised['id']}"
+async def test_a_stale_version_is_refused(client: httpx.AsyncClient, inside: World) -> None:
+    raised = await raise_move(client, inside, 19)
+    path = f"{crs(inside)}/{raised['id']}"
     await ok(
         client,
-        world.pm,
+        inside.pm,
         "PATCH",
         path,
         {"version": 1, "impact_schedule_value": 3, "impact_schedule_unit": "days"},
     )
 
-    stale = await call(client, world.pm, "POST", f"{path}/start-review", {"version": 1})
+    stale = await call(client, inside.pm, "POST", f"{path}/start-review", {"version": 1})
 
     assert stale.json()["error"]["code"] == "VERSION_CONFLICT"
 
 
-async def test_review_must_start_before_a_decision(client: httpx.AsyncClient, world: World) -> None:
-    raised = await raise_move(client, world, 19)
-    path = f"{crs(world)}/{raised['id']}"
+async def test_review_must_start_before_a_decision(
+    client: httpx.AsyncClient, inside: World
+) -> None:
+    raised = await raise_move(client, inside, 19)
+    path = f"{crs(inside)}/{raised['id']}"
     edited = await ok(
         client,
-        world.pm,
+        inside.pm,
         "PATCH",
         path,
         {"version": 1, "impact_schedule_value": 3, "impact_schedule_unit": "days"},
     )
 
     too_early = await call(
-        client, world.pm, "POST", f"{path}/decision", {"version": 2, "decision": "approved"}
+        client, inside.pm, "POST", f"{path}/decision", {"version": 2, "decision": "approved"}
     )
-    reviewed = await review(client, world, raised["id"])
+    reviewed = await review(client, inside, raised["id"])
     twice = await call(
-        client, world.pm, "POST", f"{path}/start-review", {"version": reviewed["version"]}
+        client, inside.pm, "POST", f"{path}/start-review", {"version": reviewed["version"]}
     )
 
     assert edited["status"] == "pending"  # open requests can be edited while pending
     assert too_early.json()["error"]["code"] == "REVIEW_NOT_STARTED"
     assert reviewed["status"] == "in_review" and reviewed["review_started_at"] is not None
     assert twice.json()["error"]["code"] == "NOT_PENDING"
-    m = await milestone(client, world, world.shown)
+    m = await milestone(client, inside, inside.shown)
     assert m["requested_date"] == day(19)  # still asked for while in review
-    shown = await ok(client, world.contact, "GET", f"{client_crs(world)}/{raised['id']}")
-    assert shown["review_started_at"] is not None
 
 
 # --- access -------------------------------------------------------------------------------------
@@ -383,42 +412,39 @@ async def test_who_may_do_what(client: httpx.AsyncClient, world: World) -> None:
     path = f"{crs(world)}/{raised['id']}"
 
     dev_reads = await call(client, world.dev, "GET", crs(world))
-    am_assesses = await call(client, world.am, "PATCH", path, {"version": 1, "impact_scope": "x"})
-    am_decides = await call(
-        client, world.am, "POST", f"{path}/decision", {"version": 1, "decision": "approved"}
-    )
-    am_reviews = await call(client, world.am, "POST", f"{path}/start-review", {"version": 1})
+    dev_reviews = await call(client, world.dev, "POST", f"{path}/start-review", {"version": 1})
     client_internal = await call(client, world.contact, "GET", crs(world))
 
     assert dev_reads.status_code == 403
-    assert am_reviews.status_code == 403
-    assert am_assesses.status_code == 403
-    assert am_decides.status_code == 403
+    assert dev_reviews.status_code == 403
     assert client_internal.status_code in (403, 404)
 
 
-async def test_manager_and_account_manager_read_and_comment_only(
+async def test_manager_and_lead_read_and_comment_only_on_a_client_project(
     client: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
     manager = await make_user(session, GlobalRole.MANAGER, email="mgr@borek.example")
     raised = await raise_move(client, world, 19)
     path = f"{crs(world)}/{raised['id']}"
 
-    for user in (manager, world.am):
+    for user in (manager, world.pm):
         assert (await call(client, user, "GET", crs(world))).status_code == 200
         assert (await call(client, user, "GET", path)).status_code == 200
-        raise_new = await call(client, user, "POST", crs(world), {"title": "X", "description": "x"})
         impact = await call(client, user, "PATCH", path, {"version": 1, "impact_scope": "x"})
         review = await call(client, user, "POST", f"{path}/start-review", {"version": 1})
         decision = await call(
             client, user, "POST", f"{path}/decision", {"version": 1, "decision": "approved"}
         )
         comment = await call(client, user, "POST", f"{path}/comments", {"body": "Looks fine."})
-        assert raise_new.status_code == 403
         assert impact.status_code == 403
         assert review.status_code == 403
         assert decision.status_code == 403
         assert comment.status_code == 201
+
+    # neither the Manager nor the Account Manager raises one
+    for user in (manager, world.am):
+        raise_new = await call(client, user, "POST", crs(world), {"title": "X", "description": "x"})
+        assert raise_new.status_code == 403
 
     # the Account Manager of another client's project sees nothing of it
     other = await call(client, world.am, "GET", f"/projects/{world.other.id}/change-requests")
@@ -432,20 +458,6 @@ async def test_client_sees_no_effort_and_no_internal_people(
     client: httpx.AsyncClient, world: World
 ) -> None:
     raised = await raise_move(client, world, 19)
-    path = f"{crs(world)}/{raised['id']}"
-    await ok(
-        client,
-        world.pm,
-        "PATCH",
-        path,
-        {
-            "version": 1,
-            "impact_schedule_value": 14,
-            "impact_schedule_unit": "days",
-            "impact_effort_value": 5,
-            "impact_effort_unit": "days",
-        },
-    )
     await decide(client, world, raised["id"], "approved", "Fine")
     internal = await ok(
         client,
@@ -473,6 +485,7 @@ async def test_client_sees_no_effort_and_no_internal_people(
         "total": 2,
         "pending": 1,
         "in_review": 0,
+        "waiting_for_client": 0,
         "approved": 1,
         "declined": 0,
     }
@@ -723,34 +736,34 @@ async def test_client_follows_every_status_and_the_decision(
     )
 
 
-async def test_impact_amount_and_unit_go_together(client: httpx.AsyncClient, world: World) -> None:
-    raised = await raise_move(client, world, 19)
-    path = f"{crs(world)}/{raised['id']}"
+async def test_impact_amount_and_unit_go_together(client: httpx.AsyncClient, inside: World) -> None:
+    raised = await raise_move(client, inside, 19)
+    path = f"{crs(inside)}/{raised['id']}"
 
-    alone = await call(client, world.pm, "PATCH", path, {"version": 1, "impact_effort_value": 3})
+    alone = await call(client, inside.pm, "PATCH", path, {"version": 1, "impact_effort_value": 3})
     bad_unit = await call(
         client,
-        world.pm,
+        inside.pm,
         "PATCH",
         path,
         {"version": 1, "impact_effort_value": 3, "impact_effort_unit": "months"},
     )
     set_both = await ok(
         client,
-        world.pm,
+        inside.pm,
         "PATCH",
         path,
         {"version": 1, "impact_effort_value": 3, "impact_effort_unit": "days"},
     )
     unit_only = await ok(
-        client, world.pm, "PATCH", path, {"version": 2, "impact_effort_unit": "weeks"}
+        client, inside.pm, "PATCH", path, {"version": 2, "impact_effort_unit": "weeks"}
     )
     clear_one = await call(
-        client, world.pm, "PATCH", path, {"version": 3, "impact_effort_value": None}
+        client, inside.pm, "PATCH", path, {"version": 3, "impact_effort_value": None}
     )
     cleared = await ok(
         client,
-        world.pm,
+        inside.pm,
         "PATCH",
         path,
         {"version": 3, "impact_effort_value": None, "impact_effort_unit": None},

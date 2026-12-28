@@ -52,6 +52,16 @@ export interface ReportContent {
   tables: { key: string; heading: string; columns: string[]; rows: string[][]; total_rows: number }[];
 }
 
+/** How the AI wrote the summary. */
+export interface ReportAi {
+  prompt: string;
+  language: 'en' | 'de';
+  /** Written only from what the client may see; otherwise it can not be shared with the client. */
+  for_client: boolean;
+  /** Someone changed the text afterwards. */
+  edited: boolean;
+}
+
 export interface StaffReport extends ReportBrief {
   project_name: string;
   project_code: string;
@@ -59,6 +69,8 @@ export interface StaffReport extends ReportBrief {
   summary: string | null;
   filters: ReportFilters;
   content: ReportContent;
+  /** Set when the AI wrote the summary from a prompt. */
+  ai: ReportAi | null;
 }
 
 /** Body of Generate (POST) and Edit (PUT, plus `version`). */
@@ -70,6 +82,10 @@ export interface ReportSettings {
   title?: string | null;
   summary?: string | null;
   filters?: ReportFilters;
+  /** Only type other, instead of `summary`: the AI writes the summary from the project's data. */
+  prompt?: string;
+  language?: 'en' | 'de';
+  for_client?: boolean;
 }
 
 const base = (projectId: string) => `/projects/${projectId}/reports`;
@@ -78,7 +94,7 @@ const key = (projectId: string | undefined, ...rest: string[]) => ['staff-report
 export const useStaffReports = (projectId: string) =>
   useQuery({
     queryKey: key(projectId),
-    queryFn: () => api<{ items: ReportBrief[]; total: number }>(`${base(projectId)}?page_size=100`),
+    queryFn: () => api<{ items: ReportBrief[]; total: number; ai_available: boolean }>(`${base(projectId)}?page_size=100`),
   });
 
 /** Sprints of the project, for the Task report filter. */
@@ -100,6 +116,7 @@ export const useStaffReport = (projectId: string, reportId: string | undefined) 
 export function useCreateReport(projectId: string) {
   const qc = useQueryClient();
   return useMutation({
+    retry: false, // may be a paid AI call
     mutationFn: (d: ReportSettings) => api<StaffReport>(base(projectId), { method: 'POST', body: JSON.stringify(d) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: key(projectId) }),
   });
@@ -108,6 +125,7 @@ export function useCreateReport(projectId: string) {
 export function useUpdateReport(projectId: string, report: ReportBrief) {
   const qc = useQueryClient();
   return useMutation({
+    retry: false, // may be a paid AI call
     mutationFn: (d: ReportSettings) =>
       api<StaffReport>(`${base(projectId)}/${report.id}`, { method: 'PUT', body: JSON.stringify({ version: report.version, ...d }) }),
     onSettled: () => qc.invalidateQueries({ queryKey: key(projectId) }),

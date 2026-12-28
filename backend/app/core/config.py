@@ -4,7 +4,7 @@ import uuid
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     # Task attachments (files) are stored in this folder; a Docker volume keeps them.
     upload_dir: str = "uploads"
     max_upload_mb: int = 25
+    # All files of one Data Management Center message together: they travel in one request, so
+    # this stays under the 50 MB that nginx lets through.
+    max_message_upload_mb: int = 45
 
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
@@ -85,6 +88,39 @@ class Settings(BaseSettings):
     # How long an invite link works (days). 30 decided by Mayank 25.11.2026: people may open it
     # late; the PM / admin can always send a new link (the old one then stops working).
     invite_valid_days: int = 30
+
+    # AI-written "Other" reports (app/core/ai.py). "off" = not set up: generating one from a prompt
+    # answers 503 AI_NOT_CONFIGURED and everything else works as before. "openai" = the OpenAI
+    # format (OpenAI or Azure OpenAI), "anthropic" = the Anthropic format.
+    ai_provider: Literal["off", "openai", "anthropic"] = "off"
+    # The provider's key. Goes into the server's env file only, never into git.
+    ai_api_key: str = ""
+    # Model (Azure OpenAI: deployment) name. No default on purpose: someone has to choose it.
+    ai_model: str = ""
+    # Empty = the provider's public address. Azure: https://<resource>.openai.azure.com/openai/v1
+    ai_base_url: str = ""
+    # Whole call. Below the 60 s after which nginx gives up on the API.
+    ai_timeout_seconds: float = Field(default=50, gt=0, le=300)
+    # Longest answer, including the model's own reasoning where it has any.
+    ai_max_output_tokens: int = Field(default=8000, ge=500, le=64_000)
+    # Project data sent with one request, in characters (about 4 per token).
+    ai_max_context_chars: int = Field(default=40_000, ge=5_000, le=400_000)
+    # Paid calls one person can start per hour, and calls running at the same time (both per worker
+    # process, like the sign-in limit); 0 turns a limit off.
+    ai_reports_per_hour: int = Field(default=10, ge=0)
+    ai_max_concurrent: int = Field(default=3, ge=0)
+
+    @property
+    def ai_configured(self) -> bool:
+        return self.ai_provider != "off"
+
+    @property
+    def ai_url(self) -> str:
+        public = {
+            "openai": "https://api.openai.com/v1",
+            "anthropic": "https://api.anthropic.com/v1",
+        }
+        return (self.ai_base_url.strip() or public.get(self.ai_provider, "")).rstrip("/")
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -189,6 +225,19 @@ class Settings(BaseSettings):
             problems.append("MAIL_TENANT_ID (or ENTRA_TENANT_ID)")
         if problems:
             raise ValueError("MAIL_MODE=graph needs these set: " + ", ".join(problems))
+        return self
+
+    @model_validator(mode="after")
+    def _require_ai_settings(self) -> Self:
+        if not self.ai_configured:
+            return self
+        problems = [n.upper() for n in ("ai_api_key", "ai_model") if not getattr(self, n).strip()]
+        if not self.ai_url.startswith("https://"):
+            problems.append("AI_BASE_URL (must start with https://)")
+        if problems:
+            raise ValueError(
+                f"AI_PROVIDER={self.ai_provider} needs these set: " + ", ".join(problems)
+            )
         return self
 
 

@@ -38,6 +38,7 @@ import { AmProjectsPage } from '@/features/accountManager/AmProjectsPage';
 import { AmProjectLayout } from '@/features/accountManager/AmProjectLayout';
 import { ManagerOverviewPage } from '@/features/manager/ManagerOverviewPage';
 import { AmOverviewPage } from '@/features/accountManager/AmOverviewPage';
+import { AmOfferPage } from '@/features/accountManager/AmOfferPage';
 import { AmReportsPage } from '@/features/accountManager/AmReportsPage';
 import { AmNotificationsPage, AmPreferencesPage, AmProfilePage, AmSecurityPage } from '@/features/accountManager/AmSettingsPages';
 import { PmNotificationsPage, PmPreferencesPage, PmProfilePage, PmSecurityPage } from '@/features/profile/PmAccountPages';
@@ -47,6 +48,7 @@ import { AdminOrganisationsPage } from '@/features/admin/AdminOrganisationsPage'
 import { AdminOrganisationFormPage } from '@/features/admin/AdminOrganisationFormPage';
 import { AdminAccessPage, AdminPersonAccessPage } from '@/features/admin/AdminAccessPages';
 import { AdminSettingsPage } from '@/features/admin/AdminSettingsPages';
+import { DataCenterPage } from '@/features/dataCenter/DataCenterPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { PortfolioHealthPage } from '@/features/portfolioHealth/PortfolioHealthPage';
 import { PreProjectDetailPage, PreProjectsPage, ProjectOfferPage } from '@/features/preProjects/PreProjectsPages';
@@ -120,6 +122,7 @@ export const router = createBrowserRouter([
                   { path: 'milestones', element: <ClientMilestonesPage /> },
                   { path: 'reports', element: <ClientReportsPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
+                  { path: 'data-management-center', element: <DataCenterPage /> },
                   { path: 'change-requests', element: <ClientChangeRequestsPage /> },
                   { path: 'contacts', element: <ClientContactsPage /> },
                 ],
@@ -158,7 +161,8 @@ export const router = createBrowserRouter([
                   { path: 'backlog', element: <AmBacklogPage /> },
                   { path: 'change-requests', element: <Navigate to={paths.amAllChangeRequests} replace /> },
                   { path: 'reports', element: <AmReportsPage /> },
-                  { path: 'offer', element: <ProjectOfferPage /> },
+                  { path: 'data-management-center', element: <DataCenterPage /> },
+                  { path: 'offer', element: <AmOfferPage /> },
                   { path: 'reports/:reportId', element: <ClientReportPage /> },
                   { path: 'stakeholders', element: <StakeholdersPage /> },
                 ],
@@ -203,6 +207,7 @@ export const router = createBrowserRouter([
                   },
                   { path: 'offer', element: <ProjectOfferPage /> },
                   { path: 'change-requests', element: <Navigate to={paths.managerAllChangeRequests} replace /> },
+                  { path: 'data-management-center', element: <DataCenterPage /> },
                   { path: 'stakeholders', element: <ManagerStakeholdersPage /> },
                 ],
               },
@@ -314,6 +319,7 @@ export const router = createBrowserRouter([
                   { path: 'reports', element: <ProjectReportsPage /> },
                   { path: 'offer', element: <ProjectOfferPage /> },
                   { path: 'reports/:reportId', element: <ProjectReportPage /> },
+                  { path: 'data-management-center', element: <DataCenterPage /> },
                   { path: 'settings', element: <ProjectSettingsPage /> },
                   { path: 'settings/people', element: <ProjectPeoplePage /> },
                   { path: 'settings/people/:userId', element: <ProjectMemberPage /> },

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.change_requests.models import ChangeRequest, ChangeRequestStatus
+from app.change_requests.models import OPEN_STATUSES, ChangeRequest
 from app.manager.service import _open_milestones
 from app.milestones.schemas import MilestoneState
 from app.requirements.models import Requirement, RequirementStatus
@@ -66,9 +66,7 @@ async def next_actions(
             select(ChangeRequest)
             .where(
                 ChangeRequest.project_id.in_(cr_projects),
-                ChangeRequest.status.in_(
-                    [ChangeRequestStatus.PENDING.value, ChangeRequestStatus.IN_REVIEW.value]
-                ),
+                ChangeRequest.status.in_(OPEN_STATUSES),
             )
             .order_by(ChangeRequest.created_at)
         )

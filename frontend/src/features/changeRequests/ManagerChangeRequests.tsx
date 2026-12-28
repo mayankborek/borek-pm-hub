@@ -1,22 +1,26 @@
 import { useParams } from 'react-router-dom';
 import { paths } from '@/app/routes';
-import { ChangeRequestsView } from './ProjectChangeRequestsPage';
+import { ErrorState, LoadingState } from '@/shared/ui/States';
+import { useProject } from '@/features/projects/projectsApi';
 import { ChangeRequestView } from './ProjectChangeRequestPage';
 
-/** Manager › project › Change requests: the same queue the Project Manager works from. */
-export function ManagerChangeRequestsPage() {
+/** A request on its own page, outside the project's tabs, so the project's type is read here. */
+function StandaloneRequest({ listPath, canAssess = false }: { listPath: string; canAssess?: boolean }) {
   const { projectId = '' } = useParams();
-  return <ChangeRequestsView projectId={projectId} requestPath={paths.managerChangeRequest} />;
+  const project = useProject(projectId);
+  if (project.isError) return <ErrorState title="We couldn’t load the change request" onRetry={() => void project.refetch()} />;
+  if (!project.data) return <LoadingState title="Loading change request" />;
+  return (
+    <ChangeRequestView projectId={projectId} listPath={listPath} clientProject={project.data.type === 'external'} canDecide={false} canAssess={canAssess} standalone />
+  );
 }
 
+/** Manager › one change request: read and comment only, also when they lead the project. */
 export function ManagerChangeRequestPage() {
-  const { projectId = '' } = useParams();
-  // Read and comment only, like the Account Manager: assessing and deciding stay with the project lead.
-  return <ChangeRequestView projectId={projectId} listPath={paths.managerAllChangeRequests} canDecide={false} standalone />;
+  return <StandaloneRequest listPath={paths.managerAllChangeRequests} />;
 }
 
-/** Account Manager › one change request (FE-61): read it and talk to the client; assessing and deciding stay with the PM. */
+/** Account Manager › one change request: they review, assess and send it on their clients' projects, and only read internal ones. */
 export function AmChangeRequestPage() {
-  const { projectId = '' } = useParams();
-  return <ChangeRequestView projectId={projectId} listPath={paths.amAllChangeRequests} canDecide={false} standalone />;
+  return <StandaloneRequest listPath={paths.amAllChangeRequests} canAssess />;
 }

@@ -473,22 +473,6 @@ async def client_requirement(
     return found
 
 
-async def awaiting_answer_count(session: AsyncSession, project_ids: list[uuid.UUID]) -> int:
-    """Requirements whose current version waits for the client ("Awaiting your input")."""
-    if not project_ids:
-        return 0
-    return (
-        await session.scalar(
-            select(func.count(Requirement.id)).where(
-                Requirement.project_id.in_(project_ids),
-                Requirement.archived_at.is_(None),
-                Requirement.status == RequirementStatus.AWAITING_ACCEPTANCE.value,
-            )
-        )
-        or 0
-    )
-
-
 def _client_state(
     v: RequirementVersion, newest: RequirementVersion
 ) -> Literal["awaiting_answer", "answered", "superseded"]:
@@ -500,6 +484,7 @@ def _client_state(
 async def awaiting_answer_by_project(
     session: AsyncSession, project_ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, int]:
+    """Requirements whose current version waits for the client ("Awaiting your input")."""
     if not project_ids:
         return {}
     rows = await session.execute(

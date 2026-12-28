@@ -11,12 +11,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.audit.service import record_audit
-from app.change_requests.models import ChangeRequest, ChangeRequestStatus
+from app.change_requests.models import OPEN_STATUSES, ChangeRequest, ChangeRequestStatus
 from app.common.enums import StatusCategory
 from app.core.errors import AppError
 from app.milestones.models import Milestone, ProjectPhase
@@ -120,36 +120,33 @@ class DateChange:
 
 
 async def _date_changes(
-    session: AsyncSession, milestones: list[Milestone]
+    session: AsyncSession, milestones: list[Milestone], *, for_client: bool
 ) -> dict[uuid.UUID, DateChange]:
-    """Per milestone: the newest open (pending or in review) request for a new date; else the
-    newest approved one."""
+    """Per milestone: the newest open (not decided) request for a new date; else the
+    newest approved one. `for_client`: never the date of an assessment not sent to them yet."""
     ids = [m.id for m in milestones]
     if not ids:
         return {}
     rows = await session.scalars(
         select(ChangeRequest)
         .where(
-            ChangeRequest.milestone_id.in_(ids),
-            ChangeRequest.requested_date.is_not(None),
-            ChangeRequest.status.in_(
-                [
-                    ChangeRequestStatus.PENDING.value,
-                    ChangeRequestStatus.IN_REVIEW.value,
-                    ChangeRequestStatus.APPROVED.value,
-                ]
-            ),
+            or_(ChangeRequest.milestone_id.in_(ids), ChangeRequest.client_milestone_id.in_(ids)),
+            ChangeRequest.status.in_([*OPEN_STATUSES, ChangeRequestStatus.APPROVED.value]),
         )
         .order_by(ChangeRequest.created_at)
     )
     found: dict[uuid.UUID, DateChange] = {}
     for cr in rows:  # oldest first, so newer ones replace older ones
-        assert cr.milestone_id is not None
-        current = found.get(cr.milestone_id)
+        milestone_id, new_date = (
+            cr.dates_for_client if for_client else (cr.milestone_id, cr.requested_date)
+        )
+        if milestone_id is None or new_date is None:
+            continue
+        current = found.get(milestone_id)
         if cr.status != ChangeRequestStatus.APPROVED.value:  # still open
-            found[cr.milestone_id] = DateChange(cr.requested_date, cr.code)
+            found[milestone_id] = DateChange(new_date, cr.code)
         elif current is None or current.requested_date is None:
-            found[cr.milestone_id] = DateChange(None, cr.code)
+            found[milestone_id] = DateChange(None, cr.code)
     return found
 
 
@@ -175,7 +172,9 @@ def milestone_progress(milestone: Milestone, counts: TaskCounts) -> int | None:
     return round(100 * counts.done / counts.total) if counts.total else None
 
 
-async def milestones_out(session: AsyncSession, milestones: list[Milestone]) -> list[MilestoneOut]:
+async def milestones_out(
+    session: AsyncSession, milestones: list[Milestone], *, for_client: bool = False
+) -> list[MilestoneOut]:
     """State and progress follow the dates, the "done" mark and the linked tasks. The client's
     roadmap uses this too (CR 9): the same numbers as the PM sees, without the tasks themselves."""
     counts = await _task_counts(session, [m.id for m in milestones])
@@ -195,7 +194,7 @@ async def milestones_out(session: AsyncSession, milestones: list[Milestone]) -> 
         {m.owner_id for m in milestones if m.owner_id}
         | {m.completed_by for m in milestones if m.completed_by},
     )
-    changes = await _date_changes(session, milestones)
+    changes = await _date_changes(session, milestones, for_client=for_client)
     on = today()
     out = []
     for m in milestones:
@@ -326,9 +325,13 @@ class Roadmap:
     milestones: list[MilestoneOut]  # all, by due date
 
 
-async def build_roadmap(session: AsyncSession, project_id: uuid.UUID) -> Roadmap:
+async def build_roadmap(
+    session: AsyncSession, project_id: uuid.UUID, *, for_client: bool = False
+) -> Roadmap:
     phases = await active_phases(session, project_id)
-    milestones = await milestones_out(session, await active_milestones(session, [project_id]))
+    milestones = await milestones_out(
+        session, await active_milestones(session, [project_id]), for_client=for_client
+    )
     active_ids = {p.id for p in phases}
     by_phase: dict[uuid.UUID, list[MilestoneOut]] = defaultdict(list)
     unphased = []

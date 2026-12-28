@@ -56,7 +56,7 @@ function ProjectSwitcher({ current, projects }: { current: ClientProject; projec
   );
 }
 
-/** Project title and the Overview / Milestones / Reports / Change Requests / Contacts tabs. */
+/** Project title and the Overview / Milestones / Reports / Data Management Center / Change Requests / Contacts tabs. */
 export function ClientProjectLayout() {
   const pp = usePortalPaths();
   const role = useAuth().user?.role;
@@ -95,6 +95,7 @@ export function ClientProjectLayout() {
         // Account Managers and Managers read milestones on Project Health
         ...(isManager ? [] : ([[pp.milestones(project.id), 'Milestones']] as Tab[])),
         [pp.reports(project.id), 'Reports'],
+        ...(project.internal ? [] : ([[pp.dataCenter(project.id), 'Data Management Center']] as Tab[])),
         // The offer of the project: the Manager views and uploads it (client users never see this tab)
         ...(isManager ? ([[paths.managerOffer(project.id), 'Project Offer']] as Tab[]) : []),
         // Managers use the Change Requests page on the sidebar instead of a per-project tab

@@ -20,8 +20,15 @@ export interface StaffCr {
   reason: string | null;
   milestone: { id: string; code: string; name: string; due_date: string } | null;
   requested_date: string | null;
+  /** Client projects: the milestone and date asked for, before the assessment (null = none, or not recorded). */
+  client_milestone: StaffCr['milestone'];
+  client_requested_date: string | null;
+  /** Client projects: the milestone's date when the assessment was sent. */
+  assessed_due_date: string | null;
   status: CrStatus;
   review_started_at: string | null;
+  /** Client projects: when the assessment was sent to the client. */
+  sent_to_client_at: string | null;
   impact_schedule_value: number | null;
   impact_schedule_unit: ImpactUnit | null;
   impact_effort_value: number | null;
@@ -75,7 +82,7 @@ export interface PortfolioCrList {
   page_size: number;
   /** Per status plus `total`, over everything you can see (the filters do not apply). */
   counts: Record<string, number>;
-  /** Pending + in review, unfiltered. */
+  /** Not decided yet (pending, in review, waiting for the client), unfiltered. */
   waiting: number;
 }
 
@@ -151,9 +158,16 @@ export const useStaffAttachments = (projectId: string, requestId: string) =>
   });
 
 /** A 409 means someone else changed the request meanwhile: refresh either way. */
-function useAction<T>(projectId: string, run: (v: T) => Promise<unknown>) {
+function useAction<T, R = unknown>(projectId: string, run: (v: T) => Promise<R>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: run, onSettled: () => qc.invalidateQueries({ queryKey: key(projectId) }) });
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => {
+      // The counts on the lists and dashboards too; they are only read again where they are on screen.
+      for (const other of [['client-portal'], ['portfolio-health'], ['projects', 'roadmap', projectId], ['projects', 'health-report', projectId]]) void qc.invalidateQueries({ queryKey: other });
+      return qc.invalidateQueries({ queryKey: ['staff-cr'] });
+    },
+  });
 }
 
 export const useStartReview = (projectId: string, cr: StaffCr) =>
@@ -165,6 +179,37 @@ export const useSaveImpact = (projectId: string, cr: StaffCr) =>
   useAction<ImpactDraft>(projectId, (impact) =>
     api(`${base(projectId)}/${cr.id}`, { method: 'PATCH', body: JSON.stringify({ version: cr.version, ...impact }) }),
   );
+
+/** The Account Manager's assessment of a request on a client project. */
+export interface AssessmentDraft extends ImpactDraft {
+  milestone_id: string | null;
+  size: CrSize | null;
+}
+
+/** `version` is the one the form was filled from, so a change made meanwhile is never overwritten. */
+export const useSaveAssessment = (projectId: string, requestId: string) =>
+  useAction<AssessmentDraft & { version: number }, StaffCr>(projectId, (body) =>
+    api<StaffCr>(`${base(projectId)}/${requestId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  );
+
+/** POST /projects/{id}/change-requests/{request_id}/send-to-client: the assessment is read-only from then on. */
+export const useSendToClient = (projectId: string, requestId: string) =>
+  useAction<number, StaffCr>(projectId, (version) =>
+    api<StaffCr>(`${base(projectId)}/${requestId}/send-to-client`, { method: 'POST', body: JSON.stringify({ version }) }),
+  );
+
+export interface AssessedMilestone {
+  id: string;
+  code: string;
+  name: string;
+  due_date: string;
+  done: boolean;
+  client_visible: boolean;
+}
+
+/** The project's milestones, for the assessment. */
+export const useProjectMilestones = (projectId: string) =>
+  useQuery({ queryKey: key(projectId, 'milestones'), queryFn: () => api<AssessedMilestone[]>(`/projects/${projectId}/milestones`) });
 
 export const useDecide = (projectId: string, cr: StaffCr) =>
   useAction<{ decision: 'approved' | 'declined'; note?: string }>(projectId, (d) =>

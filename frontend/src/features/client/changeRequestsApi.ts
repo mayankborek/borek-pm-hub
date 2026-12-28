@@ -3,7 +3,9 @@ import { api, ApiError, applyAuth } from '@/shared/api/client';
 import { env } from '@/shared/config/env';
 
 /** What the client portal API returns for a change request: no effort hours, no internal people. */
-export type CrStatus = 'pending' | 'in_review' | 'approved' | 'declined';
+export type CrStatus = 'pending' | 'in_review' | 'waiting_for_client' | 'approved' | 'declined';
+/** Not decided yet. */
+export const isOpenCr = (status: CrStatus) => status === 'pending' || status === 'in_review' || status === 'waiting_for_client';
 
 export interface CrItem {
   id: string;
@@ -13,8 +15,15 @@ export interface CrItem {
   description: string;
   reason: string | null;
   milestone: { code: string; name: string } | null;
+  /** The date asked for; once the assessment is sent, the new date it proposes. */
   requested_date: string | null;
+  /** The date asked for before the assessment, if it was recorded. */
+  client_requested_date: string | null;
+  /** The milestone's date when the assessment was sent. */
+  assessed_due_date: string | null;
   review_started_at: string | null;
+  /** When the assessment was sent for approval; the impact fields are null until then. */
+  sent_to_client_at: string | null;
   impact_schedule_value: number | null;
   impact_schedule_unit: 'hours' | 'days' | 'weeks' | null;
   impact_scope: string | null;
@@ -22,6 +31,8 @@ export interface CrItem {
   decided_at: string | null;
   submitted_by: string;
   submitted_at: string;
+  /** Sent with the decision: it names what was reviewed. */
+  version: number;
 }
 
 export interface CrList {
@@ -140,6 +151,22 @@ export function useSubmitChangeRequest(projectId: string | undefined) {
       void qc.invalidateQueries({ queryKey: key(projectId) });
       void qc.invalidateQueries({ queryKey: ['client-portal'] });
     },
+  });
+}
+
+/** POST /client/projects/{id}/change-requests/{request_id}/decision: approves or declines the assessment that was read (`version`). */
+export function useDecideRequest(projectId: string, requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (d: { version: number; decision: 'approved' | 'declined'; note?: string }) =>
+      api<CrItem>(`${base(projectId)}/change-requests/${requestId}/decision`, { method: 'POST', body: JSON.stringify(d) }),
+    // Also after a refusal: someone else may have decided, or the milestone moved.
+    onSettled: () =>
+      Promise.all(
+        [key(projectId), ['client-portal'], ['client', 'roadmap', projectId], ['client-notifications']].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
 

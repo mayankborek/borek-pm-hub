@@ -269,6 +269,7 @@ def _default(person: User, project: Project, access: ProjectAccess, action: str)
         is_member=access.is_member,
         is_project_lead=access.is_project_lead,
         is_account_manager=access.is_account_manager,
+        is_client_project=access.is_client_project,
     )
     return can(person, Action(action), plain)
 

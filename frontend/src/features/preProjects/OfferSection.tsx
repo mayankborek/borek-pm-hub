@@ -203,6 +203,8 @@ export function OfferPanel({ state, loading, error, refetch, clientName, recordI
   if (loading || !state) return <LoadingState title="Loading offer" />;
   const offer = state.offer;
   const canEdit = state.can_edit && (offer ? offer.can_edit : true);
+  // Viewers read the plan found in an uploaded file; editors review it when they create the project.
+  const plan = offer?.form ?? (state.can_edit ? null : offer?.extraction);
 
   const pick = (files: FileList | null) => {
     const chosen = files?.[0];
@@ -224,6 +226,7 @@ export function OfferPanel({ state, loading, error, refetch, clientName, recordI
         <h3>{t('Project Offer')}</h3>
         {offer && <OfferStatusBadge status={offer.status} />}
       </header>
+      {!offer && !recordId && <p className="pp-missing" role="note"><span aria-hidden="true">⚠</span> <b>{t('Project Offer missing')}</b></p>}
       {!offer && <p className="pp-muted">{t('There is no offer yet.')}</p>}
       {offer && offer.status === 'accepted' && <p className="pp-muted">{t('The offer is accepted. It cannot change: it is the basis of the project.')}</p>}
       {canEdit && (
@@ -241,15 +244,16 @@ export function OfferPanel({ state, loading, error, refetch, clientName, recordI
           <button type="button" className="btn" onClick={() => setCreating(true)}>{t('Create project from offer')}</button>
         </div>
       )}
-      {offer?.form && (
+      {plan && (
         <dl className="pp-dl">
-          <div><dt>{t('Summary')}</dt><dd>{offer.form.summary ?? '-'}</dd></div>
-          <div><dt>{t('Scope')}</dt><dd>{offer.form.scope ?? '-'}</dd></div>
-          <div><dt>{t('Phases')}</dt><dd>{offer.form.phases.length ? offer.form.phases.map((p) => `${p.name} (${day(p.start_date)} – ${day(p.end_date)})`).join(' · ') : '-'}</dd></div>
-          <div><dt>{t('Milestones')}</dt><dd>{offer.form.milestones.length ? offer.form.milestones.map((m) => `${m.title} (${day(m.due_date)})`).join(' · ') : '-'}</dd></div>
+          {offer?.form && <div><dt>{t('Summary')}</dt><dd>{offer.form.summary ?? '-'}</dd></div>}
+          {offer?.form && <div><dt>{t('Scope')}</dt><dd>{offer.form.scope ?? '-'}</dd></div>}
+          <div><dt>{t('Phases')}</dt><dd>{plan.phases.length ? plan.phases.map((p) => `${p.name} (${day(p.start_date)} – ${day(p.end_date)})`).join(' · ') : '-'}</dd></div>
+          <div><dt>{t('Milestones')}</dt><dd>{plan.milestones.length ? plan.milestones.map((m) => `${m.title} (${day(m.due_date)})`).join(' · ') : '-'}</dd></div>
         </dl>
       )}
-      {offer && !offer.form && offer.extraction && (
+      {plan && !offer?.form && <p className="pp-muted">{t('Phases and milestones were read automatically from the uploaded file.')}</p>}
+      {offer && !plan && offer.extraction && (
         <p className="pp-muted">{t('Found in the file: {p} phases, {m} milestones. You review them before the project is created.', { p: offer.extraction.phases.length, m: offer.extraction.milestones.length })}</p>
       )}
       {offer && offer.versions.length > 0 && <VersionList offer={offer} />}

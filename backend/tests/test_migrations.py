@@ -543,3 +543,108 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
     assert before == after == rolled_back
     assert new_values[0] == [(13, 1, admin)]  # seeded for the administrator, not the oldest user
     assert new_values[1] == [("{}",)]  # an old report was not narrowed
+
+
+def test_0050_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> None:
+    """Every request that exists at 0049 is identical afterwards (no status, date or milestone
+    changes). Rolling back puts requests waiting for the client into review again."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE change_requests, milestones, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    stone = "00000000-0000-4000-8000-0000000000c1"
+    old = (
+        "SELECT (to_jsonb(x) - 'sent_to_client_at' - 'assessed_due_date' "
+        "- 'client_milestone_id' - 'client_requested_date')::text "
+        "FROM change_requests x ORDER BY code"
+    )
+    dates = "SELECT due_date::text, original_due_date::text FROM milestones"
+    command.downgrade(config, "0049")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO milestones (id, project_id, code, name, due_date, original_due_date, "
+                f"created_by) VALUES ('{stone}', '{project}', 'M-01', 'a', '2026-12-20', "
+                f"'2026-12-01', '{pm}')",
+                "INSERT INTO change_requests (project_id, code, title, description, status, "
+                "milestone_id, requested_date, review_started_at, decided_at, submitted_by) "
+                f"SELECT '{project}', c, 't', 'd', s, '{stone}', '2026-12-20'::date, r, d, "
+                f"'{pm}'::uuid FROM (VALUES ('CR-01', 'pending', NULL::timestamptz, "
+                "NULL::timestamptz), ('CR-02', 'in_review', now(), NULL), "
+                "('CR-03', 'approved', now(), now()), ('CR-04', 'declined', now(), now())) "
+                "AS v(c, s, r, d)",
+            )
+        )
+        before = asyncio.run(_run(test_db_url, old, dates))
+        command.upgrade(config, "head")
+        after = asyncio.run(_run(test_db_url, old, dates))
+        asyncio.run(
+            _run(
+                test_db_url,
+                "UPDATE change_requests SET status = 'waiting_for_client', "
+                "sent_to_client_at = now() WHERE code = 'CR-02'",
+            )
+        )
+        command.downgrade(config, "0049")
+        rolled_back = asyncio.run(
+            _run(test_db_url, "SELECT code, status FROM change_requests ORDER BY code", dates)
+        )
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert before == after
+    assert rolled_back[0] == [
+        ("CR-01", "pending"),
+        ("CR-02", "in_review"),
+        ("CR-03", "approved"),
+        ("CR-04", "declined"),
+    ]
+    assert rolled_back[1] == before[1]
+
+
+def test_0051_leaves_what_the_client_asked_for_empty_on_old_requests(test_db_url: str) -> None:
+    """The date may have been replaced by an assessment already, so nothing is guessed."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE change_requests, milestones, projects, users CASCADE"
+    pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
+    stone = "00000000-0000-4000-8000-0000000000c1"
+    kept = "SELECT milestone_id::text, requested_date::text, version FROM change_requests"
+    command.downgrade(config, "0050")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                "INSERT INTO milestones (id, project_id, code, name, due_date, created_by) "
+                f"VALUES ('{stone}', '{project}', 'M-01', 'a', '2026-12-20', '{pm}')",
+                "INSERT INTO change_requests (project_id, code, title, description, status, "
+                "milestone_id, requested_date, review_started_at, submitted_by) VALUES "
+                f"('{project}', 'CR-01', 't', 'd', 'in_review', '{stone}', '2027-01-20', now(), "
+                f"'{pm}')",
+            )
+        )
+        before = asyncio.run(_run(test_db_url, kept))
+        command.upgrade(config, "head")
+        after = asyncio.run(
+            _run(
+                test_db_url,
+                kept,
+                "SELECT client_milestone_id, client_requested_date FROM change_requests",
+            )
+        )
+        command.downgrade(config, "0050")
+        rolled_back = asyncio.run(_run(test_db_url, kept))
+    finally:
+        command.upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert before[0] == after[0] == rolled_back[0]
+    assert after[1] == [(None, None)]

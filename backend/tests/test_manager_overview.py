@@ -180,7 +180,7 @@ async def test_dashboard_kpis_upcoming_and_updates(client: httpx.AsyncClient, wo
     )
     await ok(
         client,
-        world.pm,
+        world.am,
         "POST",
         f"/projects/{world.web.id}/change-requests/{raised['id']}/start-review",
         {"version": 1},

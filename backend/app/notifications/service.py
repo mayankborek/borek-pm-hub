@@ -12,9 +12,10 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.access_policy.models import ProjectPermissionSetting
 from app.auth.permissions import (
     client_condition,
     is_account_manager,
@@ -35,7 +36,7 @@ from app.notifications.schemas import (
     SettingOut,
 )
 from app.organisations.models import OrganisationAccountManager
-from app.projects.membership import visible_project_ids
+from app.projects.membership import overview_project_ids, visible_project_ids
 from app.projects.models import Project, ProjectMember
 from app.users.models import User
 
@@ -54,6 +55,7 @@ STAFF_SETTINGS = (
     "reports",
     "milestones",  # project leads and Managers: milestones moved, reached, running late
     "projects",  # I was added to a project
+    "data_center",  # new documents and messages on client projects
 )
 # Managers also hear when a lead PM asks management for something (attention items, BE-04).
 # Managers and the client's Account Managers hear when a lead PM raises a blocker on the status
@@ -64,7 +66,7 @@ ACCOUNT_MANAGER_SETTINGS = (*STAFF_SETTINGS, "project_blockers")
 # requirements they own (Mayank 25.11.2026). Change requests, reports, milestones and blocked
 # alerts never reach them.
 DEVELOPER_SETTINGS = ("tasks_assigned", "tasks_reported", "mentions", "requirements", "projects")
-CLIENT_SETTINGS = ("change_requests", "requirements", "reports", "milestones")
+CLIENT_SETTINGS = ("change_requests", "requirements", "reports", "milestones", "data_center")
 
 
 def settings_for(user: User) -> tuple[str, ...]:
@@ -206,7 +208,27 @@ def _visible(user: User) -> ColumnElement[bool]:
         projects = select(Project.id).where(Project.archived_at.is_(None))
     else:
         projects = visible_project_ids(user)
-    return or_(no_project, Notification.project_id.in_(projects))
+    return or_(
+        no_project, and_(Notification.project_id.in_(projects), _data_center_still_open(user))
+    )
+
+
+def _data_center_still_open(user: User) -> ColumnElement[bool]:
+    """Data Management Center notifications carry file names and message text, so staff who lost
+    access after they were sent (no longer the lead, project view switched off) stop seeing them.
+    `overview_project_ids`: led projects, own clients' projects, or all for a Manager."""
+    if is_client(user):
+        return true()
+    switched_off = select(ProjectPermissionSetting.project_id).where(
+        ProjectPermissionSetting.user_id == user.id,
+        ProjectPermissionSetting.permission == "view_project",
+        ProjectPermissionSetting.enabled.is_(False),
+    )
+    reachable: ColumnElement[bool] = Notification.project_id.not_in(switched_off)
+    scope = overview_project_ids(user)
+    if scope is not None:
+        reachable = and_(reachable, Notification.project_id.in_(scope))
+    return or_(Notification.setting != "data_center", reachable)
 
 
 def _mine(user: User) -> list[ColumnElement[bool]]:

@@ -35,6 +35,15 @@ GLOBAL_ROLE_LABELS = {
 }
 
 
+class DataCenterRole(StrEnum):
+    """The global roles that use the Data Management Center (never Developers)."""
+
+    CLIENT = GlobalRole.CLIENT.value
+    PM = GlobalRole.PM.value
+    ACCOUNT_MANAGER = GlobalRole.ACCOUNT_MANAGER.value
+    MANAGER = GlobalRole.MANAGER.value
+
+
 class OrganisationType(StrEnum):
     INTERNAL = "internal"
     CLIENT = "client"

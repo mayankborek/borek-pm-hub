@@ -3,6 +3,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { usePortalPaths } from './portalPaths';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { dayMonth, longDate, paddedDate, pct } from './format';
+import { paths } from '@/app/routes';
 import { nextMilestone, useClientPortal } from './clientPortalApi';
 import { HEALTH_LABEL } from './labels';
 import { Icon } from './icons';
@@ -27,6 +28,13 @@ export function ClientHomePage() {
     .sort((a, b) => a.m.dueDate.localeCompare(b.m.dueDate) || a.p.name.localeCompare(b.p.name));
   const soon = upcoming.filter(({ m }) => m.dueDate <= addDays(today, WINDOW_DAYS));
   const awaiting = projects.reduce((n, p) => n + p.clientActions, 0);
+  // What the number is made of: change requests to approve, and per project the requirements to answer.
+  const approvals = projects.flatMap((p) => p.changeRequests.filter((c) => c.status === 'waiting_for_client').map((c) => ({ p, c })));
+  const answers = projects
+    .map((p) => ({ p, n: p.clientActions - approvals.filter((a) => a.p.id === p.id).length }))
+    .filter(({ n }) => n > 0);
+  // One thing to do opens it, more than one goes to the list below.
+  const awaitingTo = approvals.length === 1 && !answers.length ? paths.clientChangeRequest(approvals[0].p.id, approvals[0].c.id) : undefined;
   const reports = projects.flatMap((p) => p.reports.map((r) => ({ p, r })));
   const latest = [...reports].sort((a, b) => b.r.publishedAt.localeCompare(a.r.publishedAt))[0];
 
@@ -48,7 +56,15 @@ export function ClientHomePage() {
           <div className="cx-l">{t('Awaiting your input')}</div>
           <Icon name="layers" className="cx-ico cx-stat-ico cx-blue" strokeWidth={1.5} />
           <div className="cx-n">{awaiting}</div>
-          <div className="cx-s">{awaiting ? t('{n} items need your input', { n: awaiting }) : t('No input needed from you')}</div>
+          <div className="cx-s">
+            {!awaiting ? (
+              t('No input needed from you')
+            ) : awaitingTo ? (
+              <Link to={awaitingTo}>{t('1 item needs your input')}</Link>
+            ) : (
+              <a href="#cx-awaiting">{awaiting === 1 ? t('1 item needs your input') : t('{n} items need your input', { n: awaiting })}</a>
+            )}
+          </div>
         </div>
         <div className="cx-card cx-stat">
           <div className="cx-l">{t('Upcoming milestones')}</div>
@@ -63,6 +79,28 @@ export function ClientHomePage() {
           <div className="cx-s">{t('Published reports available')}</div>
         </div>
       </section>
+
+      {awaiting > 0 && (
+        <section className="cx-card cx-lcard cx-awaiting" id="cx-awaiting" aria-labelledby="cx-awaiting-h">
+          <div className="cx-hd"><h3 id="cx-awaiting-h">{t('Awaiting your input')}</h3></div>
+          {approvals.map(({ p, c }) => (
+            <div className="cx-ms" key={c.id}>
+              <div>
+                <div className="cx-t"><Link to={paths.clientChangeRequest(p.id, c.id)}>{c.ref} · {c.title}</Link></div>
+                <div className="cx-s">{t('Your approval is needed')} · {p.name}</div>
+              </div>
+            </div>
+          ))}
+          {answers.map(({ p, n }) => (
+            <div className="cx-ms" key={p.id}>
+              <div>
+                <div className="cx-t"><Link to={pp.project(p.id)}>{n === 1 ? t('1 requirement to answer') : t('{n} requirements to answer', { n })}</Link></div>
+                <div className="cx-s">{p.name}</div>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="cx-card cx-latest" aria-labelledby="cx-latest-h">
         <h2 id="cx-latest-h">{t('Latest report')}</h2>

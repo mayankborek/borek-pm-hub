@@ -1,204 +1,107 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
-import { useAuth } from '@/features/auth/AuthContext';
 import { addDaysIso, daysOverdue, todayIso } from '@/features/projects/projectUi';
 import { fmtDate } from '@/features/developer/devUi';
 import { PRIORITY_LABEL } from '@/features/accountManager/amWork';
+import { Icon } from '@/features/client/icons';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
-import '@/features/developer/developer.css';
-import { useMyDashboard, useMyTasks, type MyDashboard } from './myWorkApi';
+import { useMyTasks } from './myWorkApi';
 import type { Task } from './tasksApi';
+import './myWork.css';
 
-const FOCUS_SIZE = 4;
-const ATTENTION_SIZE = 6;
+type View = 'open' | 'blocked' | 'done' | 'all';
+const PAGE_SIZE = 20;
+const PRIORITY_ORDER = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
+const isOpen = (task: Task) => task.status.category !== 'done';
+const byDue = (a: Task, b: Task) => (a.due_date ?? '9999-12-31').localeCompare(b.due_date ?? '9999-12-31') || PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || a.key.localeCompare(b.key);
 
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-};
-
-const isOpen = (x: Task) => x.status.category !== 'done';
-const isOverdue = (x: Task, today: string) => isOpen(x) && !!x.due_date && x.due_date < today;
-const isHot = (x: Task) => x.priority === 'highest' || x.priority === 'high';
-
-/** Soonest due first; tasks without a due date go last. */
-const byDue = (a: Task, b: Task) => (a.due_date ?? '9999-12-31').localeCompare(b.due_date ?? '9999-12-31');
-
-const Open = () => (
-  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M2.5 9.5l7-7M3.5 2.5h6v6" />
-  </svg>
-);
-
-const STAT_ICONS = {
-  folder: <path d="M1.5 3.5A1.5 1.5 0 0 1 3 2h2.7l1.6 2.4H13A1.5 1.5 0 0 1 14.5 6v6A1.5 1.5 0 0 1 13 13.5H3A1.5 1.5 0 0 1 1.5 12z" />,
-  layers: <path d="M1.5 8 8 11.7 14.5 8M1.5 11 8 14.7 14.5 11M8 1.5 14.5 5.2 8 8.9 1.5 5.2z" />,
-  calendar: <path d="M5.5 1.5v3M10.5 1.5v3M2 6.5h12M3.5 3h9A1.5 1.5 0 0 1 14 4.5v8a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-8A1.5 1.5 0 0 1 3.5 3zM5 10h1.5M9.5 10H11" />,
-  clock: <path d="M8 4.5V8l2.2 1.5M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z" />,
-};
-
-/** Developer landing page (borek-flow-my-work): four summary cards, My Focus and Needs Attention. */
+/** Assigned work with summary tiles and compact task rows. */
 export function MyWorkPage() {
-  const { user } = useAuth();
   const { t } = usePrefs();
-  const dashboard = useMyDashboard();
-  const tasks = useMyTasks();
-  const firstName = user?.name.split(' ')[0] ?? '';
-
-  const failed = dashboard.isError || tasks.isError;
-  const loading = dashboard.isPending || tasks.isPending;
-
+  const query = useMyTasks();
   return (
-    <section className="dv-mywork">
-      <h2 className="dv-mw-title">{t(greeting())}, {firstName}</h2>
-      {loading ? (
-        <LoadingState title={t('Loading your work')} text={t('Fetching your assigned tasks and items that need attention.')} />
-      ) : failed ? (
-        <ErrorState
-          title={t('We couldn’t load your work')}
-          text={t('Check your connection and try again.')}
-          onRetry={() => {
-            void dashboard.refetch();
-            void tasks.refetch();
-          }}
-        />
-      ) : (
-        <MyWorkBody dashboard={dashboard.data} tasks={tasks.data.items} />
-      )}
+    <section className="workdesk" aria-labelledby="workdesk-title">
+      <header className="workdesk-heading">
+        <div><h2 id="workdesk-title">{t('Assigned to you')}</h2><p>{t('Your tasks across all projects. Keep track of what needs your attention.')}</p></div>
+        <Link className="workdesk-projects" to={paths.projects}>{t('View projects')} <span aria-hidden="true">↗</span></Link>
+      </header>
+      {query.isPending ? <LoadingState title={t('Loading your work')} text={t('Fetching your assigned tasks and items that need attention.')} />
+        : query.isError ? <ErrorState title={t('We couldn’t load your work')} text={t('Check your connection and try again.')} onRetry={() => void query.refetch()} />
+        : <WorkList tasks={query.data.items} />}
     </section>
   );
 }
 
-function MyWorkBody({ dashboard, tasks }: { dashboard: MyDashboard; tasks: Task[] }) {
+function WorkList({ tasks }: { tasks: Task[] }) {
   const { t } = usePrefs();
+  const [view, setView] = useState<View>('open');
+  const [search, setSearch] = useState('');
+  const [project, setProject] = useState('');
+  const [sort, setSort] = useState('due');
+  const [page, setPage] = useState(1);
   const today = todayIso();
-  const weekEnd = addDaysIso(7);
-  const { summary } = dashboard;
-  const active = summary.total - summary.completed;
-
   const open = tasks.filter(isOpen);
-  const dueThisWeek = open.filter((x) => !!x.due_date && x.due_date >= today && x.due_date <= weekEnd);
-  const dueToday = dueThisWeek.filter((x) => x.due_date === today).length;
-
-  const metrics = [
-    { label: t('Assigned Tasks'), value: summary.total, note: t('{a} active · {c} completed', { a: active, c: summary.completed }), icon: 'folder' as const, tone: 'blue' },
-    { label: t('Tasks in Progress'), value: summary.in_progress, note: t('{n} active tasks', { n: active }), icon: 'layers' as const, tone: 'green' },
-    { label: t('Due This Week'), value: dueThisWeek.length, note: t('{n} due today', { n: dueToday }), icon: 'calendar' as const, tone: 'amber' },
-    { label: t('Overdue Tasks'), value: summary.overdue, note: t('Needs your attention'), icon: 'clock' as const, tone: 'red' },
-  ];
-
-  // Focus: what is being worked on or stuck, soonest due first; falls back to any open task.
-  const working = open.filter((x) => x.status.category === 'in_progress' || x.status.category === 'blocked');
-  const focus = [...(working.length ? working : open)].sort(byDue).slice(0, FOCUS_SIZE);
-
+  const blocked = open.filter((task) => task.status.category === 'blocked');
+  const overdue = open.filter((task) => task.due_date && task.due_date < today);
+  const thisWeek = open.filter((task) => task.due_date && task.due_date >= today && task.due_date <= addDaysIso(7));
+  const counts = { open: open.length, blocked: blocked.length, done: tasks.length - open.length, all: tasks.length };
+  const projects = [...new Map(tasks.map((task) => [task.project_id, task.project_name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const needle = search.trim().toLocaleLowerCase();
+  const filtered = tasks.filter((task) => (view === 'all' || (view === 'open' ? isOpen(task) : task.status.category === view))
+    && (!project || task.project_id === project)
+    && (!needle || `${task.key} ${task.title} ${task.project_name} ${task.status.name}`.toLocaleLowerCase().includes(needle)))
+    .sort(sort === 'priority' ? (a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || byDue(a, b) : byDue);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const shown = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const updateView = (value: View) => { setView(value); setPage(1); };
+  const clear = () => { setSearch(''); setProject(''); setPage(1); };
+  if (!tasks.length) return <EmptyState title={t('No tasks assigned')} text={t('Tasks assigned to you will appear here. Ask your Project Manager if you expected some.')} />;
   return (
     <>
-      <section className="dv-mw-stats" aria-label={t('Task summary')}>
-        {metrics.map((m) => (
-          <article key={m.label}>
-            <h2>{m.label}</h2>
-            <p className="num">{m.value}</p>
-            <p className="muted">{m.note}</p>
-            <span className={`ico ${m.tone}`}>
-              <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{STAT_ICONS[m.icon]}</svg>
-            </span>
-          </article>
+      <dl className="workdesk-summary" aria-label={t('Work summary')}>
+        {[['Open tasks', open.length, ''], ['Overdue', overdue.length, overdue.length ? 'late' : ''], ['Blocked', blocked.length, blocked.length ? 'blocked' : ''], ['Due in the next 7 days', thisWeek.length, '']].map(([label, value, tone]) => (
+          <div key={label}><dt>{t(String(label))}</dt><dd className={String(tone)}>{value}</dd></div>
         ))}
-      </section>
-
-      <div className="dv-mw-panels">
-        <FocusPanel tasks={focus} today={today} />
-        <AttentionPanel dashboard={dashboard} today={today} />
+      </dl>
+      <div className="workdesk-list">
+        <div className="workdesk-controls">
+          <nav className="workdesk-views" aria-label={t('Filter tasks')}>
+            {([['open', 'Open'], ['blocked', 'Blocked'], ['done', 'Done'], ['all', 'All tasks']] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => updateView(key)}>{t(label)}<span>{counts[key]}</span></button>)}
+          </nav>
+          <div className="workdesk-filters">
+            <label className="workdesk-search"><Icon name="search" /><input type="search" aria-label={t('Search tasks')} placeholder={t('Search tasks')} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
+            <details className="workdesk-more-filters"><summary>{t('Filters')}{project && <span aria-label={t('Filter by project')}> · 1</span>}</summary><div className="workdesk-filter-panel"><select aria-label={t('Filter by project')} value={project} onChange={(event) => { setProject(event.target.value); setPage(1); }}><option value="">{t('All projects')}</option>{projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+            <select aria-label={t('Sort tasks')} value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}><option value="due">{t('Due date')}</option><option value="priority">{t('Priority')}</option></select></div></details>
+          </div>
+        </div>
+        {!shown.length ? <div className="workdesk-empty"><h3>{t('No tasks in this view')}</h3><p>{t('Try another view or clear your filters.')}</p>{(search || project) && <button type="button" onClick={clear}>{t('Clear filters')}</button>}</div> : (
+          <div className="workdesk-cards" aria-label={t('Assigned tasks')}>
+            {shown.map((task) => <article className={`workdesk-card is-${task.status.category}`} key={task.id} title={t(PRIORITY_LABEL[task.priority])}>
+              <div className="workdesk-task-info"><Link className="workdesk-task" to={paths.task(task.id)}><strong>{task.title}</strong></Link><div className="workdesk-task-meta"><span className="workdesk-key">{task.key}</span><Link className="workdesk-project" to={paths.project(task.project_id)}>{task.project_name}</Link></div></div>
+              <span className={`workdesk-status is-${task.status.category}`}><i aria-hidden="true" />{t(task.status.name)}</span>
+              <span className={`workdesk-priority is-${task.priority}`}>{t(PRIORITY_LABEL[task.priority])}</span>
+              <Due task={task} />
+              <Link className="workdesk-open" to={paths.task(task.id)} aria-label={t('Open {title}', { title: task.title })}><Icon name="arrow" /></Link>
+            </article>)}
+          </div>
+        )}
+        <footer className="workdesk-list-footer">
+          <span aria-live="polite">{t('Showing {from}–{to} of {total} tasks', { from: filtered.length ? (current - 1) * PAGE_SIZE + 1 : 0, to: Math.min(current * PAGE_SIZE, filtered.length), total: filtered.length })}</span>
+          {pages > 1 && <nav aria-label={t('Pagination')}><button type="button" disabled={current === 1} onClick={() => setPage(current - 1)}>{t('Previous')}</button><span>{current} / {pages}</span><button type="button" disabled={current === pages} onClick={() => setPage(current + 1)}>{t('Next')}</button></nav>}
+        </footer>
       </div>
     </>
   );
 }
 
-function FocusPanel({ tasks, today }: { tasks: Task[]; today: string }) {
+function Due({ task }: { task: Task }) {
   const { t } = usePrefs();
-  return (
-    <section className="dv-mw-panel" aria-label={t('My Focus')}>
-      <div className="head">
-        <h2>{t('My Focus')}</h2>
-        <span className="count">{t(tasks.length === 1 ? '{n} task' : '{n} tasks', { n: tasks.length })}</span>
-      </div>
-      {tasks.length === 0 ? (
-        <EmptyState title={t('No tasks assigned')} text={t('Tasks assigned to you will appear here. Ask your Project Manager if you expected some.')} />
-      ) : (
-        <ul>
-          {tasks.map((x) => {
-            const blocked = x.status.category === 'blocked';
-            return (
-              <li className="row" key={x.id}>
-                <div>
-                  <h3>{x.title}</h3>
-                  <p className="muted">{x.key} · {x.project_name}</p>
-                </div>
-                <div className="badges">
-                  <span className={blocked ? 'badge red wide' : 'badge blue'}>{x.status.name}</span>
-                  {isOverdue(x, today) && <span className="badge red">{t('Overdue')}</span>}
-                </div>
-                <strong className={isHot(x) ? 'prio' : 'prio low'}>{t(PRIORITY_LABEL[x.priority])}</strong>
-                {x.due_date ? <time className="muted" dateTime={x.due_date}>{fmtDate(x.due_date)}</time> : <span className="muted">{t('No due date')}</span>}
-                <Link className="open" to={paths.task(x.id)} aria-label={t('Open {title}', { title: x.title })}><Open /></Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function AttentionPanel({ dashboard, today }: { dashboard: MyDashboard; today: string }) {
-  const { t } = usePrefs();
-  const blockedIds = new Set(dashboard.blocked.items.map((x) => x.id));
-  // Blocked work first (it waits on someone else), then what is past due.
-  const items: { task: Task; kind: 'overdue' | 'blocked' }[] = [
-    ...dashboard.blocked.items.map((task) => ({ task, kind: 'blocked' as const })),
-    ...dashboard.overdue.items.filter((x) => !blockedIds.has(x.id)).map((task) => ({ task, kind: 'overdue' as const })),
-  ].slice(0, ATTENTION_SIZE);
-  const total = dashboard.blocked.total + dashboard.overdue.items.filter((x) => !blockedIds.has(x.id)).length;
-
-  const note = (task: Task, kind: 'overdue' | 'blocked') => {
-    if (kind === 'overdue') {
-      const d = daysOverdue(task.due_date, today);
-      return d === 1 ? t('This task has passed its due date · 1 day overdue') : t('This task has passed its due date · {n} days overdue', { n: d });
-    }
-    const days = task.blocked_at ? daysOverdue(task.blocked_at.slice(0, 10), today) : 0;
-    return days > 0 ? t(days === 1 ? 'This task has been blocked for {n} day.' : 'This task has been blocked for {n} days.', { n: days }) : t('This task is blocked.');
-  };
-
-  return (
-    <section className="dv-mw-panel" aria-label={t('Needs Attention')}>
-      <div className="head">
-        <h2>{t('Needs Attention')}</h2>
-        <span className="count">{t(total === 1 ? '{n} task' : '{n} tasks', { n: total })}</span>
-      </div>
-      {items.length === 0 ? (
-        <p className="muted">{t('Nothing is blocked or overdue. Nice work.')}</p>
-      ) : (
-        <ul>
-          {items.map(({ task, kind }) => (
-            <li className="alert" key={task.id}>
-              <div className="top">
-                <div>
-                  <h3>{task.title}</h3>
-                  <p className="muted">{task.key} · {task.project_name}</p>
-                </div>
-                <span className="badge red">{kind === 'blocked' ? t('Blocked') : t('Overdue')}</span>
-                <Link className="open" to={paths.task(task.id)} aria-label={t('Open {title}', { title: task.title })}><Open /></Link>
-              </div>
-              <p className="muted note">{note(task, kind)}</p>
-              <div className="foot">
-                <strong>{task.due_date ? t('Due {date}', { date: fmtDate(task.due_date) }) : t('No due date')}</strong>
-                <strong className="prio">{t('{p} priority', { p: t(PRIORITY_LABEL[task.priority]) })}</strong>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  if (!task.due_date) return <span className="workdesk-muted">{t('No due date')}</span>;
+  const late = isOpen(task) ? daysOverdue(task.due_date, todayIso()) : 0;
+  const label = late ? t(late === 1 ? '1 day overdue' : '{n} days overdue', { n: late })
+    : task.due_date === todayIso() && isOpen(task) ? t('Due today') : fmtDate(task.due_date);
+  return <time className={late ? 'workdesk-due is-late' : 'workdesk-due'} dateTime={task.due_date} title={fmtDate(task.due_date)}>{label}</time>;
 }

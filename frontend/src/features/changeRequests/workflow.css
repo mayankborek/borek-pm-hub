@@ -1,0 +1,54 @@
+/* Change requests of client projects: the four steps, the assessment form and the client's approval panel.
+   Used in the staff shells and in the client portal, so only the shared theme tokens (light and dark). */
+.crw-steps { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; }
+.crw-steps li { display: flex; align-items: flex-start; gap: 10px; padding-top: 12px; border-top: 4px solid var(--line); color: var(--muted, var(--slate)); }
+.crw-steps i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: 1px solid currentColor; border-radius: 50%; font: 600 var(--fs-12)/1 Inter, system-ui, sans-serif; }
+.crw-steps span { display: grid; gap: 2px; min-width: 0; }
+.crw-steps b { font-size: var(--fs-13); font-weight: 500; line-height: 1.35; overflow-wrap: break-word; hyphens: auto; }
+.crw-steps small { font-size: var(--fs-12); }
+.crw-steps .crw-done { border-color: var(--ok); }
+.crw-steps .crw-done i { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.crw-steps .crw-current { border-color: var(--link); }
+.crw-steps .crw-current i { background: var(--link); border-color: var(--link); color: var(--surface); }
+.crw-steps .crw-declined { border-color: var(--err); }
+.crw-steps .crw-declined i { background: var(--err); border-color: var(--err); color: var(--surface); }
+.crw-steps .crw-current b, .crw-steps .crw-declined b { color: var(--ink); font-weight: 600; }
+.crw-steps .crw-declined small { color: var(--err); }
+
+.crw-hint { margin: 0; font-size: var(--fs-13); color: var(--muted, var(--slate)); }
+.crw-error { margin: 0; padding: 10px 12px; border-left: 3px solid var(--err); background: var(--err-bg); color: var(--ink); font-size: var(--fs-13); }
+.crw-error button { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Assessment form (Account Manager). The portal shells soften --field, too faint for a form on white. */
+.crw-form, .crw-panel { --crw-field: #8a90a5; }
+:root[data-theme=dark] :is(.crw-form, .crw-panel) { --crw-field: #64748b; }
+.crw-form { display: grid; gap: 14px; }
+.crw-form label { display: grid; gap: 4px; align-content: start; font-size: var(--fs-12); font-weight: 500; color: var(--muted, var(--slate)); }
+.crw-form :is(input, select, textarea), .crw-panel textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--crw-field); border-radius: 0; background-color: var(--surface); color: var(--ink); font: 400 var(--fs-14)/1.4 Inter, system-ui, sans-serif; }
+.crw-form select { max-width: none; }
+.crw-form :is(input, select, textarea)[aria-invalid='true'] { border-color: var(--err); }
+.crw-form input[readonly] { background: var(--surface-2); }
+.crw-form em { font-style: normal; color: var(--err); }
+.crw-form small { font-weight: 400; }
+.crw-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.crw-amount { display: grid; grid-template-columns: 1fr 110px; gap: 8px; }
+.crw-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Approval panel (client) */
+.crw-panel { display: grid; gap: 14px; padding: 24px; border: 1px solid var(--line); border-left: 4px solid var(--link); background: var(--surface); color: var(--ink); }
+.crw-panel h3 { margin: 0; font-size: var(--fs-18); font-weight: 600; }
+.crw-panel p { margin: 0; font-size: var(--fs-14); }
+.crw-panel label { display: grid; gap: 6px; font-size: var(--fs-13); color: var(--muted, var(--slate)); }
+.crw-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 24px; margin: 0; }
+.crw-facts div { display: grid; gap: 2px; align-content: start; }
+.crw-facts dt { font-size: var(--fs-12); color: var(--muted, var(--slate)); }
+.crw-facts dd { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.crw-facts .crw-wide { grid-column: 1 / -1; }
+.crw-facts .crw-wide dd { font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .crw-steps { grid-template-columns: 1fr; gap: 0; }
+  .crw-steps li { padding: 8px 0 8px 12px; border-top: 0; border-left: 4px solid var(--line); }
+  .crw-two { grid-template-columns: 1fr; }
+  .crw-panel { padding: 16px; }
+}

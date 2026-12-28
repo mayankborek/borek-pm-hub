@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.dependencies import CurrentUser
 from app.auth.emails import send_invite
 from app.auth.permissions import Action, require
-from app.change_requests.models import ChangeRequest, ChangeRequestStatus
+from app.change_requests.models import OPEN_STATUSES, ChangeRequest
 from app.common.enums import ProjectStatus, ProjectType, TaskPriority
 from app.common.validation import PageParam, PageSizeParam
 from app.core.config import Settings, get_settings
@@ -180,9 +180,7 @@ async def _change_requests_visible(
         await session.scalars(
             select(ChangeRequest.project_id).where(
                 ChangeRequest.project_id.in_(ids),
-                ChangeRequest.status.in_(
-                    [ChangeRequestStatus.PENDING.value, ChangeRequestStatus.IN_REVIEW.value]
-                ),
+                ChangeRequest.status.in_(OPEN_STATUSES),
             )
         )
     )

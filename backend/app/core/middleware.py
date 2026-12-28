@@ -90,18 +90,18 @@ class BodySizeLimitMiddleware:
     FastAPI parses the body before it checks the sign-in, so without this an anonymous caller
     could stream a huge upload into memory or temp files. A declared Content-Length over the
     limit is refused at once; a body without one (chunked) is counted while it is read.
-    `upload_limit` returns the allowed file size in bytes (read per request, so tests and
+    `upload_limit` returns the allowed file size in bytes for a path (read per request, so tests and
     settings changes apply).
     """
 
-    def __init__(self, app: ASGIApp, upload_limit: Callable[[], int]) -> None:
+    def __init__(self, app: ASGIApp, upload_limit: Callable[[str], int]) -> None:
         self.app = app
         self.upload_limit = upload_limit
 
     def _limit_for(self, scope: Scope) -> int:
         content_type = dict(scope["headers"]).get(b"content-type", b"")
         if content_type.lower().startswith(b"multipart/form-data"):
-            return self.upload_limit() + MULTIPART_OVERHEAD
+            return self.upload_limit(scope["path"]) + MULTIPART_OVERHEAD
         return JSON_BODY_LIMIT
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

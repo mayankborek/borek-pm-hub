@@ -102,6 +102,9 @@ export function ProjectLayout() {
   }
 
   const isPm = user?.role === 'pm';
+  // Client projects only, and only the Project Managers who lead them (the backend refuses the others).
+  const hasDataCenter =
+    project.type === 'external' && !!project.members?.some((m) => m.user_id === user?.id && m.project_role === 'project_lead');
   const closed = project.status === 'completed' || project.status === 'cancelled';
   const tabs = [
     { label: 'Overview', to: paths.project(projectId), end: true },
@@ -112,6 +115,7 @@ export function ProjectLayout() {
           { label: 'Change Requests', to: paths.projectChangeRequests(projectId) },
           { label: 'Milestones', to: paths.projectMilestones(projectId) },
           { label: 'Reports', to: paths.projectReports(projectId) },
+          ...(hasDataCenter ? [{ label: 'Data Management Center', to: paths.projectDataCenter(projectId) }] : []),
           { label: 'Project Offer', to: paths.projectOffer(projectId) },
           { label: 'Settings', to: paths.projectSettings(projectId) },
         ]

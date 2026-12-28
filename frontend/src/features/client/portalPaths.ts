@@ -13,6 +13,7 @@ export function usePortalPaths() {
       milestones: paths.managerMilestones,
       reports: paths.managerReports,
       report: paths.managerReport,
+      dataCenter: paths.managerDataCenter,
       changeRequests: paths.managerChangeRequests,
       people: paths.managerStakeholders,
     };
@@ -27,6 +28,7 @@ export function usePortalPaths() {
         milestones: paths.amMilestones,
         reports: paths.amReports,
         report: paths.amReport,
+        dataCenter: paths.amDataCenter,
         // Account Managers have no change request tab: the project overview summarises them.
         changeRequests: paths.amProject,
         people: paths.amStakeholders,
@@ -39,6 +41,7 @@ export function usePortalPaths() {
         milestones: paths.clientMilestones,
         reports: paths.clientReports,
         report: paths.clientReport,
+        dataCenter: paths.clientDataCenter,
         changeRequests: paths.clientChangeRequests,
         people: paths.clientContacts,
       };

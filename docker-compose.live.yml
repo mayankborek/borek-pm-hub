@@ -65,6 +65,16 @@ services:
       MAIL_CLIENT_ID: ${MAIL_CLIENT_ID:-}
       MAIL_CLIENT_SECRET: ${MAIL_CLIENT_SECRET:-}
       MAIL_TENANT_ID: ${MAIL_TENANT_ID:-}
+      # AI-written "Other" reports; off = not available. See live.env.example.
+      AI_PROVIDER: ${AI_PROVIDER:-off}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-50}
+      AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-8000}
+      AI_MAX_CONTEXT_CHARS: ${AI_MAX_CONTEXT_CHARS:-40000}
+      AI_REPORTS_PER_HOUR: ${AI_REPORTS_PER_HOUR:-10}
+      AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-3}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Visitor IP from X-Forwarded-For (Caddy -> nginx -> API) for the sign-in rate limit. Safe
       # only because the API port below is reachable from this machine alone.

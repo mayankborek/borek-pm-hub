@@ -29,6 +29,7 @@ class ProjectAccess:
     is_project_lead: bool = False
     is_account_manager: bool = False
     is_internal_reader: bool = False  # an Account Manager on an internal project
+    is_client_project: bool = False
     overrides: tuple[tuple[str, bool], ...] = ()  # the user's switches here (Admin screen 10)
 
     def resource(
@@ -44,6 +45,7 @@ class ProjectAccess:
             is_project_lead=self.is_project_lead,
             is_account_manager=self.is_account_manager,
             is_internal_reader=self.is_internal_reader,
+            is_client_project=self.is_client_project,
             overrides=self.overrides,
             assignee_id=assignee_id,
             creator_id=creator_id,
@@ -126,7 +128,10 @@ def visible_project_ids(user: User) -> Select[tuple[uuid.UUID]]:
 async def project_access(session: AsyncSession, user: User, project: Project) -> ProjectAccess:
     """What the user is in the project, with their own switches there (Administrator screen
     10) when an administrator set any."""
-    access = await _membership_access(session, user, project)
+    access = replace(
+        await _membership_access(session, user, project),
+        is_client_project=project.project_type == ProjectType.EXTERNAL.value,
+    )
     if not (access.is_member or access.is_account_manager):
         return access
     rows = await session.execute(

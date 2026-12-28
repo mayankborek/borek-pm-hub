@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useToast } from '@/shared/ui/Toast';
 import { describeApiError } from '@/shared/api/client';
@@ -6,10 +7,14 @@ import { useProjectContext } from './ClientProjectLayout';
 import { Badge, EmptyCard, ErrorCard, LoadingCard } from './ui';
 import { DatePicker } from '@/features/tasks/DatePicker';
 import '@/features/tasks/taskDetail.css';
-import { longDate, paddedDate } from './format';
+import { WorkflowSteps } from '@/features/changeRequests/WorkflowSteps';
+import { scheduleText } from '@/features/changeRequests/impact';
+import { ApprovalPanel } from './ApprovalPanel';
+import { dateTime, longDate, paddedDate } from './format';
 import type { Tone } from './labels';
 import {
   downloadAttachment,
+  isOpenCr,
   useAddComment,
   useApiProjectId,
   useAttachments,
@@ -25,16 +30,21 @@ import {
 const STATUS: Record<CrStatus, { label: string; tone: Tone }> = {
   pending: { label: 'Submitted', tone: 'neutral' },
   in_review: { label: 'In review', tone: 'info' },
+  waiting_for_client: { label: 'Waiting for client', tone: 'warning' },
   approved: { label: 'Accepted', tone: 'success' },
   declined: { label: 'Declined', tone: 'danger' },
 };
 const NOTE: Record<CrStatus, string> = {
   pending: 'Waiting for the project team to pick this up',
   in_review: 'Being reviewed by the project team',
-  approved: 'Accepted by the project team',
-  declined: 'Declined by the project team',
+  waiting_for_client: 'Your approval is needed',
+  approved: 'Approved by your organisation',
+  declined: 'Declined by your organisation',
 };
-const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'approved', 'declined'];
+/** Decided before the client's approval was part of the workflow. */
+const TEAM_NOTE: Partial<Record<CrStatus, string>> = { approved: 'Accepted by the project team', declined: 'Declined by the project team' };
+const noteOf = (cr: CrItem) => (cr.sent_to_client_at ? undefined : TEAM_NOTE[cr.status]) ?? NOTE[cr.status];
+const FILTERS: (CrStatus | 'all')[] = ['all', 'pending', 'in_review', 'waiting_for_client', 'approved', 'declined'];
 const MAX_FILES = 5;
 
 const isoDay = (stamp: string) => stamp.slice(0, 10);
@@ -47,10 +57,13 @@ export function ClientChangeRequestsPage() {
   const { project } = useProjectContext();
   const real = useApiProjectId(project);
   const list = useChangeRequests(real.id);
+  // ?request= opens one request, so notifications and the dashboard can link to it.
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('request');
+  const setOpenId = (id: string | null) => setParams(id ? { request: id } : {});
   const [filter, setFilter] = useState<CrStatus | 'all'>('all');
   const [composing, setComposing] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
@@ -62,7 +75,7 @@ export function ClientChangeRequestsPage() {
 
   const { items, counts } = list.data;
   const opened = openId ? items.find((i) => i.id === openId) : undefined;
-  if (opened) return <RequestPage canReply cr={opened} projectId={real.id} onBack={() => setOpenId(null)} />;
+  if (opened) return <RequestPage key={opened.id} canReply cr={opened} projectId={real.id} onBack={() => setOpenId(null)} />;
   const q = query.trim().toLowerCase();
   const shown = items
     .filter((i) => filter === 'all' || i.status === filter)
@@ -82,6 +95,8 @@ export function ClientChangeRequestsPage() {
           )}
         </div>
       </div>
+
+      {openId && <p className="crw-error" role="alert">{t('Change request not found')}</p>}
 
       {sent && !composing && (
         <div className="cp-card cr-sent" role="status">
@@ -111,6 +126,7 @@ export function ClientChangeRequestsPage() {
         {([
           ['Total requests', counts.total ?? items.length, 'Across this project'],
           ['In review', counts.in_review ?? 0, 'Awaiting a decision'],
+          ['Waiting for client', counts.waiting_for_client ?? 0, 'Your approval is needed'],
           ['Approved', counts.approved ?? 0, 'Approved requests'],
           ['Declined', counts.declined ?? 0, 'Declined requests'],
         ] as const).map(([label, n, sub]) => (
@@ -268,11 +284,11 @@ function RequestCard({ cr, onOpen }: { cr: CrItem; onOpen: () => void }) {
         <span className="cr-tab">
           <span>{t('Submitted on {date}', { date: paddedDate(lang, isoDay(cr.submitted_at)) })}</span>
           <span>{t('Decision: {status}', { status: t(cr.status === 'approved' ? 'Approved' : cr.status === 'declined' ? 'Declined' : 'Pending') })}</span>
-          <small>{t('Updated {date}', { date: paddedDate(lang, isoDay(cr.decided_at ?? cr.review_started_at ?? cr.submitted_at)) })}</small>
+          <small>{t('Updated {date}', { date: paddedDate(lang, isoDay(cr.decided_at ?? cr.sent_to_client_at ?? cr.review_started_at ?? cr.submitted_at)) })}</small>
           <span className="cr-view">{t('View impact assessment')}</span>
         </span>
         <span className="cr-open-btn">{t('View request')} →</span>
-        <span className="cr-foot-line cr-dt">{t(NOTE[cr.status])}</span>
+        <span className="cr-foot-line cr-dt">{t(noteOf(cr))}</span>
       </button>
     </li>
   );
@@ -291,7 +307,8 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
   const add = useAddComment(projectId, cr.id);
   const upload = useUploadAttachment(projectId, cr.id);
   const [reply, setReply] = useState('');
-  const open = cr.status === 'pending' || cr.status === 'in_review';
+  const open = isOpenCr(cr.status);
+  const [problem, setProblem] = useState('');
 
   const send = (e: FormEvent) => {
     e.preventDefault();
@@ -322,8 +339,11 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
       state: cr.status === 'in_review' ? 'current' : cr.review_started_at || !open ? 'done' : 'todo',
       note: cr.status === 'in_review' ? 'The project team is reviewing your request.' : undefined,
     },
+    ...(cr.sent_to_client_at
+      ? [{ label: 'Waiting for client', at: cr.sent_to_client_at, state: open ? 'current' : 'done', note: open ? 'Your approval is needed' : undefined } as Step]
+      : []),
     open
-      ? { label: 'Decision', at: null, state: 'todo', note: 'Awaiting the review outcome' }
+      ? { label: 'Decision', at: null, state: 'todo', note: cr.sent_to_client_at ? undefined : 'Awaiting the review outcome' }
       : { label: cr.status === 'declined' ? 'Declined' : 'Accepted', at: cr.decided_at, state: 'done' },
   ];
 
@@ -331,6 +351,20 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
     <section className="cr cr-page" aria-label={cr.title}>
       <button type="button" className="cr-back" onClick={onBack}>← {t('All requests')}</button>
       <h2 className="cr-title">{cr.title}</h2>
+
+      <WorkflowSteps cr={cr} />
+      {problem && <p className="crw-error" role="alert">{problem}</p>}
+      {cr.status === 'waiting_for_client' && <ApprovalPanel cr={cr} projectId={projectId} onProblem={setProblem} />}
+      {!open && cr.sent_to_client_at && cr.decided_at && (
+        <section className="crw-panel" aria-label={t('Your decision')}>
+          <h3>{t('Your decision')}</h3>
+          <dl className="crw-facts">
+            <div><dt>{t('Decision')}</dt><dd>{t(cr.status === 'approved' ? 'Approved' : 'Declined')}</dd></div>
+            <div><dt>{t('Decided on')}</dt><dd>{dateTime(lang, cr.decided_at)}</dd></div>
+            {cr.decision_note && <div className="crw-wide"><dt>{t('Note')}</dt><dd>{cr.decision_note}</dd></div>}
+          </dl>
+        </section>
+      )}
 
       <div className="cr-grid">
         <div className="cr-main">
@@ -415,17 +449,18 @@ function RequestPage({ cr, projectId, canReply, onBack }: { cr: CrItem; projectI
           <div className="cp-card cr-box">
             <h3 className="cr-h-blue">{t('Request details')}</h3>
             <hr />
-            {cr.impact_schedule_value !== null ? (
+            {cr.status === 'waiting_for_client' ? (
+              <p>{t('The assessment is shown above, together with your decision.')}</p>
+            ) : cr.impact_schedule_value !== null ? (
               <>
                 <div className="cr-k">{t('Schedule impact')}</div>
-                <div className="cr-big">{`${cr.impact_schedule_value > 0 ? '+' : ''}${t(`{n} ${cr.impact_schedule_unit ?? 'days'}`, { n: cr.impact_schedule_value })}${open ? ` ${t('proposed')}` : ''}`}</div>
-                {open && <p>{t('Delivery dates stay unchanged until approval.')}</p>}
+                <div className="cr-big">{scheduleText(t, cr.impact_schedule_value, cr.impact_schedule_unit)}</div>
               </>
             ) : (
               <p>{t('Schedule impact has not been assessed yet.')}</p>
             )}
-            {cr.impact_scope && <><div className="cr-k">{t(open ? 'Proposed scope impact' : 'Scope impact')}</div><p>{cr.impact_scope}</p></>}
-            {cr.decision_note && <><div className="cr-k">{t('Decision note')}</div><p>{cr.decision_note}</p></>}
+            {!open && cr.impact_scope && <><div className="cr-k">{t('Scope impact')}</div><p>{cr.impact_scope}</p></>}
+            {cr.decision_note && !cr.sent_to_client_at && <><div className="cr-k">{t('Decision note')}</div><p>{cr.decision_note}</p></>}
             {cr.milestone && (
               <div className="cr-row2">
                 <span>{t('Milestone')}</span>

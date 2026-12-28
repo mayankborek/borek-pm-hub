@@ -34,6 +34,16 @@ export const useMyDashboard = () =>
 export const useMyTasks = () =>
   useQuery({
     queryKey: ['tasks', 'mine'],
-    queryFn: () => api<TaskPage>(`/me/tasks${qs({ sort: 'due_date', page_size: 200 })}`),
+    queryFn: async ({ signal }) => {
+      const items: Task[] = [];
+      let result: TaskPage;
+      let page = 1;
+      do {
+        result = await api<TaskPage>(`/me/tasks${qs({ sort: 'due_date', page_size: 200, page })}`, { signal });
+        items.push(...result.items);
+        page++;
+      } while (result.items.length > 0 && items.length < result.total);
+      return { ...result, items, page: 1, page_size: items.length };
+    },
     staleTime: 30_000,
   });

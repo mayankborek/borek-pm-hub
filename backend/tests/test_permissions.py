@@ -2,6 +2,7 @@
 
 import re
 import uuid
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -198,6 +199,7 @@ def test_account_manager_rights_follow_the_role_guide() -> None:
         Action.CHANGE_REQUEST_VIEW,
         Action.CHANGE_REQUEST_COMMENT,
         Action.PEOPLE_VIEW,  # People & Access of their client's projects
+        Action.DATA_CENTER_USE,  # documents and messages of their clients' projects
         Action.STATUS_BOARD_VIEW,  # Portfolio overview status board, read only (BE-03)
     }
     assert {a for a in Action if can(manager, a, assigned)} == anywhere | on_project
@@ -438,3 +440,28 @@ def test_a_manager_who_leads_the_project_can_still_decide_its_change_requests() 
         assert can(manager, action, leading)
         assert not can(manager, action, MEMBER)
         assert not can(manager, action)
+
+
+def test_on_a_client_project_only_its_account_manager_reviews_change_requests() -> None:
+    """Final Changes 6: not even a switch lets a lead or Manager step around the client."""
+    on = ((Action.CHANGE_REQUEST_DECIDE.value, True),)
+    lead = Resource(
+        project_id=PROJECT_ID, is_member=True, is_project_lead=True, is_client_project=True
+    )
+    own = Resource(project_id=PROJECT_ID, is_account_manager=True, is_client_project=True)
+    for role in (GlobalRole.PM, GlobalRole.MANAGER, GlobalRole.DEVELOPER):
+        assert not can(make(role), Action.CHANGE_REQUEST_DECIDE, lead)
+        assert not can(make(role), Action.CHANGE_REQUEST_DECIDE, replace(lead, overrides=on))
+    am = make(GlobalRole.ACCOUNT_MANAGER)
+    assert can(am, Action.CHANGE_REQUEST_DECIDE, own)
+    # an administrator can still switch it off for one person
+    off = ((Action.CHANGE_REQUEST_DECIDE.value, False),)
+    assert not can(am, Action.CHANGE_REQUEST_DECIDE, replace(own, overrides=off))
+    # a plain member, or another client's Account Manager
+    assert not can(am, Action.CHANGE_REQUEST_DECIDE, replace(lead, overrides=on))
+    # internal projects: the lead, and never an Account Manager
+    assert can(
+        make(GlobalRole.PM), Action.CHANGE_REQUEST_DECIDE, replace(lead, is_client_project=False)
+    )
+    inside = Resource(project_id=PROJECT_ID, is_internal_reader=True)
+    assert not can(am, Action.CHANGE_REQUEST_DECIDE, inside)

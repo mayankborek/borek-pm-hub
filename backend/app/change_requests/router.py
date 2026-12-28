@@ -1,7 +1,9 @@
 """Change requests of a project (staff side). Clients use /client/projects/{id}/change-requests.
 
-Read and raise: project leads, Managers and the client's Account Managers. Fill in impact and
-decide: project leads and Managers. Developers have no access.
+Read and comment: project leads, Managers and the client's Account Managers. Raise: project leads.
+Review: on internal projects the project lead, who also decides; on client projects the client's
+Account Manager, who sends the assessment to the client, who decides (/client/...). Developers have
+no access.
 """
 
 import uuid
@@ -13,7 +15,7 @@ from fastapi.responses import FileResponse
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action, require
 from app.change_requests import service
-from app.change_requests.models import ChangeRequestSize, ChangeRequestStatus
+from app.change_requests.models import OPEN_STATUSES, ChangeRequestSize, ChangeRequestStatus
 from app.change_requests.schemas import (
     AttachmentOut,
     ChangeRequestCreate,
@@ -51,8 +53,8 @@ async def list_all_change_requests(
 ) -> PortfolioChangeRequestListOut:
     """Read only: the change requests of all your projects in one table (Manager: all; Account
     Manager: their clients' projects; PM: the projects they lead), newest first,
-    each with its project, size, status, delivery and impact. `counts` and `waiting` (pending +
-    in review) are over all of them, before the filters. Changes happen inside each project.
+    each with its project, size, status, delivery and impact. `counts` and `waiting` (not
+    decided yet) are over all of them, before the filters. Changes happen inside each project.
     Developers, Clients and Admins: 403 (Portfolio overview access, BE-01)."""
     require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
     rows, counts = await service.list_all(
@@ -71,7 +73,7 @@ async def list_all_change_requests(
         page=page,
         page_size=page_size,
         counts=counts,
-        waiting=counts["pending"] + counts["in_review"],
+        waiting=sum(counts[s] for s in OPEN_STATUSES),
     )
 
 
@@ -124,9 +126,10 @@ async def update_change_request(
     user: CurrentUser,
     session: SessionDep,
 ) -> ChangeRequestOut:
-    """While open (pending or in review): correct it and fill in the impact (409
-    CHANGE_REQUEST_CLOSED once decided). `size` (major / medium / minor) can also be set after
-    the decision, alone."""
+    """Correct it and fill in the impact (409 CHANGE_REQUEST_CLOSED once decided). Internal
+    project: the lead, while pending or in review. Client project: the Account Manager, the
+    assessment only, while in review (409 REVIEW_NOT_STARTED before, WAITING_FOR_CLIENT once
+    sent). `size` (major / medium / minor) can also be set after the decision, alone."""
     await authorize(session, user, project_id, Action.CHANGE_REQUEST_DECIDE, writable=True)
     request = await service.update_request(session, user, project_id, request_id, body)
     return (await service.requests_out(session, [request]))[0]
@@ -140,9 +143,26 @@ async def start_review(
     user: CurrentUser,
     session: SessionDep,
 ) -> ChangeRequestOut:
-    """pending -> in_review (409 NOT_PENDING otherwise)."""
+    """pending -> in_review (409 NOT_PENDING otherwise). Internal project: the lead; client
+    project: the client's Account Manager."""
     await authorize(session, user, project_id, Action.CHANGE_REQUEST_DECIDE, writable=True)
     request = await service.start_review(session, user, project_id, request_id, body.version)
+    return (await service.requests_out(session, [request]))[0]
+
+
+@router.post("/{request_id}/send-to-client", response_model=ChangeRequestOut)
+async def send_to_client(
+    project_id: uuid.UUID,
+    request_id: uuid.UUID,
+    body: ChangeRequestVersion,
+    user: CurrentUser,
+    session: SessionDep,
+) -> ChangeRequestOut:
+    """Client projects, the client's Account Manager: in_review -> waiting_for_client. Needs the
+    impact on schedule, effort and scope (422); the assessment can not change afterwards. 409
+    NOT_A_CLIENT_PROJECT on an internal project."""
+    await authorize(session, user, project_id, Action.CHANGE_REQUEST_DECIDE, writable=True)
+    request = await service.send_to_client(session, user, project_id, request_id, body.version)
     return (await service.requests_out(session, [request]))[0]
 
 
@@ -154,7 +174,8 @@ async def decide_change_request(
     user: CurrentUser,
     session: SessionDep,
 ) -> ChangeRequestOut:
-    """Approve or decline an in-review request (409 REVIEW_NOT_STARTED while pending); final.
+    """Internal projects: approve or decline an in-review request (409 REVIEW_NOT_STARTED while
+    pending); final. On a client project only the client decides (409 CLIENT_DECIDES).
     Approving a request with a milestone and a requested date moves the milestone to that date
     (it then shows as revised)."""
     await authorize(session, user, project_id, Action.CHANGE_REQUEST_DECIDE, writable=True)

@@ -5,12 +5,15 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.change_requests.models import ChangeRequestStatus
 from app.common.validation import check_date, clean_optional_text, clean_text
 from app.organisations.schemas import PersonBrief
 from app.portfolio_health.report_schemas import ReportSection
 from app.project_reports.models import Audience, PeriodKind, ReportKind
 
 MAX_PERIOD_DAYS = 3 * 366
+MAX_PROMPT_CHARS = 2_000
+AI_AVAILABLE = "Reports can be written from a prompt; false = no AI provider is set up."
 
 
 # --- content (the snapshot) -------------------------------------------------------------------
@@ -69,7 +72,8 @@ class ReportFilters(BaseModel):
     """Narrows the data of a report; every field is optional, an empty list = no filter.
     - tasks: `status_ids`, `assignee_ids` (`unassigned` for tasks nobody has), `sprint_id`;
     - milestones: `milestone_states` (reached / ahead / late);
-    - change_requests: `request_statuses` (pending, in_review, approved, declined).
+    - change_requests: `request_statuses` (pending, in_review, waiting_for_client,
+      approved, declined).
     The other types take no filters."""
 
     model_config = ConfigDict(extra="forbid")
@@ -79,12 +83,12 @@ class ReportFilters(BaseModel):
     unassigned: bool = False
     sprint_id: uuid.UUID | None = None
     milestone_states: list[MilestoneFilter] = Field(default=[], max_length=3)
-    request_statuses: list[str] = Field(default=[], max_length=4)
+    request_statuses: list[str] = Field(default=[], max_length=5)
 
     @field_validator("request_statuses")
     @classmethod
     def _statuses(cls, value: list[str]) -> list[str]:
-        allowed = {"pending", "in_review", "approved", "declined"}
+        allowed = {status.value for status in ChangeRequestStatus}
         bad = [v for v in value if v not in allowed]
         if bad:
             raise ValueError("request_statuses: " + ", ".join(sorted(allowed)) + ".")
@@ -92,6 +96,11 @@ class ReportFilters(BaseModel):
 
     def is_empty(self) -> bool:
         return not self.model_dump(exclude_defaults=True)
+
+
+class ReportLanguage(StrEnum):
+    EN = "en"
+    DE = "de"
 
 
 def _title(value: str | None) -> str | None:
@@ -103,7 +112,8 @@ class ReportSettings(BaseModel):
     - tasks, milestones, change_requests: `custom` with period_start and period_end;
     - project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;
       saved as that Monday to Sunday);
-    - other: `overall`; `title` and `summary` (the expert summary) are required."""
+    - other: `overall`, `weekly` or `custom`; `title` is required, and either `summary` (written by
+      the person) or `prompt` (the AI writes the summary from the project's data)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -120,6 +130,19 @@ class ReportSettings(BaseModel):
     filters: ReportFilters = Field(
         default_factory=ReportFilters, description="Narrow the data (see ReportFilters)."
     )
+    prompt: str | None = Field(
+        default=None,
+        description="Only for type other: what the AI should write about (at most "
+        f"{MAX_PROMPT_CHARS} characters). The answer becomes the report's `summary`.",
+    )
+    language: ReportLanguage | None = Field(
+        default=None, description="Only with `prompt`: en or de. Left out: en."
+    )
+    for_client: bool = Field(
+        default=False,
+        description="Only with `prompt`: write it only from what the client may see. A report "
+        "written without this can not be shared with the client portal.",
+    )
 
     _clean_title = field_validator("title")(_title)
 
@@ -133,6 +156,11 @@ class ReportSettings(BaseModel):
     def _clean_summary(cls, value: str | None) -> str | None:
         return clean_optional_text(value, max_length=20_000, label="summary")
 
+    @field_validator("prompt")
+    @classmethod
+    def _clean_prompt(cls, value: str | None) -> str | None:
+        return clean_optional_text(value, max_length=MAX_PROMPT_CHARS, label="prompt")
+
     @model_validator(mode="after")
     def _period(self) -> Self:
         default = (
@@ -142,10 +170,11 @@ class ReportSettings(BaseModel):
         )
         kind = self.period_kind or default
         self.period_kind = kind
-        allowed = {
+        by_kind: dict[ReportKind, set[PeriodKind]] = {
             ReportKind.PROJECT_STATUS: {PeriodKind.OVERALL, PeriodKind.WEEKLY},
-            ReportKind.OTHER: {PeriodKind.OVERALL},
-        }.get(self.kind, {PeriodKind.CUSTOM})
+            ReportKind.OTHER: set(PeriodKind),
+        }
+        allowed = by_kind.get(self.kind, {PeriodKind.CUSTOM})
         if kind not in allowed:
             raise ValueError(
                 f"period_kind for {self.kind.value}: "
@@ -168,8 +197,16 @@ class ReportSettings(BaseModel):
                 raise ValueError("period_end must not be before period_start.")
             if (self.period_end - self.period_start).days > MAX_PERIOD_DAYS:
                 raise ValueError("The reporting period can be at most 3 years.")
-        if self.kind == ReportKind.OTHER and (not self.title or not self.summary):
-            raise ValueError("A report of type other needs a title and a summary.")
+        if self.kind == ReportKind.OTHER and (not self.title or not (self.summary or self.prompt)):
+            raise ValueError("A report of type other needs a title and a summary or a prompt.")
+        if self.prompt:
+            if self.kind != ReportKind.OTHER:
+                raise ValueError("Only a report of type other takes a prompt.")
+            if self.summary:
+                raise ValueError("Send a summary or a prompt, not both.")
+            self.language = self.language or ReportLanguage.EN
+        elif self.language or self.for_client:
+            raise ValueError("language and for_client are only used with a prompt.")
         used = set(self.filters.model_dump(exclude_defaults=True))
         allowed_filters = {
             ReportKind.TASKS: {"status_ids", "assignee_ids", "unassigned", "sprint_id"},
@@ -220,6 +257,18 @@ class ReportBrief(BaseModel):
     updated_at: datetime
 
 
+class ReportAi(BaseModel):
+    """How the AI wrote the summary. Never part of what a client reads."""
+
+    prompt: str
+    language: ReportLanguage
+    for_client: bool = Field(
+        description="Written only from what the client may see; else sharing it with the client "
+        "answers 409 AI_REPORT_INTERNAL."
+    )
+    edited: bool = Field(default=False, description="Someone changed the text afterwards.")
+
+
 class ReportOut(ReportBrief):
     filters: ReportFilters
     project_name: str
@@ -227,6 +276,9 @@ class ReportOut(ReportBrief):
     client_name: str | None
     summary: str | None
     content: ReportContent
+    ai: ReportAi | None = Field(
+        default=None, description="Set when the AI wrote the summary from a prompt."
+    )
 
 
 class ReportListOut(BaseModel):
@@ -234,6 +286,7 @@ class ReportListOut(BaseModel):
     total: int
     page: int
     page_size: int
+    ai_available: bool = Field(description=AI_AVAILABLE)
 
 
 class ClientReportBrief(BaseModel):
@@ -244,7 +297,9 @@ class ClientReportBrief(BaseModel):
     period_start: date | None
     period_end: date | None
     prepared_by: str = Field(description="Name.")
-    shared_at: datetime | None
+    shared_at: datetime | None = Field(
+        description="Null = a draft of the client's own that nobody else sees."
+    )
 
 
 class ClientReportDetail(ClientReportBrief):
@@ -253,8 +308,13 @@ class ClientReportDetail(ClientReportBrief):
     summary: str | None
     content: ReportContent
     generated_at: datetime
+    written_by_ai: bool = Field(
+        description="The client's own report, written by the AI. Always false for reports of the "
+        "project team."
+    )
 
 
 class ClientReportListOut(BaseModel):
     items: list[ClientReportBrief]
     total: int
+    ai_available: bool = Field(description=AI_AVAILABLE)

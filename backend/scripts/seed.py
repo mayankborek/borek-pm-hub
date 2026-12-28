@@ -336,19 +336,32 @@ async def seed(
     await session.flush()
 
     password_hash = hash_password(password) if password else None
-    session.add_all(
-        User(
-            id=uid,
-            name=name,
-            email=email,
-            global_role=role.value,
-            password_hash=password_hash,
-            organisation_id=borek.id,
+    user_ids: dict[uuid.UUID, uuid.UUID] = {}
+    for uid, name, email, role in USERS:
+        existing = await session.scalar(
+            select(User).where(or_(User.id == uid, func.lower(User.email) == email))
         )
-        for uid, name, email, role in USERS
-    )
+        if existing is not None:
+            # Preserve bootstrapped accounts, including their credentials and real IDs.
+            if existing.global_role != role.value:
+                raise SystemExit(f"Cannot seed: {email} has role {existing.global_role}.")
+            user_ids[uid] = existing.id
+            continue
+        session.add(
+            User(
+                id=uid,
+                name=name,
+                email=email,
+                global_role=role.value,
+                password_hash=password_hash,
+                organisation_id=borek.id,
+            )
+        )
+        user_ids[uid] = uid
     await session.flush()
-    session.add(OrganisationAccountManager(organisation_id=client.id, user_id=ACCOUNT_MANAGER_ID))
+    session.add(
+        OrganisationAccountManager(organisation_id=client.id, user_id=user_ids[ACCOUNT_MANAGER_ID])
+    )
 
     projects: dict[str, Project] = {}
     status_ids: dict[str, dict[str, uuid.UUID]] = {}
@@ -362,7 +375,7 @@ async def seed(
             target_end_date=today + timedelta(days=end),
             client_organisation_id=client.id if code in CLIENT_PROJECTS else None,
             project_type="external" if code in CLIENT_PROJECTS else "internal",
-            created_by=PM_ID,
+            created_by=user_ids[PM_ID],
         )
         session.add(project)
         await session.flush()
@@ -374,10 +387,10 @@ async def seed(
             session.add(
                 ProjectMember(
                     project_id=project.id,
-                    user_id=user_id,
+                    user_id=user_ids[user_id],
                     project_role=role.value,
                     source=MembershipSource.INVITATION.value,
-                    granted_by=PM_ID,
+                    granted_by=user_ids[PM_ID],
                 )
             )
 
@@ -393,11 +406,11 @@ async def seed(
                 status_id=status_ids[code][status_name],
                 labels=LABELS.get(title, []),
                 priority=priority.value,
-                assignee_id=assignee,
+                assignee_id=user_ids[assignee] if assignee else None,
                 due_date=None if due is None else today + timedelta(days=due),
                 blocked_reason=reason,
                 blocked_at=now if reason else None,
-                created_by=PM_ID,
+                created_by=user_ids[PM_ID],
                 completed_at=now if status_name == "Done" else None,
                 archived_at=now if title in ARCHIVED_TITLES else None,
             )
@@ -416,8 +429,8 @@ async def seed(
                 report_date=today - timedelta(days=2),
                 state=ReportState.PUBLISHED.value,
                 published_at=now,
-                published_by=PM_ID,
-                created_by=PM_ID,
+                published_by=user_ids[PM_ID],
+                created_by=user_ids[PM_ID],
             ),
             Stakeholder(
                 project_id=alpha,
@@ -426,7 +439,7 @@ async def seed(
                 role_title="Sponsor",
                 email="sam.sponsor@client.test",
                 influence=StakeholderInfluence.HIGH.value,
-                created_by=PM_ID,
+                created_by=user_ids[PM_ID],
             ),
             ProjectBudget(project_id=alpha, amount=Decimal("50000.00"), currency="EUR"),
             FinanceEntry(
@@ -435,7 +448,7 @@ async def seed(
                 amount=Decimal("20000.00"),
                 entry_date=today - timedelta(days=30),
                 description="First instalment",
-                created_by=ACCOUNT_MANAGER_ID,
+                created_by=user_ids[ACCOUNT_MANAGER_ID],
             ),
             FinanceEntry(
                 project_id=alpha,
@@ -443,7 +456,7 @@ async def seed(
                 amount=Decimal("12500.00"),
                 entry_date=today - timedelta(days=5),
                 description="Development, first month",
-                created_by=ACCOUNT_MANAGER_ID,
+                created_by=user_ids[ACCOUNT_MANAGER_ID],
             ),
         ]
     )

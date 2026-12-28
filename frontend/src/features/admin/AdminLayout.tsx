@@ -1,18 +1,13 @@
+import { RoleSidebar } from '@/layouts/RoleSidebar';
 import { useCallback, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import flowLogo from '@/assets/bf-flow-logo.svg';
-import borekLogo from '@/assets/bf-borek-logo.svg';
 import { TitleContext, initials, usePopover } from './AdminUi';
 import './admin.css';
 
-const NAV = [
-  { to: paths.adminUsers, label: 'Users', match: ['/admin/users', '/admin/organisations'] },
-  { to: paths.adminAccess, label: 'Access', match: ['/admin/access'] },
-  { to: paths.adminPreProjects, label: 'Pre-Projects', match: ['/admin/pre-projects'] },
-];
+
 
 const titleFor = (pathname: string): string => {
   if (pathname.startsWith('/admin/organisations/new')) return 'New client organisation';
@@ -39,20 +34,8 @@ export function AdminLayout() {
 
   return (
     <TitleContext.Provider value={setPageTitle}>
-      <div className="bf-app">
-        <aside className="bf-side">
-          <Link to={paths.adminUsers} aria-label={t('Borek Flow home')}>
-            <img className="bf-brand" src={flowLogo} alt="Borek Flow" />
-          </Link>
-          <nav aria-label={t('Admin')}>
-            {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} className={n.match.some((m) => pathname.startsWith(m)) ? 'on' : undefined}>
-                {t(n.label)}
-              </NavLink>
-            ))}
-          </nav>
-          <img className="bf-foot" src={borekLogo} alt="Borek Solutions Group" />
-        </aside>
+      <div className="bf-app role-sidebar-shell">
+        <RoleSidebar />
 
         <div className="bf-main">
           <header className="bf-top">

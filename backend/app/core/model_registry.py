@@ -5,6 +5,7 @@ from app.attention import models as _attention  # noqa: F401
 from app.audit import models as _audit  # noqa: F401
 from app.capacity import models as _capacity  # noqa: F401
 from app.change_requests import models as _change_requests  # noqa: F401
+from app.data_center import models as _data_center  # noqa: F401
 from app.finance import models as _finance  # noqa: F401
 from app.milestones import models as _milestones  # noqa: F401
 from app.notifications import models as _notifications  # noqa: F401

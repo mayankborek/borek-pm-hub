@@ -635,6 +635,10 @@ async def test_the_offer_of_a_delivery_project_manager_uploads_pm_and_am_view(
     assert am_upload.status_code == 403
     for user in (world.dev, world.client_user, world.other_pm, world.other_am, world.admin):
         assert (await client.get(endpoint, headers=who(user))).status_code == 403, user.global_role
+    file = f"{API}/offers/{replaced.json()['offer']['id']}/versions/2/file"
+    assert (await client.get(file, headers=who(world.am))).status_code == 200
+    for user in (world.dev, world.client_user, world.other_pm, world.other_am, world.admin):
+        assert (await client.get(file, headers=who(user))).status_code == 403, user.global_role
 
 
 async def test_pre_project_picklists_use_the_administrators_values(

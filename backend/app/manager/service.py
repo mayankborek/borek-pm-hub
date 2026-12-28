@@ -145,6 +145,8 @@ async def _events(session: AsyncSession, projects: dict[uuid.UUID, Project]) -> 
         steps = [(cr.created_at, ChangeRequestStatus.PENDING.value)]
         if cr.review_started_at:
             steps.append((cr.review_started_at, ChangeRequestStatus.IN_REVIEW.value))
+        if cr.sent_to_client_at:
+            steps.append((cr.sent_to_client_at, ChangeRequestStatus.WAITING_FOR_CLIENT.value))
         if cr.decided_at:
             steps.append((cr.decided_at, cr.status))
         events += [

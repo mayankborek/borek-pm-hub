@@ -11,6 +11,8 @@ Types (the frontend builds the text from type + params):
 - task.assigned / task.unassigned / task.updated / task.blocked / task.commented /
   task.mentioned / task.attachment_added  (params: key, title, ...)
 - change_request.submitted / .review_started / .decided / .commented  (params: code, title, ...)
+- change_request.approval_needed  (params: code, title) to the client contacts: an assessment waits
+  for their decision
 - status_report.published  (params: title, report_date, health)
 - project_report.shared  (params: title, kind) to the audiences newly added (app/project_reports)
 - milestone.moved / .done / .shared / .late  (params: code, name, due_date, previous_due_date,
@@ -20,6 +22,9 @@ Types (the frontend builds the text from type + params):
 - attention_item.added  (params: code, name, type, text) to every Manager (BE-04)
 - status_board.blocker_raised  (params: code, name, blocker_status, note) to every Manager and
   the client's Account Managers, when the lead PM sets or changes a blocker / "to discuss"
+- project_document.added (params: name) / project_message.posted (params: text, files = how many,
+  file = the first name) to the other roles
+  on the client project: client contacts, project leads, the client's Account Managers, Managers
 """
 
 import uuid
@@ -30,8 +35,15 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.permissions import is_client
+from app.auth.permissions import (
+    Action,
+    is_account_manager,
+    is_client,
+    is_manager,
+    is_project_manager,
+)
 from app.capacity.models import MilestoneLateAlert
+from app.common.enums import ProjectType
 from app.milestones.models import Milestone
 from app.notifications.service import (
     Recipient,
@@ -47,6 +59,7 @@ from app.users.models import User
 if TYPE_CHECKING:  # avoids import cycles with the domain modules
     from app.attention.models import AttentionItem
     from app.change_requests.models import ChangeRequest
+    from app.data_center.models import ProjectDocument, ProjectMessage
     from app.reporting.models import StatusReport
     from app.requirements.models import Requirement
     from app.tasks.models import Task
@@ -221,6 +234,20 @@ async def _team(session: AsyncSession, project: Project) -> list[uuid.UUID]:
     return await project_leads(session, project.id) + await account_managers(session, project)
 
 
+async def _reviewers(session: AsyncSession, project: Project) -> list[uuid.UUID]:
+    """Client projects: the client's Account Managers, the project leads and every Manager, those
+    who can read the project's change requests right now."""
+    from app.projects.service import allowed_in  # noqa: PLC0415 (import cycle)
+
+    ids = await _team(session, project) + await managers(session)
+    people = await session.scalars(select(User).where(User.id.in_(ids)))
+    return [
+        person.id
+        for person in people
+        if await allowed_in(session, person, project, Action.CHANGE_REQUEST_VIEW)
+    ]
+
+
 async def _change_request(
     session: AsyncSession,
     actor: User,
@@ -244,9 +271,13 @@ async def _change_request(
 async def change_request_submitted(
     session: AsyncSession, actor: User, request: "ChangeRequest"
 ) -> None:
-    """Leads and the client's Account Managers; the client contacts too when staff raised it."""
+    """Leads and the client's Account Managers, on client projects Managers too; the client
+    contacts too when staff raised it."""
     project = await _project(session, request.project_id)
-    ids = await _team(session, project)
+    if project.project_type == ProjectType.EXTERNAL.value:
+        ids = await _reviewers(session, project)
+    else:
+        ids = await _team(session, project)
     if not is_client(actor):
         ids += await client_contacts(session, project)
     await _change_request(
@@ -282,16 +313,39 @@ async def change_request_review_started(
     )
 
 
+async def change_request_sent_to_client(
+    session: AsyncSession, actor: User, request: "ChangeRequest"
+) -> None:
+    """The client contacts who can open the project: their approval is needed."""
+    project = await _project(session, request.project_id)
+    await _change_request(
+        session,
+        actor,
+        request,
+        "change_request.approval_needed",
+        _as(await client_contacts(session, project), "change_requests"),
+    )
+
+
 async def change_request_decided(
     session: AsyncSession, actor: User, request: "ChangeRequest"
 ) -> None:
+    """The client's answer goes to the Account Managers, leads and Managers; a decision on an
+    internal project to whoever follows the request."""
+    project = await _project(session, request.project_id)
+    client_decided = project.project_type == ProjectType.EXTERNAL.value
+    if client_decided:
+        ids = await _reviewers(session, project)
+    else:
+        ids = await _followers(session, request)
     await _change_request(
         session,
         actor,
         request,
         "change_request.decided",
-        _as(await _followers(session, request), "change_requests"),
+        _as(ids, "change_requests"),
         decision=request.status,
+        **({"by_client": True} if client_decided else {}),
     )
 
 
@@ -521,4 +575,62 @@ async def blocker_raised(
             "note": (note or "")[:200],
         },
         recipients=_as(ids, "project_blockers"),
+    )
+
+
+# --- Data Management Center -----------------------------------------------------------------------
+
+
+async def _other_roles(session: AsyncSession, actor: User, project: Project) -> list[Recipient]:
+    """Everyone who can open the project's Data Management Center, except people with the actor's
+    role. Being a lead or an Account Manager is not enough: `with_access` checks each person."""
+    from app.data_center.access import with_access  # noqa: PLC0415 (import cycle)
+
+    ids: list[uuid.UUID] = []
+    if not is_client(actor):
+        ids += await client_contacts(session, project)
+    if not is_project_manager(actor):
+        ids += await project_leads(session, project.id)
+    if not is_account_manager(actor):
+        ids += await account_managers(session, project)
+    if not is_manager(actor):
+        ids += await managers(session)
+    return _as(await with_access(session, project.id, ids), "data_center")
+
+
+async def project_document_added(
+    session: AsyncSession, actor: User, document: "ProjectDocument"
+) -> None:
+    project = await _project(session, document.project_id)
+    await notify(
+        session,
+        actor,
+        "project_document.added",
+        entity_type="project_document",
+        entity_id=document.id,
+        project_id=project.id,
+        params={"name": document.file_name},
+        recipients=await _other_roles(session, actor, project),
+    )
+
+
+async def project_message_posted(
+    session: AsyncSession, actor: User, message: "ProjectMessage", files: list[str]
+) -> None:
+    """One notification per message: its new files do not get their own. `files` is how many are
+    attached and `file` the first name, for a message without text."""
+    project = await _project(session, message.project_id)
+    await notify(
+        session,
+        actor,
+        "project_message.posted",
+        entity_type="project_message",
+        entity_id=message.id,
+        project_id=project.id,
+        params={
+            "text": message.body[:200],
+            "files": len(files),
+            "file": files[0] if files else None,
+        },
+        recipients=await _other_roles(session, actor, project),
     )

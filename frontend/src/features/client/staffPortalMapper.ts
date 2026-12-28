@@ -57,12 +57,14 @@ interface ApiMilestone {
   change_request_code: string | null;
 }
 interface ApiChangeRequest {
+  id: string;
   code: string;
   title: string;
   status: ChangeRequestStatus;
   created_at: string;
   decided_at: string | null;
   review_started_at: string | null;
+  sent_to_client_at: string | null;
 }
 interface ApiStakeholder {
   id: string;
@@ -143,7 +145,8 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
     internal: p.type === 'internal',
     startDate: p.start_date,
     dueDate: p.target_end_date,
-    clientActions: requirements.counts.awaiting_acceptance ?? 0,
+    // The same count as the client's "Awaiting your input".
+    clientActions: (requirements.counts.awaiting_acceptance ?? 0) + crs.items.filter((c) => c.status === 'waiting_for_client').length,
     latestUpdate: newest ? { text: newest.summary, date: newest.report_date } : undefined,
     health: newest ? HEALTH[newest.rag] : null,
     progress: withProgress?.progress_percent ?? null,
@@ -180,7 +183,7 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
     teamSize: detail.members.length,
     status: p.status,
     taskStats,
-    changeRequests: crs.items.map((c) => ({ ref: c.code, title: c.title, status: c.status })),
+    changeRequests: crs.items.map((c) => ({ id: c.id, ref: c.code, title: c.title, status: c.status })),
     reports: published.map(
       (r): ClientReport => ({
         id: r.id,
@@ -200,7 +203,7 @@ async function projectOf(get: Get, p: ApiProject, withTasks: boolean) {
       update: { id: `report-${r.id}`, title: 'New report shared', meta: `${p.name} · ${reportTitle(r.report_date)}` },
     })),
     ...crs.items.map((c) => ({
-      at: c.decided_at ?? c.review_started_at ?? c.created_at,
+      at: c.decided_at ?? c.sent_to_client_at ?? c.review_started_at ?? c.created_at,
       update: { id: `cr-${p.id}-${c.code}-${c.status}`, title: CR_UPDATE[c.status] ?? 'Change request updated', meta: `${p.name} · ${c.code} ${c.title}` },
     })),
   ];

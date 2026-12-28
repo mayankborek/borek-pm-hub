@@ -43,7 +43,7 @@ function Switcher({ current, projects }: { current: ClientProject; projects: Cli
   );
 }
 
-/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Reports / Stakeholders tabs. */
+/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Reports / Data Management Center / Project Offer / Stakeholders tabs. */
 export function AmProjectLayout() {
   const { projectId } = useParams();
   const { t } = usePrefs();
@@ -65,6 +65,10 @@ export function AmProjectLayout() {
     [paths.amProject(project.id), 'Overview', true],
     // Backlog tab hidden (Rina, 10.12.2026); the backlog route still works. No Board (Mayank, 11.12.2026).
     [paths.amReports(project.id), 'Reports'],
+    // Client projects only: the server refuses both on internal projects.
+    ...(project.internal
+      ? []
+      : ([[paths.amDataCenter(project.id), 'Data Management Center'], [paths.amOffer(project.id), 'Project Offer']] as [string, string][])),
     [paths.amStakeholders(project.id), 'Stakeholders'],
   ];
 
