@@ -6,6 +6,9 @@ export const paths = {
   setPassword: '/set-password',
   forgotPassword: '/forgot-password',
   dashboard: '/dashboard',
+  blockedTasks: '/dashboard/blocked-tasks',
+  overdueTasks: '/dashboard/overdue-tasks',
+  allChangeRequests: '/change-requests',
   myWork: '/my-work',
   portfolioHealth: '/portfolio-health',
   projects: '/projects',
@@ -48,11 +51,16 @@ export const paths = {
   clientNotifications: '/client/profile/notifications',
   clientPreferences: '/client/profile/preferences',
   clientProjects: '/client/projects',
+  clientAwaitingInput: '/client/awaiting-input',
+  clientAllMilestones: '/client/milestones',
+  clientAllReports: '/client/reports',
   clientProject: (id: string) => `/client/projects/${id}`,
   clientMilestones: (id: string) => `/client/projects/${id}/milestones`,
   clientReports: (id: string) => `/client/projects/${id}/reports`,
   clientDataCenter: (id: string) => `/client/projects/${id}/data-management-center`,
   clientReport: (id: string, reportId: string) => `/client/projects/${id}/reports/${reportId}`,
+  /** A report the client made: preview, edit, send. */
+  clientOwnReport: (id: string, reportId: string) => `/client/projects/${id}/reports/own/${reportId}`,
   clientChangeRequests: (id: string) => `/client/projects/${id}/change-requests`,
   /** One request, opened on the project's Change Requests tab. */
   clientChangeRequest: (id: string, requestId: string) => `/client/projects/${id}/change-requests?request=${requestId}`,
@@ -73,6 +81,8 @@ export const paths = {
   adminNotifications: '/admin/profile/notifications',
   adminPreferences: '/admin/profile/preferences',
   managerHome: '/manager',
+  managerSharedReports: '/manager/shared-reports',
+  managerUpcomingMilestones: '/manager/upcoming-milestones',
   managerProfile: '/manager/profile',
   managerSecurity: '/manager/profile/security',
   managerNotifications: '/manager/profile/notifications',
@@ -90,6 +100,8 @@ export const paths = {
   managerReports: (id: string) => `/manager/projects/${id}/reports`,
   managerDataCenter: (id: string) => `/manager/projects/${id}/data-management-center`,
   managerReport: (id: string, reportId: string) => `/manager/projects/${id}/reports/${reportId}`,
+  /** A published status report; the Reports tab above holds the generated ones. */
+  managerStatusReport: (id: string, reportId: string) => `/manager/projects/${id}/status-reports/${reportId}`,
   managerChangeRequests: (id: string) => `/manager/projects/${id}/change-requests`,
   managerChangeRequest: (id: string, requestId: string) => `/manager/projects/${id}/change-requests/${requestId}`,
   managerAllChangeRequests: '/manager/change-requests',
@@ -101,6 +113,8 @@ export const paths = {
   managerTeam: '/manager/team',
   managerMyTasks: '/manager/my-tasks',
   amHome: '/account-manager',
+  amBlockedTasks: '/account-manager/blocked-tasks',
+  amOverdueTasks: '/account-manager/overdue-tasks',
   amProfile: '/account-manager/profile',
   amProjects: '/account-manager/projects',
   amProject: (id: string) => `/account-manager/projects/${id}`,
@@ -148,11 +162,9 @@ export interface NavItem {
   icon: string;
 }
 
-/** Sidebar entries, filtered by the current user's role. */
+/** Sidebar entries, filtered by the current user's role. The PM's Projects, Project Health and Change Requests are Dashboard tabs (DashboardTabs.tsx). */
 export const navItems: NavItem[] = [
   { label: 'Dashboard', to: paths.dashboard, roles: ['pm'], icon: '▦' },
   { label: 'My Task', to: paths.myWork, roles: ['developer'], icon: '✓' },
-  { label: 'Projects', to: paths.projects, roles: ['pm'], icon: '▤' },
-  { label: 'Project Health', to: paths.portfolioHealth, roles: ['pm'], icon: '◔' },
   { label: 'Pre-Projects', to: paths.preProjects, roles: ['pm'], icon: '◇' },
 ];

@@ -70,7 +70,7 @@ export function ManagerOverviewPage() {
 
   const choose = (status: ProjectStatus) => {
     setMenu(false);
-    if (detail && status !== detail.status) update.mutate({ input: { status } as never, version: detail.version });
+    if (detail && status !== detail.status) update.mutate({ input: { status }, version: detail.version });
   };
 
   return (

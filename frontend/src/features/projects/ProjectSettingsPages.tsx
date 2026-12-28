@@ -11,10 +11,9 @@ import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import { useProjectContext } from './ProjectLayout';
 import { STATUS_LABEL } from './projectUi';
-import { useOrganisations } from '@/features/admin/organisationsApi';
-import { parseApiError, useAddMember, useRemoveMember, useUpdateProject, type FieldErrors } from './projectsApi';
-import { PROJECT_STATUSES, type Project, type ProjectInput, type ProjectStatus } from './types';
-import { DatePicker } from '@/features/tasks/DatePicker';
+import { parseApiError, useAddMember, useRemoveMember, useUpdateProject } from './projectsApi';
+import { PROJECT_STATUSES, type Project, type ProjectStatus } from './types';
+import { LockIcon } from '@/features/preProjects/OfferNotes';
 import '@/features/tasks/taskDetail.css';
 import './pmSettings.css';
 
@@ -31,181 +30,64 @@ function SettingsTabs({ project, className = 'set-tabs' }: { project: Project; c
   );
 }
 
-/** Settings → Edit project details (project-settings.html): general information, ownership and delivery schedule. */
+/** Settings → Project details: read-only once the project exists, except its status. */
 export function ProjectSettingsPage() {
   const project = useProjectContext();
   const { user } = useAuth();
   const { t } = usePrefs();
   const navigate = useNavigate();
   const update = useUpdateProject(project.id);
-  const clients = useOrganisations();
-  const initial = {
-    name: project.name,
-    type: project.type ?? 'internal',
-    status: project.status,
-    description: project.description ?? '',
-    client: project.client_organisation?.id ?? '',
-    start_date: project.start_date ?? '',
-    target_end_date: project.target_end_date ?? '',
-  };
-  const [form, setForm] = useState(initial);
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState('');
+  const [status, setStatus] = useState<ProjectStatus>(project.status);
+  const [error, setError] = useState('');
   if (user?.role !== 'pm') return <Navigate to={paths.project(project.id)} replace />;
-
-  const set = <K extends keyof typeof initial>(key: K, value: (typeof initial)[K]) => {
-    setForm((f) => ({ ...f, [key]: value }));
-    setErrors((e) => ({ ...e, [key]: '' }));
-  };
 
   const onSubmit = (ev: FormEvent) => {
     ev.preventDefault();
-    setFormError('');
-    const found: FieldErrors = {};
-    if (!form.name.trim()) found.name = t('Project name is required.');
-    if (!form.start_date) found.start_date = t('Start date is required.');
-    if (form.start_date && form.target_end_date && form.target_end_date < form.start_date) found.target_end_date = t('Target end date cannot be before the start date.');
-    if (form.type === 'external' && !form.client) found.client = t('Choose a client for an external project.');
-    setErrors(found);
-    if (Object.keys(found).length) return;
-    const input: Omit<ProjectInput, 'code'> = {
-      name: form.name.trim(),
-      description: form.description.trim() || null,
-      status: form.status,
-      start_date: form.start_date || null,
-      target_end_date: form.target_end_date || null,
-      type: form.type,
-      category: project.category ?? null,
-      priority: project.priority,
-      client_organisation_id: form.type === 'external' ? form.client : null,
-    };
+    setError('');
     update.mutate(
-      { input, version: project.version },
-      {
-        onSuccess: () => navigate(paths.project(project.id)),
-        onError: (err) => {
-          const parsed = parseApiError(err);
-          setErrors(parsed.fields);
-          setFormError(parsed.message);
-        },
-      },
+      { input: { status }, version: project.version },
+      { onSuccess: () => navigate(paths.project(project.id)), onError: (err) => setError(parseApiError(err).message) },
     );
   };
-
-  const err = (id: string) => errors[id] && <span className="ps-err">{errors[id]}</span>;
 
   return (
     <div className="ps">
       <SettingsTabs project={project} className="pa-subtabs" />
-      <h2 className="ps-h2">{t('Edit project details')}</h2>
-      <p className="ps-lead">{t('Update the project information, ownership and delivery schedule.')}</p>
-      {formError && (
-        <div className="form-alert" role="alert">
-          {t(formError)}
-        </div>
-      )}
-      <form
-        onSubmit={onSubmit}
-        onReset={() => {
-          setForm(initial);
-          setErrors({});
-          setFormError('');
-        }}
-        noValidate
-      >
+      <h2 className="ps-h2">{t('Project details')}</h2>
+      <p className="pp-lock ps-locked" role="note"><LockIcon /><span><strong>{t('Details are locked')}.</strong> {t('Changes to scope or dates go through a change request. You can still change the project status.')}</span></p>
+      {error && <div className="form-alert" role="alert">{t(error)}</div>}
+      <form onSubmit={onSubmit} onReset={() => { setStatus(project.status); setError(''); }}>
         <div className="ps-grid">
           <section className="ps-card">
             <h3>{t('General information')}</h3>
-            <p>{t('Keep the project name and description easy to recognise.')}</p>
-            <label className="ps-f">
-              {t('Project name')}
-              <input value={form.name} maxLength={200} onChange={(e) => set('name', e.target.value)} aria-invalid={!!errors.name} />
-              {err('name')}
-            </label>
+            <label className="ps-f">{t('Project name')}<input value={project.name} disabled /></label>
             <div className="ps-two">
-              <label className="ps-f">
-                {t('Project type')}
-                <select value={form.type} onChange={(e) => set('type', e.target.value as 'internal' | 'external')}>
-                  <option value="external">{t('External project')}</option>
-                  <option value="internal">{t('Internal project')}</option>
-                </select>
-              </label>
+              <label className="ps-f">{t('Project type')}<input value={t(project.type === 'external' ? 'External project' : 'Internal project')} disabled /></label>
               <label className="ps-f">
                 {t('Project status')}
-                <select value={form.status} onChange={(e) => set('status', e.target.value as ProjectStatus)}>
-                  {PROJECT_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {t(STATUS_LABEL[s])}
-                    </option>
-                  ))}
+                <select value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)}>
+                  {PROJECT_STATUSES.map((s) => <option key={s} value={s}>{t(STATUS_LABEL[s])}</option>)}
                 </select>
               </label>
             </div>
-            <label className="ps-f">
-              {t('Description')}
-              <textarea value={form.description} onChange={(e) => set('description', e.target.value)} />
-            </label>
+            <label className="ps-f">{t('Description')}<textarea value={project.description ?? ''} disabled /></label>
           </section>
           <div>
             <section className="ps-card">
               <h3>{t('Ownership')}</h3>
-              <p>{t('Choose who is responsible for this project.')}</p>
-              <label className="ps-f">
-                {t('Project Manager')}
-                <select value={user.id} disabled>
-                  <option value={user.id}>{user.name}</option>
-                </select>
-              </label>
-              <label className="ps-f">
-                {t('Client organisation')}
-                <select value={form.client} disabled={form.type === 'internal'} onChange={(e) => set('client', e.target.value)} aria-invalid={!!errors.client}>
-                  <option value="">{t('Select client organisation')}</option>
-                  {(clients.data?.items ?? []).map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-                {err('client')}
-              </label>
+              <label className="ps-f">{t('Project Manager')}<input value={user.name} disabled /></label>
+              <label className="ps-f">{t('Client organisation')}<input value={project.client_organisation?.name ?? '-'} disabled /></label>
             </section>
             <section className="ps-card ps-sched">
               <h3>{t('Delivery schedule')}</h3>
-              <p>{t('Set the planned start and target finish.')}</p>
               <div className="ps-two">
-                <div className="ps-f ps-date">
-                  {t('Start date')}
-                  <DatePicker
-                    label="Start date"
-                    value={form.start_date || null}
-                    max={form.target_end_date || null}
-                    hint="Start date must be on or before target finish."
-                    error="Pick a date on or before the target finish."
-                    onChange={(v) => set('start_date', v ?? '')}
-                  />
-                  {err('start_date')}
-                </div>
-                <div className="ps-f ps-date">
-                  {t('Target finish')}
-                  <DatePicker
-                    label="Target finish"
-                    value={form.target_end_date || null}
-                    min={form.start_date || null}
-                    hint="Target finish must be on or after start date."
-                    error="Pick a date on or after the start date."
-                    onChange={(v) => set('target_end_date', v ?? '')}
-                  />
-                  {err('target_end_date')}
-                </div>
+                <label className="ps-f">{t('Start date')}<input type="date" value={project.start_date ?? ''} disabled /></label>
+                <label className="ps-f">{t('Target finish')}<input type="date" value={project.target_end_date ?? ''} disabled /></label>
               </div>
             </section>
             <div className="ps-actions">
-              <button type="reset" className="ps-btn">
-                {t('Cancel')}
-              </button>
-              <button type="submit" className="ps-btn primary" disabled={update.isPending}>
-                {t(update.isPending ? 'Saving…' : 'Save changes')}
-              </button>
+              <button type="reset" className="ps-btn">{t('Cancel')}</button>
+              <button type="submit" className="ps-btn primary" disabled={update.isPending || status === project.status}>{t(update.isPending ? 'Saving…' : 'Save changes')}</button>
             </div>
           </div>
         </div>

@@ -6,6 +6,7 @@ for lines that start with "Phase" / "Meilenstein" / "Milestone" and carry dates:
     Phase 1: Discovery  01.03.2027 - 31.03.2027
     Milestone: Kick-off completed, 15.03.2027, Deliverable: Kick-off minutes
     | Phase 2 | Build | 01.04.2027 | 30.06.2027 |      (a table row)
+    Phase 3: Handover, 1 July 2027 to 16 July 2027      (also 1. Juli 2027)
 
 What it finds is only a proposal: the PM reviews and edits it before anything is created. When
 nothing is found the PM fills the phases and milestones in by hand. A legacy .doc cannot be read.
@@ -31,7 +32,21 @@ from app.preprojects.schemas import (
 )
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})|(\d{1,2})[./](\d{1,2})[./](\d{4})")
+# Month names in English and German, by their first three letters.
+_MONTHS = {
+    name: number
+    for number, names in enumerate(
+        ("jan", "feb", "mar mär mrz", "apr", "may mai", "jun", "jul", "aug", "sep", "oct okt")
+        + ("nov", "dec dez"),
+        start=1,
+    )
+    for name in names.split()
+}
+_DATE = re.compile(
+    r"(\d{4}-\d{2}-\d{2})|(\d{1,2})[./](\d{1,2})[./](\d{4})"
+    rf"|(\d{{1,2}})\.?\s+({'|'.join(_MONTHS)})[a-zä]*\.?\s+(\d{{4}})",
+    re.I,
+)
 _PHASE = re.compile(r"^\W*(phase|phasen|stage|etappe)\b[\s\d.:)\-–—]*", re.I)
 _MILESTONE = re.compile(r"^\W*(milestone|meilenstein|ms)\b[\s\d.:)\-–—]*", re.I)
 _DELIVERABLE = re.compile(r"\b(deliverable|liefergegenstand|lieferobjekt)\s*[:\-–]\s*(.+)$", re.I)
@@ -41,9 +56,14 @@ MAX_BYTES_TEXT = 2_000_000
 
 def _dates(line: str) -> list[date]:
     found: list[date] = []
-    for iso, d, m, y in _DATE.findall(line):
+    for iso, d, m, y, day, month, year in _DATE.findall(line):
         try:
-            found.append(date.fromisoformat(iso) if iso else date(int(y), int(m), int(d)))
+            if iso:
+                found.append(date.fromisoformat(iso))
+            elif month:
+                found.append(date(int(year), _MONTHS[month.lower()], int(day)))
+            else:
+                found.append(date(int(y), int(m), int(d)))
         except ValueError:
             continue
     return found

@@ -126,42 +126,6 @@ async def test_external_needs_exactly_one_client_and_internal_none(
     assert await session.scalar(select(func.count(Project.id))) == 0
 
 
-async def test_patch_keeps_client_and_type_together(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    pm = await make_user(session, GlobalRole.PM)
-    acme = await make_client_org(session)
-    project_id = (await create(client, pm)).json()["id"]
-    url = f"{PROJECTS}/{project_id}"
-
-    async def patch(**body: object) -> httpx.Response:
-        version = (await client.get(url, headers=as_user(pm))).json()["version"]
-        return await client.patch(url, json={"version": version, **body}, headers=as_user(pm))
-
-    only_type = await patch(type="external")
-    only_client = await patch(client_organisation_id=str(acme.id))
-    both = await patch(type="external", client_organisation_id=str(acme.id))
-    drop_client = await patch(client_organisation_id=None)
-    back = await patch(type="internal", client_organisation_id=None)
-
-    assert only_type.status_code == 422
-    assert only_type.json()["error"]["details"][0]["issue"] == "client_must_match_type"
-    assert only_client.status_code == 422
-    assert both.status_code == 200, both.text
-    assert both.json()["type"] == "external"
-    assert drop_client.status_code == 422
-    assert back.status_code == 200
-    assert back.json()["type"] == "internal"
-    assert back.json()["client_organisation"] is None
-    audit = await session.scalars(
-        select(AuditEvent).where(AuditEvent.action == "project.type_changed")
-    )
-    assert [(e.before, e.after) for e in audit] == [
-        ({"type": "internal"}, {"type": "external"}),
-        ({"type": "external"}, {"type": "internal"}),
-    ]
-
-
 async def test_patch_changes_category_and_priority(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -174,17 +138,15 @@ async def test_patch_changes_category_and_priority(
         return await client.patch(url, json={"version": version, **body}, headers=as_user(pm))
 
     changed = await patch(priority="lowest", category="Data")
-    kept = await patch(name="Renamed")
+    kept = await patch(status="active")
     cleared = await patch(category="")
     no_priority = await patch(priority=None)
-    no_type = await patch(type=None)
 
     assert changed.json()["priority"] == "lowest"
     assert changed.json()["category"] == "Data"
     assert kept.json()["category"] == "Data"
     assert cleared.json()["category"] is None
     assert no_priority.status_code == 422
-    assert no_type.status_code == 422
 
 
 async def test_the_database_refuses_a_client_that_does_not_match_the_type(

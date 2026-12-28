@@ -1,3 +1,4 @@
+import { DashboardTabs, PM_TABS, isDashboardPage } from '@/features/dashboard/DashboardTabs';
 import { RoleSidebar } from '@/layouts/RoleSidebar';
 import { Outlet, useLocation } from 'react-router-dom';
 import { navItems, paths } from '@/app/routes';
@@ -23,6 +24,10 @@ export function AppLayout() {
           ? 'Create Project'
           : pathname === paths.projects && user.role === 'developer'
           ? 'My Projects'
+          : user.role === 'pm' && isDashboardPage(PM_TABS, pathname)
+          ? 'Dashboard'
+          : pathname.startsWith(`${paths.portfolioHealth}/`)
+          ? 'Project Health'
           : /^\/projects\/(?!new$)[^/]+\/board\/?$/.test(pathname)
         ? 'Board'
         : /^\/projects\/(?!new$)[^/]+\/list\/?$/.test(pathname)
@@ -44,6 +49,8 @@ export function AppLayout() {
         : navItems.find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))?.label ?? 'Borek Flow';
 
 
+  // Projects, their tasks, Project Health and change requests are all reached from the Dashboard tabs.
+
   return (
     <div className="shell pm role-sidebar-shell">
       <RoleSidebar />
@@ -61,6 +68,7 @@ export function AppLayout() {
         </header>
         <main className="content">
           <div className="fit">
+            {user.role === 'pm' && <DashboardTabs tabs={PM_TABS} />}
             <Outlet />
           </div>
         </main>

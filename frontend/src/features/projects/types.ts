@@ -42,6 +42,8 @@ export interface Project {
   client_organisation?: { id: string; name: string } | null;
   /** Only on the detail read (GET /projects/{id}). */
   members?: { user_id: string; project_role: 'project_lead' | 'developer' }[];
+  /** Only on the detail read: created from a Project Offer, so its phases and milestones change only with an approved change request. */
+  made_from_offer?: boolean;
 }
 
 export interface ProjectInput {

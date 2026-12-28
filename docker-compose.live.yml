@@ -75,6 +75,9 @@ services:
       AI_MAX_CONTEXT_CHARS: ${AI_MAX_CONTEXT_CHARS:-40000}
       AI_REPORTS_PER_HOUR: ${AI_REPORTS_PER_HOUR:-10}
       AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-3}
+      # Reports of the type "Other (AI)"; empty = off.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_REPORTS_PER_DAY: ${AI_REPORTS_PER_DAY:-30}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Visitor IP from X-Forwarded-For (Caddy -> nginx -> API) for the sign-in rate limit. Safe
       # only because the API port below is reachable from this machine alone.

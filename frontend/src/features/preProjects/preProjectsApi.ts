@@ -9,7 +9,8 @@ export interface Person {
   email: string;
 }
 
-export type OfferStatus = 'draft' | 'sent' | 'accepted' | 'declined';
+/** Saved = locked. The Project Manager sees it from `sent` on and accepts it, which creates the project. `incomplete`: saved before offers held the project name, code and team; it is completed once. */
+export type OfferStatus = 'locked' | 'sent' | 'accepted' | 'incomplete';
 
 export interface PreProjectBrief {
   id: string;
@@ -23,6 +24,8 @@ export interface PreProjectBrief {
   status: string;
   decision_date: string | null;
   offer_status: OfferStatus | null;
+  /** Nobody has added an offer yet. False without a status: the offer was not sent to this Project Manager yet. */
+  offer_missing: boolean;
   project_id: string | null;
   updated_at: string;
 }
@@ -34,9 +37,8 @@ export interface PreProject extends PreProjectBrief {
   second_meeting_date: string | null;
   source_ref: string | null;
   version: number;
-  can_edit: boolean;
+  /** The Manager assigns the PM; every other detail is locked. */
   can_assign: boolean;
-  can_create_project: boolean;
 }
 
 export interface PreProjectOptions {
@@ -45,21 +47,13 @@ export interface PreProjectOptions {
   statuses: string[];
   project_managers: Person[];
   account_managers: Person[];
+  /** Who can be a team member in an offer. */
+  team: Person[];
 }
 
-export type PreProjectPatch = Partial<{
-  client_name: string;
-  contact_name: string | null;
-  contact_position: string | null;
-  account_manager_id: string | null;
+export interface PreProjectPatch {
   project_manager_id: string | null;
-  problem_statement: string | null;
-  project_type: string | null;
-  size_tier: string | null;
-  status: string;
-  decision_date: string | null;
-  second_meeting_date: string | null;
-}>;
+}
 
 export interface OfferPhase {
   name: string;
@@ -72,12 +66,26 @@ export interface OfferMilestone {
   due_date: string;
   deliverable: string | null;
 }
-export interface OfferForm {
-  client: string;
-  summary: string | null;
-  scope: string | null;
+export interface OfferPlan {
   phases: OfferPhase[];
   milestones: OfferMilestone[];
+}
+/** The offer of a project that exists already: name, code, client and team are the project's. */
+export interface ProjectOfferInput extends OfferPlan {
+  summary: string | null;
+  scope: string | null;
+}
+/** The offer on a Pre-Project: the project is created from exactly this. */
+export interface OfferInput extends ProjectOfferInput {
+  project_name: string;
+  project_code: string;
+  team: string[];
+}
+/** What is read. Offers saved before the lock have no project name, code or team. */
+export interface OfferForm extends Omit<OfferInput, 'project_name' | 'project_code'> {
+  client: string;
+  project_name: string | null;
+  project_code: string | null;
 }
 
 export interface OfferVersion {
@@ -100,27 +108,26 @@ export interface Offer {
   version: number;
   versions: OfferVersion[];
   form: OfferForm | null;
-  extraction: OfferForm | null;
-  can_edit: boolean;
-  can_create_project: boolean;
+  team: Person[];
+  can_send: boolean;
+  can_accept: boolean;
   updated_at: string;
 }
 
 export interface OfferState {
   offer: Offer | null;
-  can_edit: boolean;
+  /** There is no offer yet, or it is incomplete. */
+  can_add: boolean;
+  missing: boolean;
+  not_sent: boolean;
 }
 
-export interface ProjectFromOffer {
-  offer_version: number;
+export interface CreatedProject {
+  project_id: string;
   code: string;
-  name: string;
-  description: string | null;
-  start_date: string | null;
-  target_end_date: string | null;
-  client_organisation_id: string | null;
-  phases: OfferPhase[];
-  milestones: OfferMilestone[];
+  phases: number;
+  milestones: number;
+  team: number;
 }
 
 const KEY = ['pre-projects'] as const;
@@ -155,6 +162,32 @@ export function useUpdatePreProject(id: string) {
   });
 }
 
+/** Reading a file and saving, the same on a Pre-Project and on a project. */
+function useOfferFile<T extends ProjectOfferInput>(path: string, onSaved: (state: OfferState) => void) {
+  return {
+    /** The phases and milestones found in a file; nothing is saved. */
+    read: useMutation({
+      mutationFn: (file: File) => {
+        const body = new FormData();
+        body.append('file', file);
+        return api<OfferPlan>(`${path}/read-file`, { method: 'POST', body });
+      },
+    }),
+    /** Save and lock, with the uploaded file when there is one. `version`: of an incomplete offer. */
+    save: useMutation({
+      mutationFn: ({ form, file, version }: { form: T; file: File | null; version?: number }) => {
+        if (!file) return api<OfferState>(path, { method: 'PUT', body: JSON.stringify({ form, ...(version && { version }) }) });
+        const body = new FormData();
+        body.append('file', file);
+        body.append('form', JSON.stringify(form));
+        if (version) body.append('version', String(version));
+        return api<OfferState>(`${path}/upload`, { method: 'POST', body });
+      },
+      onSuccess: onSaved,
+    }),
+  };
+}
+
 const offerKey = (id: string) => [...KEY, 'offer', id];
 
 export const usePreProjectOffer = (id: string | undefined) =>
@@ -167,40 +200,24 @@ export function useOfferMutations(id: string) {
     void qc.invalidateQueries({ queryKey: [...KEY, 'one', id] });
     void qc.invalidateQueries({ queryKey: [...KEY, 'list'] });
   };
+  const reload = () => {
+    void qc.invalidateQueries({ queryKey: offerKey(id) });
+    void qc.invalidateQueries({ queryKey: [...KEY, 'one', id] });
+  };
+  const post = <T,>(action: string, body: object) => api<T>(`/pre-projects/${id}/offer/${action}`, { method: 'POST', body: JSON.stringify(body) });
+  const file = useOfferFile<OfferInput>(`/pre-projects/${id}/offer`, done);
   return {
-    save: useMutation({
-      mutationFn: (d: { form: OfferForm; version: number | null }) => api<OfferState>(`/pre-projects/${id}/offer`, { method: 'PUT', body: JSON.stringify(d) }),
-      onSuccess: done,
-    }),
-    upload: useMutation({
-      mutationFn: ({ file, version }: { file: File; version: number | null }) => {
-        const body = new FormData();
-        body.append('file', file);
-        if (version) body.append('version', String(version));
-        return api<OfferState>(`/pre-projects/${id}/offer/upload`, { method: 'POST', body });
+    ...file,
+    send: useMutation({ mutationFn: (version: number) => post<OfferState>('send', { version }), onSuccess: done, onError: reload }),
+    accept: useMutation({
+      mutationFn: (version: number) => post<CreatedProject>('accept', { version }),
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: KEY });
+        void qc.invalidateQueries({ queryKey: ['projects'] });
       },
-      onSuccess: done,
-    }),
-    status: useMutation({
-      mutationFn: (d: { version: number; status: OfferStatus }) => api<OfferState>(`/pre-projects/${id}/offer/status`, { method: 'POST', body: JSON.stringify(d) }),
-      onSuccess: done,
-      onError: () => void qc.invalidateQueries({ queryKey: offerKey(id) }),
+      onError: reload,
     }),
   };
-}
-
-export const useProjectPreview = (id: string, enabled: boolean) =>
-  useQuery({ queryKey: [...KEY, 'preview', id], enabled, retry: false, gcTime: 0, queryFn: () => api<ProjectFromOffer>(`/pre-projects/${id}/create-project`) });
-
-export function useCreateProjectFromOffer(id: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (d: ProjectFromOffer) => api<{ project_id: string; code: string; phases: number; milestones: number }>(`/pre-projects/${id}/create-project`, { method: 'POST', body: JSON.stringify(d) }),
-    onSuccess: () => {
-      qc.removeQueries({ queryKey: [...KEY, 'preview', id] }); // the project exists now: nothing left to preview
-      void qc.invalidateQueries({ queryKey: KEY });
-    },
-  });
 }
 
 // --- the offer of a delivery project (Manager workspace) -------------------------------------
@@ -208,17 +225,9 @@ export function useCreateProjectFromOffer(id: string) {
 export const useProjectOffer = (projectId: string) =>
   useQuery({ queryKey: ['project-offer', projectId], queryFn: () => api<OfferState>(`/projects/${projectId}/offer`), retry: false });
 
-export function useUploadProjectOffer(projectId: string) {
+export function useProjectOfferMutations(projectId: string) {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ file, version }: { file: File; version: number | null }) => {
-      const body = new FormData();
-      body.append('file', file);
-      if (version) body.append('version', String(version));
-      return api<OfferState>(`/projects/${projectId}/offer/upload`, { method: 'POST', body });
-    },
-    onSuccess: (state) => qc.setQueryData(['project-offer', projectId], state),
-  });
+  return useOfferFile<ProjectOfferInput>(`/projects/${projectId}/offer`, (state) => qc.setQueryData(['project-offer', projectId], state));
 }
 
 /** Files need the auth header, so they are fetched and saved from a blob. */
@@ -236,11 +245,20 @@ export async function downloadOffer(offer: Offer, version: OfferVersion) {
   URL.revokeObjectURL(url);
 }
 
-export const emptyForm = (client: string): OfferForm => ({ client, summary: null, scope: null, phases: [], milestones: [] });
-
 // --- create a Pre-Project (Manager) ------------------------------------------------------------
 
-export type PreProjectNew = PreProjectPatch & { client_name: string };
+export interface PreProjectNew extends PreProjectPatch {
+  client_name: string;
+  contact_name: string | null;
+  contact_position: string | null;
+  account_manager_id: string | null;
+  problem_statement: string | null;
+  project_type: string | null;
+  size_tier: string | null;
+  decision_date: string | null;
+  second_meeting_date: string | null;
+  status?: string;
+}
 
 export function useCreatePreProject() {
   const qc = useQueryClient();

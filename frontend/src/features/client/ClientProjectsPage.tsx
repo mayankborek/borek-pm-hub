@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useUrlFilter } from '@/shared/useUrlFilter';
+import { STATUS_LABEL } from '@/features/projects/projectUi';
+import { PROJECT_STATUSES, type ProjectStatus } from '@/features/projects/types';
 import { usePortalPaths } from './portalPaths';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { longDate, pct } from './format';
@@ -8,14 +11,14 @@ import { HEALTH_LABEL } from './labels';
 import { Icon } from './icons';
 import { EmptyCard, PortalPending } from './ui';
 import './clientScreens.css';
+import '@/shared/ui/cardLink.css';
 
-type Filter = 'all' | 'active' | 'completed';
-
+/** Clients: finished or not, by published progress. Managers: the project's own status, as on their dashboard. */
 export function ClientProjectsPage() {
   const pp = usePortalPaths();
   const { t, lang } = usePrefs();
   const query = useClientPortal();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useUrlFilter('status', PROJECT_STATUSES);
   const [search, setSearch] = useState('');
   const { data } = query;
   if (!data) return <PortalPending query={query} />;
@@ -23,16 +26,18 @@ export function ClientProjectsPage() {
   const { projects, today } = data;
   if (!projects.length) return <EmptyCard />;
 
-  const completed = (p: (typeof projects)[number]) => (p.progress ?? 0) >= 100;
-  const counts = { all: projects.length, active: projects.filter((p) => !completed(p)).length, completed: projects.filter(completed).length };
+  const statusOf = (p: (typeof projects)[number]): ProjectStatus => p.status ?? ((p.progress ?? 0) >= 100 ? 'completed' : 'active');
+  const count = (s: ProjectStatus) => projects.filter((p) => statusOf(p) === s).length;
+  const staff = projects.some((p) => p.status);
   const q = search.trim().toLowerCase();
   const shown = projects
-    .filter((p) => filter === 'all' || (filter === 'completed') === completed(p))
+    .filter((p) => !filter || statusOf(p) === filter)
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
-  const chips: [Filter, string][] = [
-    ['all', 'All projects'],
-    ['active', 'Active'],
-    ['completed', 'Completed'],
+  const chips: { key: ProjectStatus | ''; label: string; n: number }[] = [
+    { key: '', label: 'All projects', n: projects.length },
+    ...PROJECT_STATUSES
+      .filter((s) => (staff ? count(s) > 0 || filter === s : s === 'active' || s === 'completed'))
+      .map((s) => ({ key: s, label: s === 'active' ? 'Active' : STATUS_LABEL[s], n: count(s) })),
   ];
 
   return (
@@ -42,13 +47,13 @@ export function ClientProjectsPage() {
           <h1>{t('Your projects')}</h1>
           <p>{t('View and track all your projects with Borek.')}</p>
         </div>
-        <span className="cx-badge">{t('{n} active projects', { n: counts.active })}</span>
+        <span className="cx-badge">{t('{n} active projects', { n: count('active') })}</span>
       </section>
 
       <div className="cx-filters">
-        {chips.map(([key, label]) => (
+        {chips.map(({ key, label, n }) => (
           <button key={key} type="button" className="cx-chip" aria-pressed={filter === key} onClick={() => setFilter(key)}>
-            {t(label)} · {counts[key]}
+            {t(label)} · {n}
           </button>
         ))}
         <label className="cx-search">
@@ -66,11 +71,11 @@ export function ClientProjectsPage() {
         {shown.map((p) => {
           const next = nextMilestone(p, today);
           return (
-            <article className="cx-card cx-pr" key={p.id}>
+            <article className="cx-card cx-pr card-link-area" key={p.id}>
               <div className="cx-hd">
                 <span className="cx-picon"><Icon name="briefcase" className="cx-ico cx-22" strokeWidth={1.6} /></span>
                 <div>
-                  <h3><Link to={pp.project(p.id)} style={{ color: 'inherit', textDecoration: 'none' }}>{p.name}</Link></h3>
+                  <h3><Link className="card-link-cover" to={pp.project(p.id)} style={{ color: 'inherit', textDecoration: 'none' }}>{p.name}</Link></h3>
                   <div className="cx-id">{p.code} · {p.category}</div>
                 </div>
               </div>

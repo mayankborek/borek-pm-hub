@@ -9,6 +9,7 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import '@/features/projects/pmProjects.css';
 import './dashboard.css';
+import '@/shared/ui/cardLink.css';
 
 const PROJECT_CARDS = 4;
 const HEALTH_TONE = { 'On Track': 'good', 'At Risk': 'warn', 'Off Track': 'bad' } as const;
@@ -49,24 +50,27 @@ function DashboardBody({ data, details }: { data: PmDashboard; details: Project[
   const { t } = usePrefs();
   const today = todayIso();
   const byId = new Map(details.map((p) => [p.id, p]));
-  const external = details.filter((p) => p.type === 'external').length;
-  const internal = details.length - external;
+  // Cancelled projects are not in the total, so they are not in its split either.
+  const counted = details.filter((p) => p.status !== 'cancelled');
+  const external = counted.filter((p) => p.type === 'external').length;
+  const internal = counted.length - external;
   const active = data.projects.filter((p) => p.status === 'active');
   const planning = data.projects.filter((p) => p.status === 'planned');
   const shown = data.projects.slice(0, PROJECT_CARDS);
   const firstBlocked = data.blocked.items[0];
 
   const metrics = [
-    { label: t('Total projects'), value: data.projects_total, note: details.length ? t('{e} external · {i} internal', { e: external, i: internal }) : t('Across all projects'), icon: 'folder' as const, tone: 'navy' },
+    { label: t('Total projects'), value: data.projects_total, note: details.length ? t('{e} external · {i} internal', { e: external, i: internal }) : t('Across all projects'), icon: 'folder' as const, tone: 'navy', to: paths.projects },
     {
       label: t('Active projects'),
       value: data.active_projects,
       note: data.active_projects === 0 && planning.length ? t('{name} is in planning', { name: planning[0].name }) : t('{n} in total', { n: data.projects_total }),
       icon: 'layers' as const,
       tone: 'blue',
+      to: `${paths.projects}?status=active`,
     },
-    { label: t('Blocked tasks'), value: data.summary.blocked, note: firstBlocked ? t('{name} needs attention', { name: firstBlocked.title }) : t('Nothing is blocked'), icon: 'ban' as const, tone: 'orange' },
-    { label: t('Overdue tasks'), value: data.summary.overdue, note: t('Open tasks past due · {date}', { date: formatDate(today) }), icon: 'clock' as const, tone: 'red' },
+    { label: t('Blocked tasks'), value: data.summary.blocked, note: firstBlocked ? t('{name} needs attention', { name: firstBlocked.title }) : t('Nothing is blocked'), icon: 'ban' as const, tone: 'orange', to: paths.blockedTasks },
+    { label: t('Overdue tasks'), value: data.summary.overdue, note: t('Open tasks past due · {date}', { date: formatDate(today) }), icon: 'clock' as const, tone: 'red', to: paths.overdueTasks },
   ];
 
   // Next actions: the delivery date that falls first, then the most urgent task.
@@ -79,12 +83,12 @@ function DashboardBody({ data, details }: { data: PmDashboard; details: Project[
     <>
       <section className="metrics" aria-label={t('Metrics overview')}>
         {metrics.map((m) => (
-          <article className="metric" key={m.label}>
+          <Link className="metric card-link" to={m.to} key={m.label}>
             <h3>{m.label}</h3>
             <span className={`metric-ico ${m.tone}`}><PmIcon name={m.icon} /></span>
             <strong>{m.value}</strong>
-            <span>{m.note}</span>
-          </article>
+            <span title={m.note}>{m.note}</span>
+          </Link>
         ))}
       </section>
 
@@ -94,14 +98,14 @@ function DashboardBody({ data, details }: { data: PmDashboard; details: Project[
           <h3>{t('Your next actions')}</h3>
           <ul>
             {nextProject && (
-              <li>
-                <b>{nextProject.name} · {formatDate(nextProject.target_end_date)}</b>
+              <li className="panel-link">
+                <b><Link className="card-link-cover" to={paths.project(nextProject.id)}>{nextProject.name} · {formatDate(nextProject.target_end_date)}</Link></b>
                 <span>{t('Delivery date approaching. Review project status.')}</span>
               </li>
             )}
             {urgent && (
-              <li>
-                <b>{urgent.title}</b>
+              <li className="panel-link">
+                <b><Link className="card-link-cover" to={paths.task(urgent.id)}>{urgent.title}</Link></b>
                 <span>{[urgent.project_name, urgent.status.name, urgent.due_date && t('Due {date}', { date: formatDate(urgent.due_date) })].filter(Boolean).join(' · ')}</span>
               </li>
             )}
@@ -131,11 +135,11 @@ function GlanceCard({ p, detail }: { p: DashboardProject; detail?: Project }) {
   const health = healthOf({ status: p.status, task_summary: p.tasks } as Project);
   const external = detail?.type === 'external';
   return (
-    <article className="card glance-card">
+    <article className="card glance-card card-link-area">
       <div className="glance-head">
         <span className="glance-ico"><PmIcon name={external ? 'briefcase' : 'layers'} /></span>
         <div>
-          <h3><Link to={paths.project(p.id)}>{p.name}</Link></h3>
+          <h3><Link className="card-link-cover" to={paths.project(p.id)}>{p.name}</Link></h3>
           <p>{detail?.client_organisation?.name ?? (external ? t('Client project') : t('Internal initiative'))}</p>
         </div>
       </div>
@@ -175,10 +179,10 @@ function AttentionAreas({ data, today }: { data: PmDashboard; today: string }) {
       ) : (
         <ul className="attn-list">
           {items.map(({ task, kind }) => (
-            <li key={task.id}>
+            <li className="panel-link" key={task.id}>
               <span className={`attn-ico ${kind}`}><PmIcon name={kind === 'blocked' ? 'warning' : 'clock'} /></span>
               <div>
-                <Link to={paths.task(task.id)} className="attn-title">{task.title}</Link>
+                <Link to={paths.task(task.id)} className="attn-title card-link-cover">{task.title}</Link>
                 <span className="attn-meta">
                   {[
                     t(kind === 'blocked' ? 'Blocked' : 'Overdue'),

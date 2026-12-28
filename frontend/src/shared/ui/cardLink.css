@@ -1,0 +1,16 @@
+/* Whole-card links. A number card is itself a link (`card-link`); a project card keeps one real link, stretched over
+   the card (`card-link-area` on the card, `card-link-cover` on the link), so screen readers hear a single link. */
+.card-link, .card-link-area { transition: border-color .15s, box-shadow .15s; }
+a.card-link, .cp a.card-link { color: inherit; text-decoration: none; }
+a.card-link:hover, .cp a.card-link:hover { text-decoration: none; }
+.card-link-area { position: relative; }
+.card-link-cover::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.card-link:hover, .card-link-area:hover { border-color: var(--link); box-shadow: 0 2px 10px rgba(13, 18, 64, .1); }
+.card-link:focus-visible, .card-link-area:has(.card-link-cover:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+.card-link-cover:focus-visible { outline: none; }
+
+/* An entry inside a dashboard panel: the whole row opens what it names. */
+.panel-link { position: relative; }
+.panel-link:hover .card-link-cover { text-decoration: underline; }
+.panel-link:has(.card-link-cover:focus-visible) { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 4px; }
+.panel-link .card-link-cover, .cp .panel-link .card-link-cover, .shell.pm .dashboard .panel-link .card-link-cover:not(.attn-title) { color: var(--ink); font-size: inherit; font-weight: inherit; }

@@ -70,3 +70,19 @@ export const nextMilestone = (p: ClientProject, today: string) =>
   [...p.milestones]
     .filter((m) => m.state !== 'done' && m.dueDate >= today)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+
+/** "Upcoming milestones" on the dashboards looks this many days ahead (the server uses the same window for Managers). */
+export const UPCOMING_DAYS = 14;
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Open milestones of all projects by due date: every one still ahead (`all`) and those the card counts (`soon`). */
+export function upcomingMilestones(projects: ClientProject[], today: string) {
+  const all = projects
+    .flatMap((p) => p.milestones.filter((m) => m.state !== 'done' && m.dueDate >= today).map((m) => ({ p, m })))
+    .sort((a, b) => a.m.dueDate.localeCompare(b.m.dueDate) || a.p.name.localeCompare(b.p.name));
+  return { all, soon: all.filter(({ m }) => m.dueDate <= addDays(today, UPCOMING_DAYS)) };
+}
+
+/** Published status reports of all projects, newest first. */
+export const sharedReports = (projects: ClientProject[]) =>
+  projects.flatMap((p) => p.reports.map((r) => ({ p, r }))).sort((a, b) => b.r.publishedAt.localeCompare(a.r.publishedAt));

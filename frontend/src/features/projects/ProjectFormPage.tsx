@@ -1,14 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Link, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '@/app/routes';
-import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { useProjectMembers, type AssignableUser } from '@/features/tasks/tasksApi';
+import { type AssignableUser } from '@/features/tasks/tasksApi';
 import { PrioritySelect } from '@/features/tasks/PrioritySelect';
 import { useOrganisations } from '@/features/admin/organisationsApi';
 import { MemberPicker } from './MemberPicker';
-import { parseApiError, useCreateProject, useProject, useSyncMembers, useUpdateProject, useProjectCategories, type FieldErrors } from './projectsApi';
+import { parseApiError, useCreateProject, useProjectCategories, type FieldErrors } from './projectsApi';
 import { STATUS_LABEL } from './projectUi';
 import { PROJECT_STATUSES, type Project, type ProjectInput, type ProjectStatus } from './types';
 import './projects.css';
@@ -35,29 +34,11 @@ const NEW_CLIENT = '__new__';
 
 const EMPTY: FormState = { code: '', name: '', description: '', status: 'planned', start_date: '', target_end_date: '', type: 'internal', client: '', new_client_name: '', contact_name: '', contact_email: '', category: '', priority: 'medium' };
 
-const fromProject = (p: Project): FormState => ({
-  code: p.code,
-  name: p.name,
-  description: p.description ?? '',
-  status: p.status,
-  start_date: p.start_date ?? '',
-  target_end_date: p.target_end_date ?? '',
-  type: p.type ?? 'internal',
-  client: p.client_organisation?.id ?? '',
-  new_client_name: '',
-  contact_name: '',
-  contact_email: '',
-  category: p.category ?? '',
-  priority: p.priority ?? 'medium',
-});
-
 /** Mirrors the backend rules so most mistakes are caught before the request. The server stays the authority. */
-function validate(f: FormState, isEdit: boolean, t: (s: string) => string): FieldErrors {
+function validate(f: FormState, t: (s: string) => string): FieldErrors {
   const e: FieldErrors = {};
-  if (!isEdit) {
-    if (!f.code.trim()) e.code = t('Project code is required.');
-    else if (f.code.trim().length > 20) e.code = t('Use 20 characters or fewer.');
-  }
+  if (!f.code.trim()) e.code = t('Project code is required.');
+  else if (f.code.trim().length > 20) e.code = t('Use 20 characters or fewer.');
   if (f.category.trim().length > 100) e.category = t('Use 100 characters or fewer.');
   if (!f.start_date) e.start_date = t('Start date is required.');
   if (!f.name.trim()) e.name = t('Project name is required.');
@@ -76,7 +57,7 @@ function validate(f: FormState, isEdit: boolean, t: (s: string) => string): Fiel
   return e;
 }
 
-const toInput = (f: FormState, isEdit: boolean): ProjectInput => {
+const toInput = (f: FormState): ProjectInput => {
   const base: ProjectInput = {
     code: f.code.trim(),
     name: f.name.trim(),
@@ -88,44 +69,32 @@ const toInput = (f: FormState, isEdit: boolean): ProjectInput => {
     category: f.category.trim() || null,
     priority: f.priority,
   };
-  if (f.type === 'internal') return isEdit ? { ...base, client_organisation_id: null } : base;
+  if (f.type === 'internal') return base;
   if (f.client === NEW_CLIENT) return { ...base, new_client: { name: f.new_client_name.trim(), ...(f.contact_email.trim() && { contact: { name: f.contact_name.trim(), email: f.contact_email.trim() } }) } };
   return { ...base, client_organisation_id: f.client };
 };
 
-export function ProjectCreatePage() {
-  return <ProjectForm />;
-}
-
+/** A project's details are locked once it exists; old links to the edit form lead to its Settings. */
 export function ProjectEditPage() {
-  const { projectId = '' } = useParams();
-  const { data, isPending, isError, refetch } = useProject(projectId);
-  const members = useProjectMembers(projectId);
-  if (isPending || members.isPending) return <LoadingState title="Loading project" />;
-  if (isError || members.isError) return <ErrorState title="We couldn’t load this project" onRetry={() => void refetch()} />;
-  const current: AssignableUser[] = members.data.map((m) => ({ id: m.user_id, name: m.name, email: m.email, role: 'developer' }));
-  return <ProjectForm project={data} currentMembers={current} />;
+  return <Navigate to={paths.projectSettings(useParams().projectId ?? '')} replace />;
 }
 
-function ProjectForm({ project, currentMembers = [] }: { project?: Project; currentMembers?: AssignableUser[] }) {
+export function ProjectCreatePage() {
   const { t } = usePrefs();
   // A Manager creates projects from their own shell and lands back in it.
   const manager = useAuth().user?.role === 'manager';
-  const isEdit = !!project;
   const navigate = useNavigate();
   const create = useCreateProject();
-  const update = useUpdateProject(project?.id ?? '');
-  const [form, setForm] = useState<FormState>(project ? fromProject(project) : EMPTY);
+  const [form, setForm] = useState<FormState>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
-  const [members, setMembers] = useState<AssignableUser[]>(currentMembers);
-  const syncMembers = useSyncMembers(project?.id ?? '');
+  const [members, setMembers] = useState<AssignableUser[]>([]);
   const clients = useOrganisations();
   const categoryList = useProjectCategories();
   const isNew = form.client === NEW_CLIENT;
-  const saving = create.isPending || update.isPending || syncMembers.isPending;
+  const saving = create.isPending;
   const projectPath = manager ? paths.managerProject : paths.project;
-  const back = project ? projectPath(project.id) : manager ? paths.managerProjects : paths.projects;
+  const back = manager ? paths.managerProjects : paths.projects;
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -135,25 +104,13 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
   const onSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
     setFormError('');
-    const found = validate(form, isEdit, t);
+    const found = validate(form, t);
     setErrors(found);
     if (Object.keys(found).length) return;
 
     try {
-      const input = toInput(form, isEdit);
-      if (project) {
-        const { code: _code, ...rest } = input;
-        await update.mutateAsync({ input: rest, version: project.version });
-        const before = new Set(currentMembers.map((m) => m.id));
-        const after = new Set(members.map((m) => m.id));
-        const add = [...after].filter((id) => !before.has(id));
-        const remove = [...before].filter((id) => !after.has(id));
-        if (add.length || remove.length) await syncMembers.mutateAsync({ add, remove });
-        navigate(projectPath(project.id));
-      } else {
-        const created = await create.mutateAsync({ ...input, members: members.map((m) => ({ user_id: m.id })) });
-        navigate(projectPath(created.id));
-      }
+      const created = await create.mutateAsync({ ...toInput(form), members: members.map((m) => ({ user_id: m.id })) });
+      navigate(projectPath(created.id));
     } catch (err) {
       const parsed = parseApiError(err);
       setErrors(parsed.fields);
@@ -182,7 +139,7 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
     <section className="pform pform-new">
       <form className="pf" onSubmit={(e) => void onSubmit(e)} noValidate>
         <div className="pf-body">
-          <h1>{t(isEdit ? 'Edit project' : 'Create new project')}</h1>
+          <h1>{t('Create new project')}</h1>
           {formError && <div className="form-alert" role="alert">{t(formError)}</div>}
 
           <fieldset>
@@ -205,8 +162,7 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
                 {field(
                   'code',
                   'Unique Code *',
-                  <input id="code" className="input" autoComplete="off" placeholder={t('e.g. BFL-WEB')} value={form.code} maxLength={20} disabled={isEdit} onChange={(e) => set('code', e.target.value.toUpperCase())} {...aria('code')} />,
-                  isEdit ? 'The code cannot be changed after creation.' : undefined,
+                  <input id="code" className="input" autoComplete="off" placeholder={t('e.g. BFL-WEB')} value={form.code} maxLength={20} onChange={(e) => set('code', e.target.value.toUpperCase())} {...aria('code')} />,
                 )}
                 {field(
                   'category',
@@ -259,9 +215,7 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
               <span className="pf-info" title={t('Link this project to a client')} aria-label={t('About client information')}>i</span>
               <div className="pf-tabs" role="tablist">
                 <button type="button" role="tab" aria-selected={!isNew} className={!isNew ? 'on' : ''} onClick={() => set('client', form.client === NEW_CLIENT ? '' : form.client)}>{t('Existing client')}</button>
-                {!isEdit && (
-                  <button type="button" role="tab" aria-selected={isNew} className={isNew ? 'on' : ''} onClick={() => set('client', NEW_CLIENT)}>{t('New client')}</button>
-                )}
+                <button type="button" role="tab" aria-selected={isNew} className={isNew ? 'on' : ''} onClick={() => set('client', NEW_CLIENT)}>{t('New client')}</button>
               </div>
               {isNew ? (
                 <div className="three-up">
@@ -288,7 +242,7 @@ function ProjectForm({ project, currentMembers = [] }: { project?: Project; curr
         <div className="footer">
           <Link className="pform-btn" to={back}>{t('Cancel')}</Link>
           <button type="submit" className="pform-btn primary" disabled={saving}>
-            {t(saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Project')}
+            {t(saving ? 'Saving…' : 'Create Project')}
           </button>
         </div>
       </form>

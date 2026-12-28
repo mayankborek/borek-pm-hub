@@ -3,8 +3,9 @@
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
@@ -20,13 +21,11 @@ from app.auth.permissions import (
     sees_all_projects,
     works_on_tasks_condition,
 )
-from app.change_requests.models import ChangeRequest, ChangeRequestStatus
 from app.common.enums import (
     MembershipSource,
     OrganisationType,
     ProjectRole,
     ProjectStatus,
-    ProjectType,
     RagStatus,
     ReportState,
     StatusCategory,
@@ -34,7 +33,6 @@ from app.common.enums import (
 from app.common.validation import like_escape
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.data_center.models import ProjectDocument, ProjectMessage
 from app.notifications import events as notification_events
 from app.organisations import members as organisation_members
 from app.organisations import service as organisation_service
@@ -42,6 +40,7 @@ from app.organisations.models import Organisation
 from app.organisations.schemas import OrganisationBrief, OrganisationCreate
 from app.picklists import service as picklists
 from app.picklists.models import PicklistKey
+from app.preprojects.models import OfferStatus, ProjectOffer, ProjectOfferVersion
 from app.projects.membership import project_access, visible_project_ids
 from app.projects.models import Project, ProjectClientContact, ProjectMember
 from app.projects.schemas import (
@@ -385,6 +384,29 @@ class NewContact:
     expires_at: datetime
 
 
+async def code_taken(session: AsyncSession, code: str, *, offer_id: uuid.UUID | None) -> bool:
+    """Whether a project has the code, or an offer on its way to a project (other than `offer_id`)
+    holds it: a locked offer could never get another one."""
+    if await session.scalar(select(Project.id).where(Project.code == code)) is not None:
+        return True
+    query = (
+        select(ProjectOffer.id)
+        .join(
+            ProjectOfferVersion,
+            (ProjectOfferVersion.offer_id == ProjectOffer.id)
+            & (ProjectOfferVersion.number == ProjectOffer.current_version),
+        )
+        .where(
+            ProjectOffer.status != OfferStatus.ACCEPTED.value,
+            ProjectOfferVersion.form["project_code"].astext == code,
+        )
+        .limit(1)
+    )
+    if offer_id is not None:
+        query = query.where(ProjectOffer.id != offer_id)
+    return await session.scalar(query) is not None
+
+
 async def create_project(
     session: AsyncSession,
     user: User,
@@ -392,6 +414,7 @@ async def create_project(
     settings: Settings,
     *,
     commit: bool = True,
+    offer_id: uuid.UUID | None = None,
 ) -> tuple[Project, NewContact | None]:
     """Create the project; with `new_client` also the client organisation and its first
     contact, all in one transaction (nothing is saved if any part fails). Commits, unless the
@@ -400,8 +423,7 @@ async def create_project(
     await _check_member_users(session, data.members)
     if data.client_organisation_id:
         await _check_client_organisation(session, data.client_organisation_id)
-    existing = await session.scalar(select(Project.id).where(Project.code == data.code))
-    if existing is not None:
+    if await code_taken(session, data.code, offer_id=offer_id):
         raise _duplicate_code(data.code)
 
     client_id = data.client_organisation_id
@@ -476,60 +498,44 @@ async def create_project(
     return project, contact
 
 
-async def _check_no_shared_content(session: AsyncSession, project: Project) -> None:
-    """The client is fixed once the Data Management Center holds anything, removed documents
-    included: the next client would read what was shared with this one. The row lock waits for
-    uploads and messages under way (`data_center.access` holds a shared lock on the project)."""
-    await session.execute(select(Project.id).where(Project.id == project.id).with_for_update())
-    if await session.scalar(
-        select(
-            or_(
-                exists().where(ProjectDocument.project_id == project.id),
-                exists().where(ProjectMessage.project_id == project.id),
-            )
-        )
-    ):
-        raise AppError(
-            409,
-            "CLIENT_LOCKED",
-            "The client can not be changed: documents or messages were already shared in this "
-            "project's Data Management Center.",
-        )
+# Fixed when the project is created. Scope and dates then change through a change request; the
+# project's status and its people stay editable.
+LOCKED_FIELDS = (
+    "name",
+    "type",
+    "client_organisation_id",
+    "description",
+    "start_date",
+    "target_end_date",
+)
 
 
-async def _check_no_waiting_request(session: AsyncSession, project: Project) -> None:
-    """The client (and with it the type) stays while an assessment waits for that client's
-    approval. Called after the row lock above, which sending an assessment waits for."""
-    if await session.scalar(
-        select(
-            exists().where(
-                ChangeRequest.project_id == project.id,
-                ChangeRequest.status == ChangeRequestStatus.WAITING_FOR_CLIENT.value,
-            )
-        )
-    ):
+def _refuse_locked_fields(project: Project, changes: dict[str, Any]) -> None:
+    columns = {"type": "project_type"}
+    changed = [
+        f
+        for f in LOCKED_FIELDS
+        if f in changes and changes[f] != getattr(project, columns.get(f, f))
+    ]
+    if changed:
         raise AppError(
             409,
-            "CLIENT_LOCKED",
-            "The client can not be changed while a change request waits for the client's approval.",
+            "PROJECT_DETAILS_LOCKED",
+            "The project details are locked. "
+            "Changes to scope or dates go through a change request.",
+            [{"field": f, "issue": "locked", "message": "This field is locked."} for f in changed],
         )
 
 
 async def update_project(
-    session: AsyncSession, project_id: uuid.UUID, data: ProjectUpdate, actor: User
+    session: AsyncSession, project_id: uuid.UUID, data: ProjectUpdate
 ) -> Project:
     project = await get_active_project(session, project_id)
     if data.version != project.version:
         raise version_conflict()
 
     changes = data.model_dump(exclude={"version"}, exclude_unset=True)
-    if "name" in changes and changes["name"] is None:
-        raise AppError(
-            422,
-            "VALIDATION_ERROR",
-            "The request is not valid.",
-            [{"field": "name", "issue": "required", "message": "Name is required."}],
-        )
+    _refuse_locked_fields(project, changes)
     if "status" in changes and changes["status"] is None:
         raise AppError(
             422,
@@ -537,79 +543,17 @@ async def update_project(
             "The request is not valid.",
             [{"field": "status", "issue": "required", "message": "Status cannot be empty."}],
         )
-    start = changes.get("start_date", project.start_date)
-    end = changes.get("target_end_date", project.target_end_date)
-    if start and end and end < start:
+    if "priority" in changes and changes["priority"] is None:
         raise AppError(
             422,
             "VALIDATION_ERROR",
             "The request is not valid.",
-            [
-                {
-                    "field": "target_end_date",
-                    "issue": "before_start",
-                    "message": "target_end_date must not be before start_date.",
-                }
-            ],
+            [{"field": "priority", "issue": "required", "message": "Priority cannot be empty."}],
         )
-
-    for field, label in (("type", "Type"), ("priority", "Priority")):
-        if field in changes and changes[field] is None:
-            raise AppError(
-                422,
-                "VALIDATION_ERROR",
-                "The request is not valid.",
-                [{"field": field, "issue": "required", "message": f"{label} cannot be empty."}],
-            )
-    new_client = changes.get("client_organisation_id", project.client_organisation_id)
-    new_type = changes["type"].value if "type" in changes else project.project_type
-    if (new_type == ProjectType.EXTERNAL.value) != (new_client is not None):
-        raise AppError(
-            422,
-            "VALIDATION_ERROR",
-            "The request is not valid.",
-            [
-                {
-                    "field": "client_organisation_id",
-                    "issue": "client_must_match_type",
-                    "message": "An external project needs a client organisation; "
-                    "an internal project cannot have one.",
-                }
-            ],
-        )
-    if new_client != project.client_organisation_id:
-        await _check_no_shared_content(session, project)
-        await _check_no_waiting_request(session, project)
-    if new_client and new_client != project.client_organisation_id:
-        await _check_client_organisation(session, new_client)
-    if (
-        "client_organisation_id" in changes and new_client != project.client_organisation_id
-    ):  # decides which account managers see the project, so it is on the record
-        record_audit(
-            session,
-            actor,
-            "project.client_changed",
-            "project",
-            project.id,
-            project_id=project.id,
-            before={"client_organisation_id": _text(project.client_organisation_id)},
-            after={"client_organisation_id": _text(new_client)},
-        )
-    if new_type != project.project_type:
-        record_audit(
-            session,
-            actor,
-            "project.type_changed",
-            "project",
-            project.id,
-            project_id=project.id,
-            before={"type": project.project_type},
-            after={"type": new_type},
-        )
-    columns = {"type": "project_type"}
-    for field, value in changes.items():
-        enum_valued = field in ("status", "type", "priority")
-        setattr(project, columns.get(field, field), value.value if enum_valued else value)
+    for field in ("status", "category", "priority"):
+        if field in changes:
+            value = changes[field]
+            setattr(project, field, value if value is None or field == "category" else value.value)
     try:
         await session.commit()
     except StaleDataError:

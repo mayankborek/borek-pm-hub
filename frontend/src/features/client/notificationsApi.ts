@@ -43,6 +43,8 @@ function headline(n: ApiNotification, role: Role): string {
       return n.params.by_client ? 'The client raised a change request' : 'A change request was raised';
     case 'status_report.published':
       return 'A progress report is available';
+    case 'project_report.shared':
+      return t('{who} sent you a report', { who: n.actor?.name ?? t('Someone') });
     case 'milestone.shared':
       return 'A milestone was shared with you';
     case 'milestone.moved':
@@ -83,6 +85,10 @@ function headline(n: ApiNotification, role: Role): string {
         ? t('{who} sent {n} files', { who, n: Number(n.params.files) })
         : t('{who} sent {file}', { who, file: `“${String(n.params.file ?? t('a file'))}”` });
     }
+    case 'offer.sent':
+      return t('The offer for {client} is waiting for you to accept it', { client: String(n.params.client ?? n.params.code ?? '') });
+    case 'offer.accepted':
+      return t('The offer for {client} was accepted. The project {name} was created.', { client: String(n.params.client ?? n.params.code ?? ''), name: String(n.params.name ?? n.params.project ?? '') });
     case 'project.member_added':
       return t('You were added to {name}', { name: String(n.params.name ?? t('a project')) });
     case 'status_board.blocker_raised':
@@ -153,6 +159,7 @@ function target(n: ApiNotification, role: Role): string {
     case 'change_request':
       return screens.changeRequest(project, n.entity_id);
     case 'status_report':
+    case 'project_report':
       return screens.report(project, n.entity_id);
     case 'project_document':
     case 'project_message':

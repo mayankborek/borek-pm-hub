@@ -73,6 +73,9 @@ services:
       AI_MAX_CONTEXT_CHARS: ${AI_MAX_CONTEXT_CHARS:-40000}
       AI_REPORTS_PER_HOUR: ${AI_REPORTS_PER_HOUR:-10}
       AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-3}
+      # Reports of the type "Other (AI)"; empty = off.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_REPORTS_PER_DAY: ${AI_REPORTS_PER_DAY:-30}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Read the visitor's IP from X-Forwarded-For (set by nginx / the host proxy), so the
       # sign-in rate limit counts per visitor, not per proxy. Safe only because the API port

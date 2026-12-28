@@ -352,7 +352,7 @@ async def test_every_document_is_reachable_and_searchable_page_by_page(
     assert "storage_key" not in listed.text
 
 
-async def test_the_client_is_fixed_once_anything_was_shared(
+async def test_the_client_stays_fixed_before_and_after_sharing(
     http: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
     acme, globex = world.acme, world.globex.client_organisation_id
@@ -365,9 +365,11 @@ async def test_the_client_is_fixed_once_anything_was_shared(
             json={"version": acme.version, **changes},
         )
 
-    # free while nothing is shared
+    # Project details are locked from creation, including before anything is shared.
     original = str(acme.client_organisation_id)
-    assert (await patch(client_organisation_id=str(globex))).status_code == 200
+    refused = await patch(client_organisation_id=str(globex))
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "PROJECT_DETAILS_LOCKED"
     assert (await patch(client_organisation_id=original)).status_code == 200
 
     document = (await upload(http, world.client, acme)).json()
@@ -379,13 +381,14 @@ async def test_the_client_is_fixed_once_anything_was_shared(
     ):
         refused = await patch(**changes)
         assert refused.status_code == 409
-        assert refused.json()["error"]["code"] == "CLIENT_LOCKED"
-    # everything else still changes, also when the form sends the same client along
-    assert (await patch(name="New", client_organisation_id=original)).status_code == 200
+        assert refused.json()["error"]["code"] == "PROJECT_DETAILS_LOCKED"
+    # Names stay locked too; delivery priority remains editable.
+    assert (await patch(name="New", client_organisation_id=original)).status_code == 409
+    assert (await patch(priority="high", client_organisation_id=original)).status_code == 200
     assert (await call(http, world.other_client, "GET", acme, "documents")).status_code == 404
 
 
-async def test_a_message_alone_fixes_the_client(
+async def test_a_message_keeps_the_client_fixed(
     http: httpx.AsyncClient, session: AsyncSession, world: World
 ) -> None:
     await call(http, world.pm, "POST", world.acme, "messages", data={"body": "Hi"})
@@ -398,7 +401,7 @@ async def test_a_message_alone_fixes_the_client(
             "client_organisation_id": str(world.globex.client_organisation_id),
         },
     )
-    assert refused.json()["error"]["code"] == "CLIENT_LOCKED"
+    assert refused.json()["error"]["code"] == "PROJECT_DETAILS_LOCKED"
 
 
 async def test_an_upload_and_a_client_change_wait_for_each_other(

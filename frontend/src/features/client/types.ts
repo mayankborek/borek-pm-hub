@@ -96,6 +96,8 @@ export interface ClientUpdate {
   id: string;
   title: string;
   meta: string;
+  /** The page the update is about. */
+  to?: string;
 }
 
 export interface ClientProject {

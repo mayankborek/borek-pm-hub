@@ -12,8 +12,11 @@ import './slateRounded.css';
 import './clientSidebar.css';
 
 /** The design titles every project tab "Client Portal", except Overview and a single report. */
+/** The dashboard and the lists its number cards open. */
+const LISTS: string[] = [paths.clientHome, paths.clientAwaitingInput, paths.clientAllMilestones, paths.clientAllReports];
+
 function titleFor(pathname: string) {
-  if (pathname === paths.clientHome) return 'Dashboard';
+  if (LISTS.includes(pathname)) return 'Dashboard';
   if (pathname.startsWith(paths.clientProfile)) return 'Profile';
   if (pathname === paths.clientProjects) return 'Projects';
   if (/^\/client\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';

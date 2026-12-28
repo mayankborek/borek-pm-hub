@@ -392,11 +392,14 @@ async def change_requests_content(
     start: date,
     end: date,
     filters: ReportFilters | None = None,
+    *,
+    for_client: bool = False,
 ) -> ReportContent:
     """Requests raised or decided in the period, narrowed to the chosen statuses. Each row:
     ID and title, status, who submitted it and when, size, the schedule impact and the decision
-    (who and when). Effort stays out (internal); the impact is the one the client sees too, so
-    on a client project only once it was sent to them (these reports can be shared with them)."""
+    (who and when). Effort stays out (internal); the impact is the one the client sees too.
+    `for_client` (a report the client makes) leaves out what the portal does not show either: the
+    size and who at Borek decided."""
     filters = filters or ReportFilters()
     project = await session.get(Project, project_id)
     client_project = project is not None and project.project_type == ProjectType.EXTERNAL.value
@@ -429,6 +432,15 @@ async def change_requests_content(
     by_status: dict[str, int] = {}
     for r in found:
         by_status[r.status] = by_status.get(r.status, 0) + 1
+    columns = [
+        "Request",
+        "Status",
+        "Submitted by",
+        "Submitted",
+        "Size",
+        "Schedule impact",
+        "Decision",
+    ]
     rows = [
         [
             f"{r.code} · {r.title}",
@@ -442,10 +454,15 @@ async def change_requests_content(
                 else ""
             )
             or "Not assessed",
-            _decision(r, people),
+            _decision(r, {} if for_client else people),
         ]
         for r in found
     ]
+    if for_client:
+        size = columns.index("Size")
+        columns.pop(size)
+        for row in rows:
+            row.pop(size)
     shown, all_rows = _cut(rows)
     return ReportContent(
         kpis=[
@@ -463,15 +480,7 @@ async def change_requests_content(
             Table(
                 key="change_requests",
                 heading="Change requests",
-                columns=[
-                    "Request",
-                    "Status",
-                    "Submitted by",
-                    "Submitted",
-                    "Size",
-                    "Schedule impact",
-                    "Decision",
-                ],
+                columns=columns,
                 rows=shown,
                 total_rows=all_rows,
             )
@@ -480,6 +489,20 @@ async def change_requests_content(
 
 
 # --- project status ---------------------------------------------------------------------------
+
+
+async def completed_this_week(
+    session: AsyncSession, project_id: uuid.UUID, start: date, end: date
+) -> Kpi:
+    completed = await session.scalar(
+        select(func.count(Task.id)).where(
+            Task.project_id == project_id,
+            Task.archived_at.is_(None),
+            Task.completed_at >= _start(start),
+            Task.completed_at < _after(end),
+        )
+    )
+    return Kpi(key="completed_in_period", label="Completed this week", value=str(completed or 0))
 
 
 async def project_status_content(
@@ -491,21 +514,7 @@ async def project_status_content(
     data = await health_report.project_health_report(session, user, project.id)
     kpis: list[Kpi] = []
     if start is not None and end is not None:
-        completed_in_week = await session.scalar(
-            select(func.count(Task.id)).where(
-                Task.project_id == project.id,
-                Task.archived_at.is_(None),
-                Task.completed_at >= _start(start),
-                Task.completed_at < _after(end),
-            )
-        )
-        kpis.append(
-            Kpi(
-                key="completed_in_period",
-                label="Completed this week",
-                value=str(completed_in_week or 0),
-            )
-        )
+        kpis.append(await completed_this_week(session, project.id, start, end))
     return ReportContent(kpis=kpis, sections=health_sections(data))
 
 

@@ -97,6 +97,13 @@ def build_pdf(
 
     draw_sections(pdf, content.sections)
 
+    for part in content.written:
+        pdf.heading(part.heading)
+        pdf.paragraph(part.text)
+        if part.table:
+            pdf.ln(2)
+            pdf.table(part.table.columns, part.table.rows)
+
     for table in content.tables:
         pdf.heading(table.heading)
         rows = [

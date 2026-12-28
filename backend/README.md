@@ -48,7 +48,7 @@ flowchart LR
 | `app/requirements/` | Requirements with versions, publishing for client acceptance, the client's answer |
 | `app/data_center/` | Data Management Center of client projects: documents and one conversation (clients, lead PM, Account Manager, Manager). Routes for staff (`/projects/{id}/documents`, `/projects/{id}/messages`) and the same under `/client` for clients |
 | `app/registers/` | Risks, issues and decisions (`/risks`, `/issues`, `/decisions` per project) |
-| `app/project_reports/` | Generated reports: generate, preview, share in the app, PDF (`/projects/{id}/reports`, client `/client/projects/{id}/shared-reports`); type Other can be written by AI from a prompt (see below) |
+| `app/project_reports/` | Generated reports: generate, preview, share in the app, PDF (`/projects/{id}/reports`, client `/client/projects/{id}/shared-reports`); clients make and send their own (`/client/projects/{id}/own-reports`) |
 | `app/reporting/` | Status reports (draft, published, PDF) and stakeholders (incl. RACI) |
 | `app/client/` | The client portal (`/client/...`): published data of the client's own projects only |
 | `app/manager/`, `app/portfolio/`, `app/capacity/` | Manager dashboard, project overview, delivery cards (next action), workload, capacity (planned from active tasks; reservations are stored but not counted) |
@@ -222,6 +222,18 @@ A report of type `other` with a `prompt` (instead of a `summary`) is written by 
 - Errors by code: `AI_NOT_CONFIGURED`, `AI_UNAVAILABLE`, `AI_OVERLOADED`, `AI_BUSY` (503),
   `AI_TIMEOUT` (504), `AI_INVALID_RESPONSE` (502), `AI_REPORT_IN_PROGRESS`,
   `REPORT_DATA_INSUFFICIENT` (409), `RATE_LIMITED` (429). Nothing is saved in any of these cases.
+
+Clients can also generate every report type under `/client/projects/{id}/own-reports`,
+then send their reports to the project team. Only their author can edit a client report.
+
+The structured report writer (`app/project_reports/ai.py`) remains available when
+`ANTHROPIC_API_KEY` is set and `AI_PROVIDER` is off. It saves sections in `content.written`,
+uses `client_data` to select the client-safe view, and enforces `AI_REPORTS_PER_DAY`.
+An explicit `AI_PROVIDER` selects the summary writer described above instead. Neither writer
+runs without its configured credentials; all provider calls in the tests are mocked.
+
+The merged migration chain keeps 0049–0051 for the Data Management Center and client change
+requests, followed by 0052 (locked offers), 0053 (client reports) and 0054 (structured AI metadata).
 
 ## Checks (the same ones CI runs)
 

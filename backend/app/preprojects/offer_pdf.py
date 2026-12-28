@@ -9,8 +9,16 @@ DATE = "%d.%m.%Y"
 
 
 def build_offer_pdf(
-    form: OfferForm, *, number: int, reference: str, prepared_by: str, saved_at: datetime
+    form: OfferForm,
+    *,
+    number: int,
+    reference: str,
+    prepared_by: str,
+    saved_at: datetime,
+    team: list[str],
 ) -> bytes:
+    # Offers saved before 0049 have no project name and code.
+    project = [("Project", f"{form.project_name} ({form.project_code})")] * bool(form.project_code)
     pdf = BorekPdf()
     pdf.set_title(clean(f"Project Offer {reference} v{number}"))
     pdf.set_author("Borek Flow")
@@ -19,6 +27,7 @@ def build_offer_pdf(
         title=form.client,
         project=reference,
         details=[
+            *project,
             ("Version", str(number)),
             ("Date", saved_at.strftime(DATE)),
             ("Prepared by", prepared_by),
@@ -30,6 +39,9 @@ def build_offer_pdf(
     if form.scope:
         pdf.heading("Scope")
         pdf.paragraph(form.scope)
+    if team:
+        pdf.heading("Team")
+        pdf.paragraph(", ".join(team))
     pdf.heading("Phases")
     pdf.table(
         ["Phase", "Start", "End"],

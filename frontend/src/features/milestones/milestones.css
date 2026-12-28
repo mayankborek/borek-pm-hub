@@ -82,3 +82,8 @@ button.ms-mark:focus-visible { outline: 2px solid var(--link); outline-offset: 4
 .ms-info { display: grid; gap: 10px; margin: 0; }
 .ms-info dt { font-size: var(--fs-11); color: var(--muted); }
 .ms-info dd { margin: 2px 0 0; font-size: var(--fs-13); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The lock note above the fields a Project Offer fixed */
+.ms-scope { margin: 12px 0; }
+.ms-scope > div { flex: 1; min-width: 0; }
+.ms-scope .input { width: 100%; margin-top: 8px; }

@@ -134,10 +134,17 @@ ROLE_PERMISSIONS: tuple[RolePermission, ...] = (
     ),
     RolePermission(
         "edit_pre_projects",
-        "Edit Pre-Projects and their offer",
+        "Assign Pre-Projects, accept offers, add documents",
         "Pre-Projects",
         ("preproject:edit",),
         _cells("on", "on", "none", "none", "none", "none"),
+    ),
+    RolePermission(
+        "add_project_offers",
+        "Add and send Project Offers",
+        "Pre-Projects",
+        ("offer:add",),
+        _cells("on", "none", "on", "none", "none", "none"),
     ),
 )
 ROLE_PERMISSION_KEYS = {p.key: p for p in ROLE_PERMISSIONS}

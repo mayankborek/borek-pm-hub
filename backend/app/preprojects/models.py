@@ -35,10 +35,12 @@ from app.core.database import Base, IdMixin, TimestampMixin
 
 
 class OfferStatus(StrEnum):
-    DRAFT = "draft"
-    SENT = "sent"
-    ACCEPTED = "accepted"
-    DECLINED = "declined"
+    LOCKED = "locked"  # saved: nobody changes it any more; not with the PM yet
+    SENT = "sent"  # with the Project Manager
+    ACCEPTED = "accepted"  # the project was created from it
+    # Saved before offers held the project name, code and team (migration 0049): the only state in
+    # which a version is added to an existing offer, because no project could be made from it.
+    INCOMPLETE = "incomplete"
 
 
 class OfferSource(StrEnum):

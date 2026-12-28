@@ -299,9 +299,9 @@ async def test_a_project_gets_a_client_only_from_active_client_organisations(
     )
     assert bad.status_code == 422
 
-    url = f"{PROJECTS}/{world.internal.id}"
+    # Once the project exists its client is fixed.
     changed = await client.patch(
-        url,
+        f"{PROJECTS}/{world.internal.id}",
         headers=headers,
         json={
             "version": world.internal.version,
@@ -309,21 +309,7 @@ async def test_a_project_gets_a_client_only_from_active_client_organisations(
             "client_organisation_id": str(world.other_org.id),
         },
     )
-    assert changed.status_code == 200
-    assert changed.json()["client_organisation"]["name"] == "Globex"
-    audit = await events(session, "project.client_changed")
-    assert audit[0].after == {"client_organisation_id": str(world.other_org.id)}
-    await session.refresh(world.internal)
-    cleared = await client.patch(
-        url,
-        headers=headers,
-        json={
-            "version": world.internal.version,
-            "type": "internal",
-            "client_organisation_id": None,
-        },
-    )
-    assert cleared.status_code == 200 and cleared.json()["client_organisation"] is None
+    assert changed.json()["error"]["code"] == "PROJECT_DETAILS_LOCKED"
 
 
 async def test_admin_sets_a_users_organisation(client: httpx.AsyncClient, world: World) -> None:

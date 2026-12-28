@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { TaskSummary } from '@/features/projects/types';
-import type { Task } from '@/features/tasks/tasksApi';
+import type { Task, TaskPage } from '@/features/tasks/tasksApi';
 import { ApiError, api } from '@/shared/api/client';
 
 /** A 4xx will not fix itself on retry (403 for non-PMs, 404 while an endpoint is not deployed); only retry network and 5xx failures. */
@@ -50,3 +50,16 @@ export const useDashboard = () =>
 /** GET /dashboard/me: the signed-in developer's counts, projects, and attention lists. */
 export const useMyDashboard = () =>
   useQuery({ ...dashboardQuery, queryKey: ['dashboard', 'me'], queryFn: () => api<MyDashboard>('/dashboard/me') });
+
+export type AttentionKind = 'blocked' | 'overdue';
+export const ATTENTION_PAGE_SIZE = 50;
+const ATTENTION_FILTER: Record<AttentionKind, string> = { blocked: 'category=blocked&sort=updated_at', overdue: 'overdue=true&sort=due_date' };
+
+/** GET /tasks, narrowed to the blocked or the overdue ones: same scope and rules as the dashboard's counts, all of them. */
+export const useAttentionTasks = (kind: AttentionKind, page: number) =>
+  useQuery({
+    ...dashboardQuery,
+    queryKey: ['tasks', 'attention', kind, page],
+    queryFn: () => api<TaskPage>(`/tasks?${ATTENTION_FILTER[kind]}&page=${page}&page_size=${ATTENTION_PAGE_SIZE}`),
+    placeholderData: keepPreviousData,
+  });

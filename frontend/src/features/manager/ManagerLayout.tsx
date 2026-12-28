@@ -6,22 +6,22 @@ import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { UserMenu } from '@/features/client/UserMenu';
 import { Notifications } from '@/features/client/Notifications';
 import { Toast } from '@/features/accountManager/AccountManagerLayout';
+import { DashboardTabs, MANAGER_TABS, isDashboardPage } from '@/features/dashboard/DashboardTabs';
 import '@/features/accountManager/am.css';
 import '@/features/client/clientPortal.css';
 import '@/features/client/slateRounded.css';
 
 /** Top bar title per screen (borek_screens.html): the project tabs are titled by their section. */
 function titleFor(pathname: string) {
-  if (pathname === paths.managerHome) return 'Dashboard';
+  if (isDashboardPage(MANAGER_TABS, pathname)) return 'Dashboard';
   if (pathname.startsWith(paths.managerProfile)) return 'Profile';
   if (pathname === paths.managerTeam) return 'Team';
-  if (pathname === paths.managerAllChangeRequests) return 'Change Requests';
-  if (pathname === paths.managerPortfolioHealth) return 'Project Health';
+  if (pathname.startsWith(`${paths.managerPortfolioHealth}/`)) return 'Project Health';
   if (pathname.startsWith(paths.managerPreProjects)) return 'Pre-Projects';
   if (/^\/manager\/projects\/[^/]+\/offer\/?$/.test(pathname)) return 'Project Offer';
   if (pathname === paths.managerMyTasks) return 'My tasks';
   if (/^\/manager\/projects\/[^/]+\/?$/.test(pathname)) return 'Overview';
-  if (/^\/manager\/projects\/[^/]+\/reports\/[^/]+\/?$/.test(pathname)) return 'Report details';
+  if (/^\/manager\/projects\/[^/]+\/(status-)?reports\/[^/]+\/?$/.test(pathname)) return 'Report details';
   if (/^\/manager\/projects\/[^/]+\/reports\/?$/.test(pathname)) return 'Reports';
   if (/^\/manager\/projects\/[^/]+\/data-management-center\/?$/.test(pathname)) return 'Data Management Center';
   if (/^\/manager\/projects\/[^/]+\/stakeholders\/?$/.test(pathname)) return 'Stakeholders';
@@ -33,12 +33,13 @@ function titleFor(pathname: string) {
   return 'Projects';
 }
 
-/** Manager shell (borek_screens.html): sidebar (Dashboard, Team, Project Health, Change Requests; the project list opens from the Dashboard's "View all projects"), titled top bar with bell and the signed-in user. */
+/** Manager shell (borek_screens.html): sidebar (Dashboard, Pre-Projects, Team; Projects, Project Health and Change Requests are Dashboard tabs), titled top bar with bell and the signed-in user. */
 export function ManagerLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const { t } = usePrefs();
   if (!user) return null;
+  // Everything but the other entries and the account pages is reached from the Dashboard tabs.
   // Task pages, Backlog, Board and Reports are the PM screens: they keep their own styles, outside the portal's `.cp` scope.
   const pmScreen = /^\/manager\/(tasks\/|projects\/[^/]+\/(list|board|reports))/.test(pathname);
 
@@ -57,6 +58,7 @@ export function ManagerLayout() {
             </div>
           </header>
           <main className="content">
+            <DashboardTabs tabs={MANAGER_TABS} />
             <div className={pmScreen ? 'fit' : 'fit cp'}>
               <Toast><Outlet /></Toast>
             </div>

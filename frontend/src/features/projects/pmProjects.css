@@ -46,3 +46,15 @@
 .dev-projects .glance-note { margin-top: 7px; font-size: 11px; }
 .dev-projects .glance-note:last-of-type { margin-top: 14px; }
 .dev-projects .pj-open { margin-top: 24px; font-size: 12px; }
+
+/* PM Projects tab: the same compact cards as on the Dashboard overview. Developers keep theirs. */
+.page-body:not(.dev-projects) .pj-cards { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 16px; align-items: stretch; }
+.page-body:not(.dev-projects) .pj-card { padding: 16px; gap: 8px; }
+.page-body:not(.dev-projects) .pj-card h3 { font-size: var(--fs-16); line-height: 22px; }
+.page-body:not(.dev-projects) .pj-card .glance-head { gap: 12px; }
+.page-body:not(.dev-projects) .pj-card .glance-ico { width: 36px; height: 36px; }
+.page-body:not(.dev-projects) .pj-card .tags { gap: 6px; }
+.page-body:not(.dev-projects) .pj-card .tag { min-width: 0; height: 24px; padding: 0 10px; }
+.page-body:not(.dev-projects) .pj-card .glance-row b { margin-right: 0; }
+.page-body:not(.dev-projects) .pj-open { margin-top: auto; }
+.pj-bar h2 small { font-size: var(--fs-13); font-weight: 400; color: var(--muted); }

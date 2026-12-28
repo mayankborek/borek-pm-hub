@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import { CR_UPDATE } from '@/features/client/portalMapper';
-import type { ClientHealth } from '@/features/client/types';
+import type { ClientHealth, MilestoneState } from '@/features/client/types';
 
 /** GET /manager/dashboard (KPIs, milestones due soon, delivery events) and GET /portfolio (the project cards). Only the fields the screen uses. */
 interface ProjectRef {
@@ -14,6 +14,7 @@ export interface DashboardMilestone {
   code: string;
   name: string;
   due_date: string;
+  state: MilestoneState;
   project: ProjectRef;
 }
 export interface DeliveryEvent {

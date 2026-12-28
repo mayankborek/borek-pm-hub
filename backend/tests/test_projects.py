@@ -263,12 +263,12 @@ async def test_pm_updates_project_and_version_increases(
     response = await client.patch(
         f"{URL}/{project.id}",
         headers=as_user(pm.id),
-        json={"version": 1, "name": "Renamed", "status": "active", "start_date": "2026-11-02"},
+        json={"version": 1, "status": "active"},
     )
 
     assert response.status_code == 200
     body = response.json()
-    assert (body["name"], body["status"], body["start_date"]) == ("Renamed", "active", "2026-11-02")
+    assert body["status"] == "active"
     assert body["code"] == "UPD"
     assert body["version"] == 2
 
@@ -278,17 +278,17 @@ async def test_patch_can_clear_optional_fields(
 ) -> None:
     pm = await make_user(session, GlobalRole.PM)
     project = await make_project(session, pm.id)
-    project.description = "old"
+    project.category = "old"
     await session.flush()
 
     response = await client.patch(
         f"{URL}/{project.id}",
         headers=as_user(pm.id),
-        json={"version": project.version, "description": None},
+        json={"version": project.version, "category": None},
     )
 
     assert response.status_code == 200
-    assert response.json()["description"] is None
+    assert response.json()["category"] is None
     assert response.json()["name"] == "Test project"  # untouched
 
 
@@ -311,40 +311,20 @@ async def test_stale_version_gives_409(client: httpx.AsyncClient, session: Async
     url, headers = f"{URL}/{project.id}", as_user(pm.id)
 
     assert (
-        await client.patch(url, headers=headers, json={"version": 1, "name": "A"})
+        await client.patch(url, headers=headers, json={"version": 1, "status": "active"})
     ).status_code == 200
-    stale = await client.patch(url, headers=headers, json={"version": 1, "name": "B"})
+    stale = await client.patch(url, headers=headers, json={"version": 1, "status": "on_hold"})
 
     assert stale.status_code == 409
     assert stale.json()["error"]["code"] == "VERSION_CONFLICT"
 
 
-async def test_update_validates_dates_against_stored_values(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    from datetime import date
-
-    pm = await make_user(session, GlobalRole.PM)
-    project = await make_project(session, pm.id)
-    project.start_date = date(2026, 11, 10)
-    await session.flush()
-
-    response = await client.patch(
-        f"{URL}/{project.id}",
-        headers=as_user(pm.id),
-        json={"version": project.version, "target_end_date": "2026-11-01"},
-    )
-
-    assert response.status_code == 422
-    assert response.json()["error"]["details"][0]["field"] == "target_end_date"
-
-
-async def test_null_name_or_status_is_rejected(
+async def test_null_status_or_priority_is_rejected(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     pm = await make_user(session, GlobalRole.PM)
     project = await make_project(session, pm.id)
-    for payload in ({"name": None}, {"status": None}):
+    for payload in ({"status": None}, {"priority": None}):
         response = await client.patch(
             f"{URL}/{project.id}", headers=as_user(pm.id), json={"version": 1, **payload}
         )

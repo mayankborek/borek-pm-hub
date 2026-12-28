@@ -8,6 +8,7 @@ import { useProjectMembers } from '@/features/tasks/tasksApi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useCreateMilestone, useDeleteMilestone, useRoadmap, useUpdateMilestone, type Milestone, type MilestonePatch, type Roadmap } from './milestonesApi';
+import { ScopeChange, useScopeLock } from './ScopeChange';
 import './milestones.css';
 
 const DAY = 86_400_000;
@@ -219,6 +220,10 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
     client_visible: milestone?.client_visible ?? true,
     done: milestone?.done ?? false,
   });
+  const lock = useScopeLock(projectId);
+  const [requestId, setRequestId] = useState('');
+  /** The fields the offer fixed, until the change request behind the change is picked. */
+  const fixed = lock.locked && !requestId;
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -233,7 +238,7 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.due_date) return setError(t('Enter a title and a date.'));
-    const body = { name: form.name.trim(), due_date: form.due_date, phase_id: form.phase_id || null, owner_id: form.owner_id || null, at_risk: form.status === 'at_risk', client_visible: form.client_visible, deliverable: form.deliverable.trim() || null };
+    const body = { name: form.name.trim(), due_date: form.due_date, phase_id: form.phase_id || null, owner_id: form.owner_id || null, at_risk: form.status === 'at_risk', client_visible: form.client_visible, deliverable: form.deliverable.trim() || null, ...(requestId && { change_request_id: requestId }) };
     const handlers = { onSuccess: onClose, onError: (err: unknown) => setError(parseApiError(err).message) };
     if (!milestone) return create.mutate(body, handlers);
     // Only what changed goes to the server.
@@ -247,6 +252,7 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
     if (body.client_visible !== milestone.client_visible) patch.client_visible = body.client_visible;
     if (form.done !== milestone.done) patch.done = form.done;
     if (!Object.keys(patch).length) return onClose();
+    if (requestId) patch.change_request_id = requestId;
     update.mutate({ milestone, patch }, handlers);
   };
 
@@ -255,10 +261,11 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
       <form className="ms-dialog" role="dialog" aria-modal="true" aria-labelledby="ms-new" onSubmit={submit} noValidate>
         <header><h3 id="ms-new">{t(milestone ? 'Edit milestone' : 'New milestone')}</h3><button type="button" aria-label={t('Close')} onClick={onClose}>×</button></header>
         {error && <div className="form-alert" role="alert">{error}</div>}
-        <div className="field"><label htmlFor="ms-title">{t('Title')}</label><input id="ms-title" className="input" autoFocus placeholder={t('Enter milestone name')} value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
+        <ScopeChange lock={lock} value={requestId} onChange={setRequestId} />
+        <div className="field"><label htmlFor="ms-title">{t('Title')}</label><input id="ms-title" className="input" disabled={fixed} autoFocus placeholder={t('Enter milestone name')} value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
         <div className="ms-two">
           <div className="field"><label htmlFor="ms-phase">{t('Phase')}</label>
-            <select id="ms-phase" className="input" value={form.phase_id} onChange={(e) => set('phase_id', e.target.value)}>
+            <select id="ms-phase" className="input" disabled={fixed} value={form.phase_id} onChange={(e) => set('phase_id', e.target.value)}>
               <option value="">{t('No phase')}</option>
               {r.phases.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></div>
@@ -267,27 +274,27 @@ function MilestoneDialog({ projectId, r, milestone, onClose }: { projectId: stri
               <option value="planned">{t('Planned')}</option>
               <option value="at_risk">{t('At risk')}</option>
             </select></div>
-          <div className="field"><label htmlFor="ms-due">{t('Due date')}</label><input id="ms-due" type="date" className="input" value={form.due_date} onChange={(e) => set('due_date', e.target.value)} /></div>
+          <div className="field"><label htmlFor="ms-due">{t('Due date')}</label><input id="ms-due" type="date" className="input" disabled={fixed} value={form.due_date} onChange={(e) => set('due_date', e.target.value)} /></div>
           <div className="field"><label htmlFor="ms-owner">{t('Owner')}</label>
             <select id="ms-owner" className="input" value={form.owner_id} onChange={(e) => set('owner_id', e.target.value)}>
               <option value="">{t('Unassigned')}</option>
               {(members.data ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
             </select></div>
         </div>
-        <div className="field"><label htmlFor="ms-deliverable">{t('Deliverable')}</label><textarea id="ms-deliverable" className="input ms-text" rows={3} placeholder={t('What is handed over when the milestone is reached')} value={form.deliverable} onChange={(e) => set('deliverable', e.target.value)} /></div>
+        <div className="field"><label htmlFor="ms-deliverable">{t('Deliverable')}</label><textarea id="ms-deliverable" className="input ms-text" disabled={fixed} rows={3} placeholder={t('What is handed over when the milestone is reached')} value={form.deliverable} onChange={(e) => set('deliverable', e.target.value)} /></div>
         <label className="ms-check"><input type="checkbox" checked={form.client_visible} onChange={(e) => set('client_visible', e.target.checked)} />{t('Visible to the client')}</label>
         {milestone && <label className="ms-check"><input type="checkbox" checked={form.done} onChange={(e) => set('done', e.target.checked)} />{t('Milestone reached')}</label>}
         {confirming && milestone && (
           <div className="form-alert" role="alertdialog" aria-label={t('Delete milestone?')}>
             {t('Delete this milestone? Its tasks lose the link.')}{' '}
             <button type="button" className="btn secondary" disabled={busy} onClick={() => setConfirming(false)}>{t('Keep')}</button>{' '}
-            <button type="button" className="btn" disabled={busy} onClick={() => remove.mutate(milestone.id, { onSuccess: onClose, onError: (err) => setError(parseApiError(err).message) })}>{t('Delete')}</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => remove.mutate({ id: milestone.id, changeRequestId: requestId }, { onSuccess: onClose, onError: (err) => setError(parseApiError(err).message) })}>{t('Delete')}</button>
           </div>
         )}
         <footer>
-          {milestone && !confirming && <button type="button" className="btn secondary" style={{ marginRight: 'auto' }} disabled={busy} onClick={() => setConfirming(true)}>{t('Delete milestone')}</button>}
+          {milestone && !fixed && !confirming && <button type="button" className="btn secondary" style={{ marginRight: 'auto' }} disabled={busy} onClick={() => setConfirming(true)}>{t('Delete milestone')}</button>}
           <button type="button" className="btn secondary" onClick={onClose}>{t('Cancel')}</button>
-          <button type="submit" className="btn" disabled={busy}>{t(milestone ? (update.isPending ? 'Saving…' : 'Save') : create.isPending ? 'Creating…' : 'Create')}</button>
+          <button type="submit" className="btn" disabled={busy || (!milestone && fixed)}>{t(milestone ? (update.isPending ? 'Saving…' : 'Save') : create.isPending ? 'Creating…' : 'Create')}</button>
         </footer>
       </form>
     </div>

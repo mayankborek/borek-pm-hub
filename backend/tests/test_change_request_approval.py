@@ -783,7 +783,7 @@ async def test_requests_from_before_go_on_and_decided_ones_stay(
     assert (await answer(client, w.contact, w, sent, "approved")).status_code == 200
 
 
-async def test_the_client_of_the_project_stays_while_they_decide(
+async def test_project_details_stay_locked_before_and_after_client_decision(
     client: httpx.AsyncClient, session: AsyncSession, s: Setup
 ) -> None:
     w = s.w
@@ -797,12 +797,18 @@ async def test_the_client_of_the_project_stays_while_they_decide(
         version = (await ok(client, w.pm, "GET", path))["version"]
         return await call(client, w.pm, "PATCH", path, {"version": version, **body})
 
-    assert code(await change({"client_organisation_id": str(new.id)})) == (409, "CLIENT_LOCKED")
+    assert code(await change({"client_organisation_id": str(new.id)})) == (
+        409,
+        "PROJECT_DETAILS_LOCKED",
+    )
     internal = await change({"type": "internal", "client_organisation_id": None})
-    assert code(internal) == (409, "CLIENT_LOCKED")
-    assert (await change({"name": "Renamed"})).status_code == 200
+    assert code(internal) == (409, "PROJECT_DETAILS_LOCKED")
+    assert code(await change({"name": "Renamed"})) == (409, "PROJECT_DETAILS_LOCKED")
     await answer(client, w.contact, w, sent, "declined")
-    assert (await change({"client_organisation_id": str(new.id)})).status_code == 200
+    assert code(await change({"client_organisation_id": str(new.id)})) == (
+        409,
+        "PROJECT_DETAILS_LOCKED",
+    )
 
 
 async def test_a_cancelled_project_takes_no_decision(

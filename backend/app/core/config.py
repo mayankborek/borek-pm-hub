@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     # this stays under the 50 MB that nginx lets through.
     max_message_upload_mb: int = 45
 
+    # Reports of the type "Other (AI)" are written by Claude. Empty = the type stays a report of
+    # free notes and nothing is sent to Anthropic. The key is secret: server env file only.
+    anthropic_api_key: str = ""
+    # AI reports one person can generate in 24 hours (each one costs money).
+    ai_reports_per_day: int = 30
+
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
     log_level: str = "INFO"

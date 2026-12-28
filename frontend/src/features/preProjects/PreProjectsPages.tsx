@@ -9,16 +9,15 @@ import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import { CreatePreProjectDialog } from './PreProjectCreate';
 import { PreProjectDocuments } from './PreProjectDocuments';
-import { OfferPanel, OfferStatusBadge, PreProjectOffer } from './OfferSection';
+import { LockIcon, OfferMissing } from './OfferNotes';
+import { DeliveryProjectOffer, OfferStatusBadge, PreProjectOffer } from './OfferSection';
 import {
   usePreProject,
   usePreProjectOptions,
   usePreProjects,
   useProjectOffer,
   useUpdatePreProject,
-  useUploadProjectOffer,
   type PreProject,
-  type PreProjectPatch,
 } from './preProjectsApi';
 import './preProjects.css';
 
@@ -90,7 +89,7 @@ export function PreProjectsPage() {
                   <td title={r.project_manager?.name}>{r.project_manager?.name ?? t('Not assigned')}</td>
                   <td title={r.account_manager?.name}>{r.account_manager?.name ?? t('Not assigned')}</td>
                   <td>{day(r.decision_date)}</td>
-                  <td>{r.offer_status ? <OfferStatusBadge status={r.offer_status} /> : <span className="pp-muted">-</span>}</td>
+                  <td>{r.offer_missing ? <OfferMissing /> : r.offer_status ? <OfferStatusBadge status={r.offer_status} /> : <span className="pp-muted">{t('Not sent yet')}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -135,10 +134,10 @@ export function PreProjectDetailPage() {
         </div>
         <span className="pp-badge">{r.status}</span>
       </header>
-      {!r.can_edit && <p className="pp-readonly" role="note">{t('You can view this Pre-Project but not change it.')}</p>}
       {r.project_id && <p className="pp-note">{t('A delivery project was created from the offer.')} <ProjectLink id={r.project_id} /></p>}
-      {r.can_edit ? <PreProjectForm record={r} /> : <ReadOnlyHeader record={r} />}
-      <PreProjectOffer recordId={r.id} clientName={r.client_name} />
+      <LockedDetails record={r} />
+      {r.can_assign && <AssignForm record={r} />}
+      <PreProjectOffer recordId={r.id} clientName={r.client_name} pmName={r.project_manager?.name ?? null} />
       <PreProjectDocuments recordId={r.id} />
     </section>
   );
@@ -151,113 +150,53 @@ function ProjectLink({ id }: { id: string }) {
   return <Link to={to}>{t('Open project')}</Link>;
 }
 
-function ReadOnlyHeader({ record: r }: { record: PreProject }) {
+function LockedDetails({ record: r }: { record: PreProject }) {
   const { t } = usePrefs();
   return (
-    <dl className="pp-dl pp-header">
-      <Field label={t('Client')}>{r.client_name}</Field>
-      <Field label={t('Contact person')}>{r.contact_name ?? '-'}{r.contact_position ? `, ${r.contact_position}` : ''}</Field>
-      <Field label={t('Account Manager')}>{r.account_manager?.name ?? t('Not assigned')}</Field>
-      <Field label={t('Project Manager')}>{r.project_manager?.name ?? t('Not assigned')}</Field>
-      <Field label={t('Problem statement')}>{r.problem_statement ?? '-'}</Field>
-      <Field label={t('Project type')}>{r.project_type ?? '-'}</Field>
-      <Field label={t('Size tier')}>{r.size_tier ?? '-'}</Field>
-      <Field label={t('Client’s target decision date')}>{day(r.decision_date)}</Field>
-      <Field label={t('Date of the 2nd meeting')}>{day(r.second_meeting_date)}</Field>
-      <Field label={t('Status')}>{r.status}</Field>
-    </dl>
+    <section className="pp-header" aria-label={t('Details')}>
+      <p className="pp-locked"><LockIcon />{t('Details are locked')}</p>
+      <dl className="pp-dl">
+        <Field label={t('Client')}>{r.client_name}</Field>
+        <Field label={t('Contact person')}>{r.contact_name ?? '-'}{r.contact_position ? `, ${r.contact_position}` : ''}</Field>
+        <Field label={t('Account Manager')}>{r.account_manager?.name ?? t('Not assigned')}</Field>
+        <Field label={t('Project Manager')}>{r.project_manager?.name ?? t('Not assigned')}</Field>
+        <Field label={t('Problem statement')}>{r.problem_statement ?? '-'}</Field>
+        <Field label={t('Project type')}>{r.project_type ?? '-'}</Field>
+        <Field label={t('Size tier')}>{r.size_tier ?? '-'}</Field>
+        <Field label={t('Client’s target decision date')}>{day(r.decision_date)}</Field>
+        <Field label={t('Date of the 2nd meeting')}>{day(r.second_meeting_date)}</Field>
+        <Field label={t('Status')}>{r.status}</Field>
+      </dl>
+    </section>
   );
 }
 
-/** Edit form: the Manager changes everything and assigns the PM and the AM; a PM edits their own record's content. */
-function PreProjectForm({ record: r }: { record: PreProject }) {
+/** The one thing that is not locked, for the Manager only: who the Project Manager is. */
+function AssignForm({ record: r }: { record: PreProject }) {
   const { t } = usePrefs();
   const toast = useToast();
   const options = usePreProjectOptions().data;
   const update = useUpdatePreProject(r.id);
-  const [f, setF] = useState({
-    client_name: r.client_name,
-    contact_name: r.contact_name ?? '',
-    contact_position: r.contact_position ?? '',
-    problem_statement: r.problem_statement ?? '',
-    project_type: r.project_type ?? '',
-    size_tier: r.size_tier ?? '',
-    status: r.status,
-    decision_date: r.decision_date ?? '',
-    second_meeting_date: r.second_meeting_date ?? '',
-    project_manager_id: r.project_manager?.id ?? '',
-    account_manager_id: r.account_manager?.id ?? '',
-  });
-  const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
-  const orNull = (v: string) => (v === '' ? null : v);
+  const [pm, setPm] = useState(r.project_manager?.id ?? '');
+  const list = options?.project_managers ?? [];
+  const current = r.project_manager;
+  const managers = current && !list.some((p) => p.id === current.id) ? [current, ...list] : list;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const patch: PreProjectPatch = {
-      client_name: f.client_name,
-      contact_name: orNull(f.contact_name),
-      contact_position: orNull(f.contact_position),
-      problem_statement: orNull(f.problem_statement),
-      project_type: orNull(f.project_type),
-      size_tier: orNull(f.size_tier),
-      status: f.status,
-      decision_date: orNull(f.decision_date),
-      second_meeting_date: orNull(f.second_meeting_date),
-    };
-    if (r.can_assign) {
-      patch.project_manager_id = orNull(f.project_manager_id);
-      patch.account_manager_id = orNull(f.account_manager_id);
-    }
-    update.mutate({ ...patch, version: r.version }, {
+    update.mutate({ project_manager_id: pm || null, version: r.version }, {
       onSuccess: () => toast.success(t('Pre-Project saved')),
       onError: (err) => toast.error(describeApiError(err, t('The Pre-Project could not be saved.'))),
     });
   };
-  const pick = (values: string[] | undefined, current: string) => {
-    const list = values ?? [];
-    return current && !list.includes(current) ? [current, ...list] : list;
-  };
   return (
-    <form className="pp-card pp-form" onSubmit={submit}>
-      <div className="pp-grid">
-        <label>{t('Client')}<input className="input" required value={f.client_name} maxLength={200} onChange={(e) => set({ client_name: e.target.value })} /></label>
-        <label>{t('Contact person')}<input className="input" value={f.contact_name} maxLength={200} onChange={(e) => set({ contact_name: e.target.value })} /></label>
-        <label>{t('Position')}<input className="input" value={f.contact_position} maxLength={200} onChange={(e) => set({ contact_position: e.target.value })} /></label>
-        <label>{t('Account Manager')}
-          <select className="input" value={f.account_manager_id} disabled={!r.can_assign} onChange={(e) => set({ account_manager_id: e.target.value })}>
-            <option value="">{t('Not assigned')}</option>
-            {(options?.account_managers ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
-        <label>{t('Project Manager')}
-          <select className="input" value={f.project_manager_id} disabled={!r.can_assign} onChange={(e) => set({ project_manager_id: e.target.value })}>
-            <option value="">{t('Not assigned')}</option>
-            {(options?.project_managers ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
-        <label>{t('Status')}
-          <select className="input" value={f.status} onChange={(e) => set({ status: e.target.value })}>
-            {pick(options?.statuses, f.status).map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <label>{t('Project type')}
-          <select className="input" value={f.project_type} onChange={(e) => set({ project_type: e.target.value })}>
-            <option value="">-</option>
-            {pick(options?.project_types, f.project_type).map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <label>{t('Size tier')}
-          <select className="input" value={f.size_tier} onChange={(e) => set({ size_tier: e.target.value })}>
-            <option value="">-</option>
-            {pick(options?.size_tiers, f.size_tier).map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <label>{t('Client’s target decision date')}<input className="input" type="date" value={f.decision_date} onChange={(e) => set({ decision_date: e.target.value })} /></label>
-        <label>{t('Date of the 2nd meeting')}<input className="input" type="date" value={f.second_meeting_date} onChange={(e) => set({ second_meeting_date: e.target.value })} /></label>
-      </div>
-      <label>{t('Problem statement')}<textarea className="input" rows={4} value={f.problem_statement} maxLength={10000} onChange={(e) => set({ problem_statement: e.target.value })} /></label>
-      <div className="pp-actions">
-        <button type="submit" className="btn" disabled={update.isPending}>{update.isPending ? t('Saving…') : t('Save')}</button>
-      </div>
+    <form className="pp-card pp-form pp-assign" onSubmit={submit}>
+      <label>{t('Project Manager')}
+        <select className="input" value={pm} onChange={(e) => setPm(e.target.value)}>
+          <option value="">{t('Not assigned')}</option>
+          {managers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <button type="submit" className="btn" disabled={pm === (current?.id ?? '') || update.isPending}>{t(update.isPending ? 'Saving…' : 'Save')}</button>
     </form>
   );
 }
@@ -334,27 +273,18 @@ function PreProjectSettings() {
 
 // --- The offer of a delivery project (Manager workspace; PM and AM view) ------------------------
 
-/** Project Offer tab of a delivery project: view and upload / replace (Manager, lead PM); view only for the client's Account Manager. */
+/** Project Offer tab of a delivery project: view; the Manager and the client's Account Manager add one while there is none. */
 export function ProjectOfferPage() {
   const { projectId = '' } = useParams();
   const { t } = usePrefs();
   const query = useProjectOffer(projectId);
-  const upload = useUploadProjectOffer(projectId);
   if (query.isError) {
     const status = (query.error as { status?: number }).status;
     return status === 403 ? <EmptyState title="You do not have access to the offer" text={t('The offer of a project is for the Manager, the project’s Project Manager and its Account Manager.')} /> : <ErrorState title="We couldn’t load the offer" onRetry={() => void query.refetch()} />;
   }
   return (
     <div className="pp pp-embedded">
-      <OfferPanel
-        state={query.data}
-        loading={query.isLoading}
-        error={false}
-        refetch={() => void query.refetch()}
-        clientName=""
-        upload={(file, version) => upload.mutateAsync({ file, version })}
-        uploading={upload.isPending}
-      />
+      <DeliveryProjectOffer projectId={projectId} state={query.data} loading={query.isLoading} refetch={() => void query.refetch()} />
     </div>
   );
 }

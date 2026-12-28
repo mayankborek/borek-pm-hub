@@ -52,6 +52,12 @@ def _not_null(model: BaseModel, fields: tuple[str, ...]) -> None:
 # --- phases -------------------------------------------------------------------------------------
 
 
+CHANGE_REQUEST = (
+    "The approved change request behind this change. Needed in a project made from a Project Offer "
+    "for everything the offer fixed (409 SCOPE_LOCKED without it)."
+)
+
+
 class PhaseCreate(BaseModel):
     """A new phase goes to the end of the roadmap (reorder with PUT /phases/order)."""
 
@@ -62,6 +68,7 @@ class PhaseCreate(BaseModel):
     start_date: date
     end_date: date
     client_visible: bool = Field(default=False, description="Shown on the client's roadmap.")
+    change_request_id: uuid.UUID | None = Field(default=None, description=CHANGE_REQUEST)
 
     _clean_name = field_validator("name")(_name)
     _clean_long = field_validator("description")(_long)
@@ -85,6 +92,7 @@ class PhaseUpdate(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     client_visible: bool | None = None
+    change_request_id: uuid.UUID | None = Field(default=None, description=CHANGE_REQUEST)
 
     @field_validator("name")
     @classmethod
@@ -150,6 +158,7 @@ class MilestoneCreate(BaseModel):
     )
     at_risk: bool = False
     client_visible: bool = Field(default=False, description="Shown on the client's roadmap.")
+    change_request_id: uuid.UUID | None = Field(default=None, description=CHANGE_REQUEST)
 
     _clean_name = field_validator("name")(_name)
     _clean_long = field_validator("description", "completion_criteria", "deliverable")(_long)
@@ -175,6 +184,7 @@ class MilestoneUpdate(BaseModel):
     at_risk: bool | None = None
     client_visible: bool | None = None
     done: bool | None = None
+    change_request_id: uuid.UUID | None = Field(default=None, description=CHANGE_REQUEST)
 
     @field_validator("name")
     @classmethod
