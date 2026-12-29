@@ -550,9 +550,9 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
     test_db_url: str,
 ) -> None:
     """Production data preservation: 0046 and 0047 only add. Every row that exists at 0045 is
-    identical afterwards (except the new `filters`, `from_client` and `ai` columns), the existing
-    picklists are untouched, the new picklist values belong to the administrator, and a rollback to
-    0045 leaves the old rows as they were."""
+    identical afterwards (except the new `filters`, `from_client`, `ai` and review columns), the
+    existing picklists are untouched, the new picklist values belong to the administrator, and a
+    rollback to 0045 leaves the old rows as they were."""
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE project_reports, milestones, projects, picklist_values, users CASCADE"
     pm, admin = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
@@ -563,7 +563,8 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
         "SELECT row_to_json(x)::text FROM milestones x ORDER BY id",
         "SELECT row_to_json(x)::text FROM picklist_values x "
         "WHERE list_key NOT LIKE 'pre_project_%' ORDER BY id",
-        "SELECT (to_jsonb(x) - 'filters' - 'from_client' - 'ai')::text "
+        "SELECT (to_jsonb(x) - 'filters' - 'from_client' - 'ai' - 'reviewed_by' - 'reviewed_at')"
+        "::text "
         "FROM project_reports x ORDER BY id",
     ]
     downgrade(config, "0045")
@@ -757,3 +758,42 @@ def test_the_hosted_supabase_is_never_migrated(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(sql_migrations, "connect", no_connection)
     for host in ("aws-0-eu-north-1.pooler.supabase.com", "db.abc.supabase.co"):
         assert asyncio.run(sql_migrations.apply(f"postgresql+asyncpg://u:p@{host}/postgres")) == []
+
+
+def test_borek_reports_keep_reports_and_roll_the_new_types_back_to_other(test_db_url: str) -> None:
+    """CR2: a report from before is untouched; a Steering summary becomes `other` on the way back,
+    because the older version does not know the type."""
+    config = alembic_config(test_db_url)
+    wipe = "TRUNCATE project_reports, projects, users CASCADE"
+    pm = "00000000-0000-4000-8000-0000000000a1"
+    project = "00000000-0000-4000-8000-0000000000b1"
+    insert = (
+        "INSERT INTO project_reports (project_id, kind, title, period_kind, content, "
+        f"generated_at, prepared_by) VALUES ('{project}', '%s', '%s', 'overall', "
+        f"'{{\"kpis\": []}}', now(), '{pm}')"
+    )
+    reports = "SELECT title, kind, content::text FROM project_reports ORDER BY title"
+    downgrade(config, "0054")
+    try:
+        asyncio.run(
+            _run(
+                test_db_url,
+                wipe,
+                "INSERT INTO users (id, name, email, global_role) "
+                f"VALUES ('{pm}', 'P', 'p@x', 'pm')",
+                "INSERT INTO projects (id, code, name, created_by) "
+                f"VALUES ('{project}', 'P', 'n', '{pm}')",
+                insert % ("project_status", "Old"),
+            )
+        )
+        before = asyncio.run(_run(test_db_url, reports))
+        upgrade(config, "head")
+        after = asyncio.run(_run(test_db_url, reports))
+        asyncio.run(_run(test_db_url, insert % ("steering", "Steering")))
+        downgrade(config, "0054")
+        rolled_back = asyncio.run(_run(test_db_url, reports))
+    finally:
+        upgrade(config, "head")
+        asyncio.run(_run(test_db_url, wipe))
+    assert before == after
+    assert [r[:2] for r in rolled_back[0]] == [("Old", "project_status"), ("Steering", "other")]

@@ -1,0 +1,44 @@
+/* The Borek A4 pages of a report. White paper in both themes; the drawing itself carries every colour. */
+.bp { display: grid; justify-items: center; gap: 24px; padding: 24px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+.bp-page { display: block; width: 100%; max-width: 794px; min-width: 600px; height: auto; border: 1px solid #e2e4ec; font-family: Inter, system-ui, sans-serif; font-kerning: none; font-variant-ligatures: none; font-feature-settings: 'calt' 0; }
+.bp-page text { white-space: pre; }
+.bp-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 700px) { .bp { justify-items: start; padding: 12px; } }
+
+/* Reports tab: the card next to the list. */
+.gen-layout { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.gen-list { display: grid; gap: 16px; min-width: 0; }
+@media (max-width: 1100px) { .gen-layout { grid-template-columns: minmax(0, 1fr); } }
+.gen { display: grid; gap: 14px; padding: 22px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.gen h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--navy); }
+.gen .gen-hint { margin: 0; font-size: var(--fs-12); line-height: 1.5; color: var(--muted); }
+.gen fieldset { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.gen-tiles { display: grid; gap: 8px; }
+.rep .gen .gen-tile { position: relative; display: grid; gap: 4px; padding: 12px 14px 12px 42px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 400; }
+.rep .gen .gen-tile input { position: absolute; left: 14px; top: 14px; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--link); }
+.gen-tile b { font-size: var(--fs-13); font-weight: 600; color: var(--navy); }
+.gen-tile small { font-size: var(--fs-12); line-height: 1.45; color: var(--muted); }
+.rep .gen .gen-tile:has(input:checked) { border-color: var(--link); background: var(--surface-2); }
+.rep .gen .gen-tile:has(input:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+.rep .gen .gen-off { cursor: not-allowed; background: var(--surface-2); }
+.gen-ai { display: grid; gap: 10px; }
+.gen-examples { display: flex; flex-wrap: wrap; gap: 6px; }
+.gen-examples button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--link); font-family: inherit; font-size: var(--fs-12); font-weight: 500; line-height: 1.3; text-align: left; cursor: pointer; }
+.gen-examples button:hover { border-color: var(--link); }
+.rep .gen .gen-check { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-12); font-weight: 400; }
+.rep .gen .gen-check input { width: auto; margin-top: 2px; }
+.gen-check small { display: block; margin-top: 3px; color: var(--muted); }
+.gen .gen-problem { margin: 0; font-size: var(--fs-12); color: var(--err); }
+.gen .gen-wait { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--fs-12); color: var(--muted); }
+.gen .gen-go { justify-self: start; }
+.gen-more { justify-self: start; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: var(--fs-12); text-align: left; cursor: pointer; }
+.gen > div:empty { display: none; }
+
+.gen-list .rep-cols, .gen-list .rep-row { grid-template-columns: minmax(150px, 2fr) 42px 88px minmax(80px, 1fr) 84px; min-width: 520px; padding: 0 16px; }
+.gen-list a.rep-ttl { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
+.gen-list a.rep-ttl:hover { text-decoration: underline; }
+.gen-list .rep-row { min-height: 68px; }
+.rep-tag { justify-self: start; padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; font-size: var(--fs-11); font-weight: 600; color: var(--muted); }
+.rep-tag.ai { border-color: var(--link); color: var(--link); }
+.rep-review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: var(--fs-13); }
+.rep-review p { margin: 0; flex: 1 1 260px; }

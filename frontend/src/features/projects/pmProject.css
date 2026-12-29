@@ -104,6 +104,7 @@
 
   /* ---- Reports ---- */
   .rep { gap: 0; }
+  .rep:has(> .bp) { gap: 16px; } /* the report preview */
   .req-filters { justify-content: flex-end; gap: 8px 12px; min-height: 58px; box-sizing: border-box; padding: 11px 20px; }
   .rep-search, .dmc-search { width: 240px; height: 34px; margin: 0; padding: 0 12px 0 34px !important; font-size: 12px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%237a8099' stroke-width='1.6'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m10 10 3 3'/%3E%3C/svg%3E") no-repeat 12px center; }
   .rep-libh { display: none; }

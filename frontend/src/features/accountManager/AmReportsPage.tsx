@@ -15,6 +15,8 @@ const KIND_LABEL = {
   change_requests: 'Change request report',
   project_status: 'Project status report',
   other: 'Custom report',
+  steering: 'Steering summary',
+  ai: 'AI report',
 } as const;
 
 interface Row {

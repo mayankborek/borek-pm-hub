@@ -50,6 +50,7 @@ class FakeClaude:
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(json.loads(request.content))
+        text = self.text
         if self.status != 200:
             error = {"type": "error", "error": {"type": "api_error", "message": "x"}}
             return httpx2.Response(self.status, json=error)
@@ -60,7 +61,7 @@ class FakeClaude:
                 "type": "message",
                 "role": "assistant",
                 "model": "claude-opus-5-6",
-                "content": [{"type": "text", "text": self.text}] if self.text else [],
+                "content": [{"type": "text", "text": text}] if text else [],
                 "stop_reason": self.stop_reason,
                 "stop_sequence": None,
                 "usage": {"input_tokens": 1, "output_tokens": 1},
@@ -69,7 +70,9 @@ class FakeClaude:
 
     def data(self) -> dict[str, Any]:
         text = self.requests[-1]["messages"][0]["content"]
-        found = re.search(r"<project_data>\n(.*)\n</project_data>", text, re.S)
+        found = re.search(r"<project_data>\n(.*)\n</project_data>", text, re.S) or re.search(
+            r"^PROJECT DATA \(as of [\d-]+\):\n(.*)$", text, re.M
+        )
         assert found
         return json.loads(found.group(1))
 
@@ -211,7 +214,11 @@ async def test_without_a_key_other_stays_a_report_of_free_notes(
     assert (refused.status_code, refused.json()["error"]["code"]) == (503, "AI_UNAVAILABLE")
     options = f"/client/projects/{world.project.id}/report-options"
     assert (await ok(client, world.contact, "GET", options))["ai"] is False
-    assert await ok(client, world.pm, "GET", f"{team(world)}/options") == {"ai": False}
+    assert await ok(client, world.pm, "GET", f"{team(world)}/options") == {
+        "ai": False,
+        "ai_report": False,
+        "can_generate": True,
+    }
     notes = {"kind": "other", "title": "Our view", "summary": "Fine."}
     await ok(client, world.contact, "POST", own(world), notes)
 

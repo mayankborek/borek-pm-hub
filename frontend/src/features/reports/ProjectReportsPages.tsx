@@ -10,6 +10,8 @@ import { useProjectContext } from '@/features/projects/ProjectLayout';
 import { useProjectMembers, useProjectStatuses } from '@/features/tasks/tasksApi';
 import { ReportSections, WrittenSections } from './ReportSections';
 import { PeriodFields } from './AiReportFields';
+import { BorekPages } from './BorekPages';
+import { GenerateReportCard, aiReportProblem } from './GenerateReportCard';
 import {
   downloadStaffReportPdf,
   useAiReports,
@@ -17,6 +19,8 @@ import {
   useReportOptions,
   useCreateReport,
   useReportSprints,
+  useReviewReport,
+  useTeamReportOptions,
   useShareReport,
   useStaffReport,
   useStaffReports,
@@ -38,14 +42,23 @@ export const KIND_LABEL: Record<ReportKind, string> = {
   change_requests: 'Change request report',
   project_status: 'Project status report',
   other: 'Custom report',
+  steering: 'Steering summary',
+  ai: 'AI report',
 };
-const KINDS = Object.keys(KIND_LABEL) as ReportKind[];
+/** What the team calls the types; the client portal keeps its own names. */
+const teamLabel = (kind: ReportKind) => (kind === 'project_status' ? 'Status report' : KIND_LABEL[kind]);
+const CLIENT_KINDS: ReportKind[] = ['tasks', 'milestones', 'change_requests', 'project_status', 'other'];
+/** "More reports": the types and choices that are not on the card. An AI report stays one when it is edited. */
+const TEAM_KINDS: ReportKind[] = ['tasks', 'change_requests', 'project_status', 'milestones', 'other'];
+const TEAM_EDIT_KINDS: ReportKind[] = [...TEAM_KINDS, 'steering'];
 const KIND_CHOICE: Record<ReportKind, [string, string]> = {
   tasks: ['Tasks', 'Status, priorities and completed work'],
   milestones: ['Milestones', 'Delivery dates and progress'],
   change_requests: ['Change requests', 'Requests and review decisions'],
   project_status: ['Project status', 'Overall health and key updates'],
   other: ['Other', 'Your own analysis and free notes'],
+  steering: ['Steering summary', 'One page for management: verdict, decisions and what comes next'],
+  ai: ['AI report', 'Describe what you need and AI writes it from the project data'],
 };
 const AI_CHOICE: [string, string] = ['Other (AI)', 'Describe what you need and AI builds it from the project data'];
 
@@ -97,6 +110,7 @@ export function ProjectReportsPage() {
   const [filter, setFilter] = useState<'all' | 'draft' | 'shared'>('all');
   const [q, setQ] = useState('');
   const [generating, setGenerating] = useState(false);
+  const open = (r: StaffReport) => navigate(sp.projectReport(project.id, r.id));
 
   if (list.isError) return <ErrorState title="We couldn’t load the reports" onRetry={() => void list.refetch()} />;
   if (!list.data) return <LoadingState title="Loading reports" />;
@@ -105,7 +119,7 @@ export function ProjectReportsPage() {
   const count = (shared: boolean) => items.filter((r) => isShared(r) === shared).length;
   const needle = q.trim().toLowerCase();
   const shown = items.filter(
-    (r) => (filter === 'all' || isShared(r) === (filter === 'shared')) && (!needle || r.title.toLowerCase().includes(needle) || t(KIND_LABEL[r.kind]).toLowerCase().includes(needle)),
+    (r) => (filter === 'all' || isShared(r) === (filter === 'shared')) && (!needle || r.title.toLowerCase().includes(needle) || t(teamLabel(r.kind)).toLowerCase().includes(needle)),
   );
   const tabs = [['all', 'All reports', items.length], ['draft', 'Drafts', count(false)], ['shared', 'Shared', count(true)]] as const;
 
@@ -115,9 +129,11 @@ export function ProjectReportsPage() {
         <div>
           <h2>{t('Reports')}</h2>
         </div>
-        <button type="button" className="btn" onClick={() => setGenerating(true)}>+ {t('Generate report')}</button>
       </div>
 
+      <div className="gen-layout">
+      <GenerateReportCard projectId={project.id} external={project.type === 'external'} onCreated={open} onMore={() => setGenerating(true)} />
+      <div className="gen-list">
       <div className="pm-tab-card">
       <div className="req-filters rep-filters">
         <input className="input rep-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search reports…')} aria-label={t('Search reports')} />
@@ -132,20 +148,19 @@ export function ProjectReportsPage() {
       ) : (
         <div className="rep-lib">
           <div className="rep-libh"><b>{t('Report library')}</b><span>{project.name}</span></div>
-          <div className="rep-cols"><span>{t('Report')}</span><span>{t('Reporting period')}</span><span>{t('Created')}</span><span>{t('Status')}</span><span /></div>
+          <div className="rep-cols"><span>{t('Report')}</span><span>{t('Type')}</span><span>{t('Created')}</span><span>{t('Created by')}</span><span>{t('Status')}</span></div>
           {shown.map((r) => (
             <div className="rep-row" key={r.id}>
               <div className="rep-name">
-                <span className="rep-ico" aria-hidden="true">▤</span>
                 <div>
-                  <div className="rep-ttl">{r.title}</div>
-                  <div className="rep-sub">{t(KIND_LABEL[r.kind])} · {t('Created by {name}', { name: r.prepared_by.name })}{r.from_client && ` · ${t('Client')}`}</div>
+                  <Link className="rep-ttl" to={sp.projectReport(project.id, r.id)}>{r.title}</Link>
+                  <div className="rep-sub">{t(teamLabel(r.kind))}{r.period_start && ` · ${periodText(r, '')}`}{r.from_client && ` · ${t('Client')}`}</div>
                 </div>
               </div>
-              <span>{periodText(r, t('Overall'))}</span>
+              <span className={r.written_by_ai ? 'rep-tag ai' : 'rep-tag'}>{t(r.written_by_ai ? 'AI' : 'PDF')}</span>
               <span>{long(r.created_at)}</span>
+              <span>{r.prepared_by.name}</span>
               <span><StateBadge report={r} /></span>
-              <Link className="rep-open" to={sp.projectReport(project.id, r.id)}>{t('Open report')} →</Link>
             </div>
           ))}
           <div className="rep-libf">
@@ -155,8 +170,10 @@ export function ProjectReportsPage() {
         </div>
       )}
       </div>
+      </div>
+      </div>
 
-      {generating && <ReportDialog projectId={project.id} projectName={project.name} side="team" internal={project.type !== 'external'} onClose={() => setGenerating(false)} onCreated={(r) => navigate(sp.projectReport(project.id, r.id))} />}
+      {generating && <ReportDialog projectId={project.id} projectName={project.name} side="team" internal={project.type !== 'external'} onClose={() => setGenerating(false)} onCreated={open} />}
     </section>
   );
 }
@@ -194,9 +211,9 @@ const toSettings = (f: Form, ai: boolean): ReportSettings => ({
   period_start: f.period_kind === 'overall' ? null : f.start,
   period_end: f.period_kind === 'custom' ? f.end : null,
   title: f.title.trim() || null,
-  summary: ai && f.kind === 'other' ? null : f.summary.trim() || null,
+  summary: (ai && f.kind === 'other') || f.kind === 'ai' ? null : f.summary.trim() || null,
   filters: f.kind === 'tasks' || f.kind === 'milestones' || f.kind === 'change_requests' ? cleanFilters(f.kind, f.filters) : {},
-  ...(ai && f.kind === 'other' && { prompt: f.prompt.trim(), client_data: f.client_data }),
+  ...(ai && { prompt: f.prompt.trim(), client_data: f.client_data }),
 });
 
 /** Only the filters of the chosen type, and only the ones that narrow anything. */
@@ -294,25 +311,30 @@ export function ReportDialog({ projectId, projectName, side, internal = false, r
   const [f, setF] = useState<Form>(() => ({ ...toForm(report), ...(internal && { client_data: false }) }));
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const pending = create.isPending || update.isPending;
-  const [rewrite, setRewrite] = useState(!report?.ai);
+  const team = side === 'team';
+  const [rewrite, setRewrite] = useState(!report?.ai && report?.kind !== 'ai');
   const available = useAiReports(projectId, side);
-  // A report of free notes from before AI was set up stays one when it is edited.
-  const ai = available && !(report?.kind === 'other' && !report.prompt);
-  const written = ai && f.kind === 'other' && rewrite;
+  // A report of free notes from before AI was set up stays one when it is edited. The team's own text is
+  // never written by AI: that is the AI report.
+  const ai = available && !(report?.kind === 'other' && !report.prompt) && !(team && !report?.prompt);
+  const written = ((ai && f.kind === 'other') || f.kind === 'ai') && rewrite;
+  const kinds = !team ? CLIENT_KINDS : !report ? TEAM_KINDS : report.kind === 'ai' ? [] : TEAM_EDIT_KINDS;
 
   const setKind = (kind: ReportKind) =>
-    setF((x) => ({ ...x, kind, filters: {}, period_kind: kind === 'tasks' || kind === 'milestones' || kind === 'change_requests' ? 'custom' : 'overall' }));
-  const periods: PeriodKind[] = f.kind === 'project_status' ? ['overall', 'weekly'] : f.kind === 'other' ? (written || report?.ai ? ['overall', 'weekly', 'custom'] : ['overall']) : ['custom'];
-  const valid = (f.kind !== 'other' || (written ? f.prompt.trim() : f.title.trim() && f.summary.trim())) && (f.period_kind === 'overall' || (f.start && (f.period_kind === 'weekly' || (f.end && f.end >= f.start))));
+    setF((x) => ({ ...x, kind, filters: {}, period_kind: kind === 'tasks' || (kind === 'milestones' && !team) || kind === 'change_requests' ? 'custom' : 'overall' }));
+  const periods: PeriodKind[] = f.kind === 'project_status' ? ['overall', 'weekly'] : f.kind === 'other' ? (written || report?.ai ? ['overall', 'weekly', 'custom'] : ['overall']) : f.kind === 'milestones' && team ? ['overall', 'custom'] : f.kind === 'steering' || f.kind === 'ai' ? ['overall'] : ['custom'];
+  const valid = ((f.kind !== 'other' && !written) || (written ? f.prompt.trim() : f.title.trim() && f.summary.trim())) && (f.period_kind === 'overall' || (f.start && (f.period_kind === 'weekly' || (f.end && f.end >= f.start))));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const onError = (err: unknown) => {
-      const problem = aiProblem(err);
+      const problem = f.kind === 'ai' ? aiReportProblem(err) : aiProblem(err);
       toast.error(problem ? t(problem) : describeApiError(err, t(report ? 'The report could not be saved.' : 'The report could not be created.')));
     };
-    if (report) update.mutate({ ...toSettings(f, written), ...(written && { language: lang }) }, { onSuccess: () => { toast.success(t('Report saved')); onClose(); }, onError });
-    else create.mutate({ ...toSettings(f, written), ...(written && { language: lang }) }, { onSuccess: (r) => onCreated?.(r), onError });
+    // An edited report keeps its language; the client's reports only take one with a request.
+    const settings = { ...toSettings(f, written), ...((team || written) && { language: report?.content.document?.language ?? lang }) };
+    if (report) update.mutate(settings, { onSuccess: () => { toast.success(t('Report saved')); onClose(); }, onError });
+    else create.mutate(settings, { onSuccess: (r) => onCreated?.(r), onError });
   };
 
   return (
@@ -323,16 +345,16 @@ export function ReportDialog({ projectId, projectName, side, internal = false, r
         <p>{t(side === 'client' ? 'Create a report from your project data, then send it to the project team.' : 'Create a report from the project updates shared with you.')}</p>
         <div className="rep-projbox"><span>{t('Project')}</span><b>{projectName}</b></div>
         <div className="rep-stack">
-          <fieldset className="rep-types">
+          {kinds.length > 0 && <fieldset className="rep-types">
             <legend>{t('Report type')}</legend>
-            {KINDS.map((k) => (
+            {kinds.map((k) => (
               <label key={k} className="rep-type">
                 <input type="radio" name="report-type" checked={f.kind === k} onChange={() => setKind(k)} />
                 <span><b>{t((k === 'other' && ai ? AI_CHOICE : KIND_CHOICE[k])[0])}</b><small>{t((k === 'other' && ai ? AI_CHOICE : KIND_CHOICE[k])[1])}</small></span>
               </label>
             ))}
-          </fieldset>
-          {report?.ai && f.kind === 'other' && <label className="rep-check"><input type="checkbox" checked={rewrite} onChange={(e) => setRewrite(e.target.checked)} /><span>{t('Let the AI write the text again. This replaces the current text.')}</span></label>}
+          </fieldset>}
+          {((report?.ai && f.kind === 'other') || f.kind === 'ai') && <label className="rep-check"><input type="checkbox" checked={rewrite} onChange={(e) => setRewrite(e.target.checked)} /><span>{t('Let the AI write the text again. This replaces the current text.')}</span></label>}
           {written && (
             <label>{t('What should the report contain?')}
               <textarea rows={4} required maxLength={4000} value={f.prompt} onChange={(e) => set('prompt', e.target.value)} placeholder={t('For example: Which milestones are at risk, and what has to happen next?')} />
@@ -346,12 +368,12 @@ export function ReportDialog({ projectId, projectName, side, internal = false, r
             </label>
           )}
           <label>{f.kind === 'other' && !ai ? t('Report name') : `${t('Report name')} (${t('optional')})`}
-            <input value={f.title} maxLength={200} onChange={(e) => set('title', e.target.value)} placeholder={t(KIND_LABEL[f.kind])} />
+            <input value={f.title} maxLength={200} onChange={(e) => set('title', e.target.value)} placeholder={t(team ? teamLabel(f.kind) : KIND_LABEL[f.kind])} />
           </label>
         </div>
         <PeriodFields value={f} periods={periods} onChange={(period) => setF((current) => ({ ...current, ...period }))} />
         <FilterFields projectId={projectId} side={side} f={f} set={set} />
-        {!written && <label>{f.kind === 'other' && !ai ? t('Summary') : t('Summary (optional)')}
+        {!written && f.kind !== 'ai' && <label>{f.kind === 'other' && !ai ? t('Summary') : t('Summary (optional)')}
           <textarea rows={3} value={f.summary} onChange={(e) => set('summary', e.target.value)} placeholder={t('Add a short note for this report...')} />
         </label>}
         <div className="rep-mact">
@@ -386,6 +408,7 @@ function SendPanel({ projectId, side, report, unavailable, onClose }: { projectI
   return (
     <div className="rep-send" role="group" aria-label={t('Send report')}>
       <b>{t('Who can view this report?')}</b>
+      {side === 'team' && report.written_by_ai && !report.reviewed_by && <span>{t('Nobody has reviewed this AI report yet. Read it before you share it.')}</span>}
       <div className="rep-aud">
         {options.map((a) => (
           <label key={a}><input type="checkbox" checked={picked.includes(a)} onChange={() => toggle(a)} />{t(AUDIENCE_LABEL[a])}</label>
@@ -424,6 +447,8 @@ export function ReportPreview({ projectId, projectName, side, backTo, unavailabl
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const remove = useDeleteReport(projectId, query.data ?? ({ id: '' } as ReportBrief), side);
+  const team = side === 'team';
+  const canEdit = useTeamReportOptions(projectId, team).data?.can_generate ?? !team;
 
   if (query.isError) {
     const status = query.error instanceof ApiError ? query.error.status : 0;
@@ -450,9 +475,9 @@ export function ReportPreview({ projectId, projectName, side, backTo, unavailabl
       <div className="rep-head">
         <h2>{t('Report preview')}</h2>
         <div className="rep-acts">
-          <button type="button" className="btn secondary" disabled={downloading} onClick={onDownload}>{t('Download report')}</button>
+          <button type="button" className="btn secondary" disabled={downloading} onClick={onDownload}>{t(team ? 'Save as PDF' : 'Download report')}</button>
           {/* A report a client sent stays theirs: the team reads and downloads it. */}
-          {(side === 'client' || !r.from_client) && (
+          {canEdit && (!team || !r.from_client) && (
             <>
               <button type="button" className="btn" onClick={() => setSending((v) => !v)}>{t('Send report')}</button>
               <button type="button" className="btn secondary" disabled={isShared(r)} title={isShared(r) ? t('Stop sharing to edit this report.') : undefined} onClick={() => setEditing(true)}>{t('Edit report')}</button>
@@ -475,7 +500,8 @@ export function ReportPreview({ projectId, projectName, side, backTo, unavailabl
       {sending && <SendPanel projectId={projectId} side={side} report={r} unavailable={r.client_data ? unavailable : [...unavailable, 'client']} onClose={() => setSending(false)} />}
       {editing && <ReportDialog projectId={projectId} projectName={projectName} side={side} internal={unavailable.includes('client')} report={r} onClose={() => setEditing(false)} />}
 
-      <article className="rep-paper">
+      {team && r.written_by_ai && !r.from_client && <ReviewBar projectId={projectId} report={r} canReview={canEdit} />}
+      {team ? <BorekPages projectId={projectId} reportId={r.id} version={r.version} /> : <article className="rep-paper">
         <div className="rep-eyebrow">{projectName.toUpperCase()}</div>
         <h3>{r.title}</h3>
         <div className="rep-facts">
@@ -543,7 +569,25 @@ export function ReportPreview({ projectId, projectName, side, backTo, unavailabl
           <span>Borek Flow · {projectName}</span>
           <span>{isShared(r) ? `${t('Shared')} ${r.shared_at ? long(r.shared_at) : ''}` : t('Report preview')}</span>
         </div>
-      </article>
+      </article>}
     </section>
+  );
+}
+
+/** Who read the AI report before it goes out. The report names a person only after that person confirmed it here. */
+function ReviewBar({ projectId, report, canReview }: { projectId: string; report: StaffReport; canReview: boolean }) {
+  const { t } = usePrefs();
+  const toast = useToast();
+  const review = useReviewReport(projectId, report);
+  return (
+    <div className="rep-review">
+      <p>{report.reviewed_by ? t('Reviewed by {name} on {day}.', { name: report.reviewed_by.name, day: report.reviewed_at ? long(report.reviewed_at) : '' }) : t('AI wrote this report. Check it, then mark it as reviewed. Your name is then shown on the report.')}</p>
+      {!report.reviewed_by && canReview && (
+        <button type="button" className="btn" disabled={review.isPending} onClick={() => review.mutate(undefined, {
+          onSuccess: () => toast.success(t('Marked as reviewed.')),
+          onError: (err) => toast.error(describeApiError(err, t('The report could not be saved.'))),
+        })}>{t('Mark as reviewed')}</button>
+      )}
+    </div>
   );
 }

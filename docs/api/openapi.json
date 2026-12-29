@@ -1753,6 +1753,146 @@
         "title": "Body_upload_project_offer_api_v1_projects__project_id__offer_upload_post",
         "type": "object"
       },
+      "BorekDocument": {
+        "properties": {
+          "basis": {
+            "description": "Where the figures are from, under In short.",
+            "title": "Basis",
+            "type": "string"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/DocChapter"
+            },
+            "title": "Chapters",
+            "type": "array"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "conclusion": {
+            "$ref": "#/components/schemas/DocConclusion"
+          },
+          "cover_columns": {
+            "description": "Project, Status and Team on the cover.",
+            "items": {
+              "$ref": "#/components/schemas/DocCard"
+            },
+            "title": "Cover Columns",
+            "type": "array"
+          },
+          "in_short": {
+            "items": {
+              "type": "string"
+            },
+            "title": "In Short",
+            "type": "array"
+          },
+          "language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "de"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "manager": {
+            "title": "Manager",
+            "type": "string"
+          },
+          "month": {
+            "description": "MM / YYYY.",
+            "title": "Month",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Small print on the last content page.",
+            "title": "Note"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "report_type": {
+            "title": "Report Type",
+            "type": "string"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_type",
+          "title",
+          "subtitle",
+          "cover_columns",
+          "in_short",
+          "basis",
+          "project",
+          "client",
+          "manager",
+          "chapters",
+          "conclusion",
+          "month"
+        ],
+        "title": "BorekDocument",
+        "type": "object"
+      },
+      "BorekPage": {
+        "description": "Painted in this order: images, rects, texts. The background is white; the closing page\nstarts with an Indigo rect, so its logo is an image `over` it.",
+        "properties": {
+          "images": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PageImage"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "over": {
+            "default": [],
+            "description": "Images on top of the rects.",
+            "items": {
+              "$ref": "#/components/schemas/PageImage"
+            },
+            "title": "Over",
+            "type": "array"
+          },
+          "rects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PageRect"
+            },
+            "title": "Rects",
+            "type": "array"
+          },
+          "texts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PageText"
+            },
+            "title": "Texts",
+            "type": "array"
+          }
+        },
+        "title": "BorekPage",
+        "type": "object"
+      },
       "BudgetSet": {
         "additionalProperties": false,
         "properties": {
@@ -5167,6 +5307,183 @@
           "count"
         ],
         "title": "DistributionItem",
+        "type": "object"
+      },
+      "DocCard": {
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heading",
+          "text"
+        ],
+        "title": "DocCard",
+        "type": "object"
+      },
+      "DocChapter": {
+        "properties": {
+          "cards": {
+            "default": [],
+            "description": "At most two.",
+            "items": {
+              "$ref": "#/components/schemas/DocCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "figures": {
+            "default": [],
+            "description": "At most three.",
+            "items": {
+              "$ref": "#/components/schemas/DocFigure"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "intro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intro"
+          },
+          "kicker": {
+            "description": "Its name in the contents, one to four words.",
+            "title": "Kicker",
+            "type": "string"
+          },
+          "one_page": {
+            "default": false,
+            "description": "Its tables are shortened to fit one page.",
+            "title": "One Page",
+            "type": "boolean"
+          },
+          "tables": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DocTable"
+            },
+            "title": "Tables",
+            "type": "array"
+          },
+          "takeaway": {
+            "default": "",
+            "title": "Takeaway",
+            "type": "string"
+          },
+          "title": {
+            "description": "What was found, as a statement.",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kicker",
+          "title"
+        ],
+        "title": "DocChapter",
+        "type": "object"
+      },
+      "DocConclusion": {
+        "properties": {
+          "ask": {
+            "default": "",
+            "description": "What is needed from whom.",
+            "title": "Ask",
+            "type": "string"
+          },
+          "closing_line": {
+            "default": "",
+            "title": "Closing Line",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "headline"
+        ],
+        "title": "DocConclusion",
+        "type": "object"
+      },
+      "DocFigure": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "DocFigure",
+        "type": "object"
+      },
+      "DocTable": {
+        "description": "The last column stands out in Indigo: the state, the status, the owner.",
+        "properties": {
+          "caption": {
+            "default": "",
+            "title": "Caption",
+            "type": "string"
+          },
+          "columns": {
+            "default": [],
+            "description": "All empty = no header row.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Under the caption; also without a table.",
+            "title": "Text"
+          }
+        },
+        "title": "DocTable",
         "type": "object"
       },
       "DocumentList": {
@@ -9325,6 +9642,137 @@
           "version"
         ],
         "title": "OrganisationUpdate",
+        "type": "object"
+      },
+      "PageImage": {
+        "properties": {
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "name": {
+            "enum": [
+              "cover",
+              "logo_white",
+              "logo_dark"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "w": {
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "PageImage",
+        "type": "object"
+      },
+      "PageRect": {
+        "properties": {
+          "fill": {
+            "title": "Fill",
+            "type": "string"
+          },
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "opacity": {
+            "default": 1,
+            "title": "Opacity",
+            "type": "number"
+          },
+          "w": {
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h",
+          "fill"
+        ],
+        "title": "PageRect",
+        "type": "object"
+      },
+      "PageText": {
+        "properties": {
+          "fill": {
+            "title": "Fill",
+            "type": "string"
+          },
+          "opacity": {
+            "default": 1,
+            "title": "Opacity",
+            "type": "number"
+          },
+          "size": {
+            "title": "Size",
+            "type": "number"
+          },
+          "spacing": {
+            "default": 0,
+            "title": "Spacing",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer"
+          },
+          "width": {
+            "description": "How wide the text is set.",
+            "title": "Width",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "description": "Baseline.",
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "text",
+          "size",
+          "weight",
+          "fill",
+          "width"
+        ],
+        "title": "PageText",
         "type": "object"
       },
       "PeopleActions": {
@@ -13951,6 +14399,29 @@
             "title": "Project Id",
             "type": "string"
           },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who confirmed they read this AI report; null until someone did."
+          },
           "shared_at": {
             "anyOf": [
               {
@@ -13993,6 +14464,11 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "written_by_ai": {
+            "description": "The text was written by AI.",
+            "title": "Written By Ai",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14009,6 +14485,7 @@
           "shared_with",
           "shared_at",
           "shared_by",
+          "written_by_ai",
           "version",
           "created_at",
           "updated_at"
@@ -14189,6 +14666,17 @@
             "title": "Distribution",
             "type": "array"
           },
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportDocument"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Borek report page of the team; null for a client's own reports and for reports from before it existed."
+          },
           "facts": {
             "default": [],
             "items": {
@@ -14269,6 +14757,84 @@
         "title": "ReportDelivery",
         "type": "object"
       },
+      "ReportDocument": {
+        "description": "The report as the project team reads it on the Borek A4 pages. Written when the report is\ngenerated, in one language, and never recomputed. It can hold internal data: it is left out of\neverything a client gets (see service.client_view).",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/DocChapter"
+            },
+            "title": "Chapters",
+            "type": "array"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "conclusion": {
+            "$ref": "#/components/schemas/DocConclusion"
+          },
+          "cover_columns": {
+            "description": "Project, Status and Team.",
+            "items": {
+              "$ref": "#/components/schemas/DocCard"
+            },
+            "title": "Cover Columns",
+            "type": "array"
+          },
+          "in_short": {
+            "description": "Three sentences.",
+            "items": {
+              "type": "string"
+            },
+            "title": "In Short",
+            "type": "array"
+          },
+          "language": {
+            "$ref": "#/components/schemas/ReportLanguage",
+            "default": "en"
+          },
+          "project_manager": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Manager"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client",
+          "as_of",
+          "project_manager",
+          "subtitle",
+          "cover_columns",
+          "in_short",
+          "chapters",
+          "conclusion"
+        ],
+        "title": "ReportDocument",
+        "type": "object"
+      },
       "ReportEdit": {
         "additionalProperties": false,
         "properties": {
@@ -14299,7 +14865,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only with `prompt`: en or de. Left out: en."
+            "description": "The language of the report page: en or de. Left out: en."
           },
           "period_end": {
             "anyOf": [
@@ -14322,7 +14888,7 @@
                 "type": "null"
               }
             ],
-            "description": "Left out: custom, overall for project_status and other."
+            "description": "Left out: custom, overall for project_status, steering, ai and other."
           },
           "period_start": {
             "anyOf": [
@@ -14345,7 +14911,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only for type other: what the AI should write about (at most 4000 characters). The answer becomes the report's `summary`.",
+            "description": "Only for types ai and other: what the AI should write about (at most 4000 characters). The answer becomes the report's `summary`.",
             "title": "Prompt"
           },
           "summary": {
@@ -14455,7 +15021,9 @@
           "milestones",
           "change_requests",
           "project_status",
-          "other"
+          "other",
+          "steering",
+          "ai"
         ],
         "title": "ReportKind",
         "type": "string"
@@ -14519,7 +15087,7 @@
             "description": "Set when the AI wrote the summary from a prompt."
           },
           "client_data": {
-            "description": "False only for an AI report written from the team's data: it cannot be shared with the client.",
+            "description": "False for a Steering summary and for an AI report written from the team's data: they cannot be shared with the client.",
             "title": "Client Data",
             "type": "boolean"
           },
@@ -14618,6 +15186,29 @@
             "description": "Other (AI): what the author asked for; only for the people who can edit it.",
             "title": "Prompt"
           },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who confirmed they read this AI report; null until someone did."
+          },
           "shared_at": {
             "anyOf": [
               {
@@ -14671,6 +15262,11 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "written_by_ai": {
+            "description": "The text was written by AI.",
+            "title": "Written By Ai",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14687,6 +15283,7 @@
           "shared_with",
           "shared_at",
           "shared_by",
+          "written_by_ai",
           "version",
           "created_at",
           "updated_at",
@@ -14738,6 +15335,53 @@
           "reasons"
         ],
         "title": "ReportOverall",
+        "type": "object"
+      },
+      "ReportPages": {
+        "description": "The report as A4 pages, 794 x 1123 CSS pixels each. The PDF is painted from the same\npositions, so the preview and the PDF are the same page.",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/BorekDocument",
+            "description": "The same text in reading order."
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/BorekPage"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "pages",
+          "document"
+        ],
+        "title": "ReportPages",
+        "type": "object"
+      },
+      "ReportReview": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ReportReview",
         "type": "object"
       },
       "ReportRiskItem": {
@@ -14975,7 +15619,7 @@
       },
       "ReportSettings": {
         "additionalProperties": false,
-        "description": "Generate (POST) and Edit (PUT, same fields + version). Periods:\n- tasks, milestones, change_requests: `custom` with period_start and period_end;\n- project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;\n  saved as that Monday to Sunday);\n- other: `overall`, `weekly` or `custom`; `title` is required, and either `summary` (written by\n  the person) or `prompt` (the AI writes the summary from the project's data).",
+        "description": "Generate (POST) and Edit (PUT, same fields + version). Periods:\n- tasks, change_requests: `custom` with period_start and period_end;\n- milestones: `custom`, or `overall` for every milestone;\n- steering, ai: `overall`;\n- project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;\n  saved as that Monday to Sunday);\n- other: `overall`, `weekly` or `custom`; `title` is required, and either `summary` (written by\n  the person) or `prompt` (the AI writes the summary from the project's data);\n- ai: `prompt` = what the report should show. Without it an existing AI report keeps its text\n  (Edit only).",
         "properties": {
           "client_data": {
             "default": false,
@@ -15004,7 +15648,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only with `prompt`: en or de. Left out: en."
+            "description": "The language of the report page: en or de. Left out: en."
           },
           "period_end": {
             "anyOf": [
@@ -15027,7 +15671,7 @@
                 "type": "null"
               }
             ],
-            "description": "Left out: custom, overall for project_status and other."
+            "description": "Left out: custom, overall for project_status, steering, ai and other."
           },
           "period_start": {
             "anyOf": [
@@ -15050,7 +15694,7 @@
                 "type": "null"
               }
             ],
-            "description": "Only for type other: what the AI should write about (at most 4000 characters). The answer becomes the report's `summary`.",
+            "description": "Only for types ai and other: what the AI should write about (at most 4000 characters). The answer becomes the report's `summary`.",
             "title": "Prompt"
           },
           "summary": {
@@ -19271,10 +19915,22 @@
             "description": "Other (AI) is available.",
             "title": "Ai",
             "type": "boolean"
+          },
+          "ai_report": {
+            "description": "Reports of type ai are available.",
+            "title": "Ai Report",
+            "type": "boolean"
+          },
+          "can_generate": {
+            "description": "This person may generate, edit, review and share reports in this project now.",
+            "title": "Can Generate",
+            "type": "boolean"
           }
         },
         "required": [
-          "ai"
+          "ai",
+          "ai_report",
+          "can_generate"
         ],
         "title": "TeamReportOptions",
         "type": "object"
@@ -31517,7 +32173,7 @@
         ]
       },
       "post": {
-        "description": "Generate report: the project's data for the type and period, kept as it is now (the\npreview). Nobody else sees it until it is shared.\n\nType other with a `prompt`: the AI writes the summary from the project data the person may\nread. Can take up to a minute. Nothing is saved when it fails; the same request again within\nten minutes answers with the report that is already there.",
+        "description": "Generate report: the project's data for the type and period, kept as it is now (the\npreview). Nobody else sees it until it is shared.\n\nType ai: the AI writes the chapters of the Borek report from this project's data and the\n`prompt`; the app lays them out. 429 AI_LIMIT or AI_TOO_MANY_REQUESTS, 503 AI_UNAVAILABLE.\n\nType other with a `prompt`: the AI writes the summary from the project data the person may\nread. Can take up to a minute. Nothing is saved when it fails; the same request again within\nten minutes answers with the report that is already there.",
         "operationId": "generate_report_api_v1_projects__project_id__reports_post",
         "parameters": [
           {
@@ -31802,9 +32458,63 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/reports/{report_id}/pages": {
+      "get": {
+        "description": "The preview: every line of the report placed on Borek A4 pages.",
+        "operationId": "report_pages_api_v1_projects__project_id__reports__report_id__pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Pages",
+        "tags": [
+          "project reports"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/reports/{report_id}/pdf": {
       "get": {
-        "description": "Download report (A4 PDF). The footer names the audience: Internal until shared.",
+        "description": "Save as PDF: exactly the pages of the preview (`/pages`).",
         "operationId": "download_report_api_v1_projects__project_id__reports__report_id__pdf_get",
         "parameters": [
           {
@@ -31851,6 +32561,70 @@
           }
         },
         "summary": "Download Report",
+        "tags": [
+          "project reports"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/reports/{report_id}/review": {
+      "post": {
+        "description": "Mark an AI report as reviewed by the signed-in person: from then on the report says\n\"Reviewed by [name] before sharing.\" 409 NOT_AN_AI_REPORT for every other type. Editing the\nreport clears it.",
+        "operationId": "review_report_api_v1_projects__project_id__reports__report_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Report",
         "tags": [
           "project reports"
         ]

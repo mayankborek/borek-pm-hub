@@ -38,6 +38,8 @@ class ReportKind(StrEnum):
     CHANGE_REQUESTS = "change_requests"
     PROJECT_STATUS = "project_status"
     OTHER = "other"
+    STEERING = "steering"  # one page for management
+    AI = "ai"  # written by AI in the Borek layout, only for the project team
 
 
 class PeriodKind(StrEnum):
@@ -64,6 +66,7 @@ class ProjectReport(IdMixin, TimestampMixin, Base):
         ),
         CheckConstraint("(period_start IS NULL) = (period_end IS NULL)", name="period_pair"),
         CheckConstraint("period_end IS NULL OR period_end >= period_start", name="period_order"),
+        CheckConstraint("(reviewed_by IS NULL) = (reviewed_at IS NULL)", name="reviewed_pair"),
         CheckConstraint(
             "shared_with <@ "
             "ARRAY['account_manager', 'client', 'manager', 'project_manager']::varchar[]",
@@ -85,8 +88,8 @@ class ProjectReport(IdMixin, TimestampMixin, Base):
     filters: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
-    # Written by AI (kind other): {"prompt": ..., "client_data": true when only data the client may
-    # see was used}. Null for every other report.
+    # Written by AI (kind other or ai): {"prompt": ..., "client_data": true when only data
+    # the client may see was used}. Null for every other report.
     ai: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # The figures and tables as generated (see schemas.ReportContent). Never recomputed.
     content: Mapped[dict[str, Any]] = mapped_column(
@@ -104,6 +107,9 @@ class ProjectReport(IdMixin, TimestampMixin, Base):
     )
     shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     shared_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
+    # Who read an AI report and confirmed it. Cleared when the report changes.
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default=text("1")

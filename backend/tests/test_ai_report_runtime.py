@@ -365,7 +365,7 @@ async def test_german_reports(
     assert asked == ["German", "English"]
     assert out["summary"].endswith("Das Projekt läuft planmäßig.\n\nNicht verfügbar\n- Budget")
     pdf = await call(client, w.pm, "GET", f"{staff(w)}/{out['id']}/pdf")
-    text = PdfReader(io.BytesIO(pdf.content)).pages[-1].extract_text()
+    text = "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(pdf.content)).pages)
     assert "Das Projekt läuft planmäßig." in text
 
 
@@ -723,7 +723,7 @@ async def test_input_limits(client: httpx.AsyncClient, world: World, fake: FakeA
         body(language="fr"),
         {"kind": "project_status", "prompt": "x"},
         {"kind": "project_status", "for_client": True},
-        {"kind": "other", "title": "t", "summary": "s", "language": "de"},
+        {"kind": "other", "title": "t", "summary": "s", "language": "fr"},
         body(filters={"unassigned": True}),
     ):
         found = await call(client, world.pm, "POST", staff(world), wrong)
@@ -864,6 +864,7 @@ async def test_the_other_types_never_reach_the_ai(
             "sections",
             "tables",
             "written",
+            "document",
         }
     assert fake.requests == []
 

@@ -11,9 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.dependencies import CurrentUser
 from app.auth.permissions import Action, require
 from app.client import service as client_service
+from app.common.borek_page import build_pdf as build_borek_pdf
 from app.common.validation import PageParam, PageSizeParam
 from app.core.config import Settings, get_settings
 from app.core.database import SessionDep
+from app.core.errors import AppError
 from app.project_reports import ai, service
 from app.project_reports.ai_writer import AiRuntime
 from app.project_reports.models import Audience, ProjectReport, ReportKind
@@ -27,12 +29,14 @@ from app.project_reports.schemas import (
     ReportEdit,
     ReportListOut,
     ReportOut,
+    ReportPages,
+    ReportReview,
     ReportSettings,
     ReportShare,
     TeamReportOptions,
 )
 from app.projects.models import Project
-from app.projects.service import authorize, ensure_writable
+from app.projects.service import allowed_in, authorize, ensure_writable
 from app.users.models import User
 
 router = APIRouter(tags=["project reports"])
@@ -92,6 +96,7 @@ KICKERS = {
     "change_requests": "Change request report",
     "project_status": "Project status report",
     "other": "Project report",
+    "ai": "AI report",
 }
 
 
@@ -117,6 +122,10 @@ async def _pdf_response(
         content=content or ReportContent.model_validate(report.content),
         kicker=KICKERS.get(report.kind, "Project report"),
     )
+    return _pdf_file(data, report, project)
+
+
+def _pdf_file(data: bytes, report: ProjectReport, project: Project) -> Response:
     name = f"{project.code}-{report.kind}-report-{report.generated_at.date().isoformat()}.pdf"
     return Response(
         data,
@@ -171,6 +180,9 @@ async def generate_report(
     """Generate report: the project's data for the type and period, kept as it is now (the
     preview). Nobody else sees it until it is shared.
 
+    Type ai: the AI writes the chapters of the Borek report from this project's data and the
+    `prompt`; the app lays them out. 429 AI_LIMIT or AI_TOO_MANY_REQUESTS, 503 AI_UNAVAILABLE.
+
     Type other with a `prompt`: the AI writes the summary from the project data the person may
     read. Can take up to a minute. Nothing is saved when it fails; the same request again within
     ten minutes answers with the report that is already there."""
@@ -183,8 +195,17 @@ async def generate_report(
 async def report_options(
     project_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> TeamReportOptions:
-    await _project(session, user, project_id)
-    return TeamReportOptions(ai=ai.enabled() or get_settings().ai_configured)
+    project = await _project(session, user, project_id)
+    try:
+        ensure_writable(project)
+        writable = await allowed_in(session, user, project, Action.STATUS_REPORT_MANAGE)
+    except AppError:  # archived or cancelled
+        writable = False
+    return TeamReportOptions(
+        ai=ai.enabled() or get_settings().ai_configured,
+        ai_report=ai.report_enabled(),
+        can_generate=writable,
+    )
 
 
 @router.get(STAFF + "/{report_id}", response_model=ReportOut)
@@ -237,10 +258,38 @@ async def share_report(
 async def download_report(
     project_id: uuid.UUID, report_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> Response:
-    """Download report (A4 PDF). The footer names the audience: Internal until shared."""
+    """Save as PDF: exactly the pages of the preview (`/pages`)."""
     project = await _project(session, user, project_id)
     report = await service.get_report(session, user, project_id, report_id)
-    return await _pdf_response(session, report, project, _shared_with(report, "Internal"))
+    shown = await service.pages(session, report, project)
+    return _pdf_file(build_borek_pdf(shown.document, shown.pages), report, project)
+
+
+@router.get(STAFF + "/{report_id}/pages", response_model=ReportPages)
+async def report_pages(
+    project_id: uuid.UUID, report_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> ReportPages:
+    """The preview: every line of the report placed on Borek A4 pages."""
+    project = await _project(session, user, project_id)
+    report = await service.get_report(session, user, project_id, report_id)
+    return await service.pages(session, report, project)
+
+
+@router.post(STAFF + "/{report_id}/review", response_model=ReportOut)
+async def review_report(
+    project_id: uuid.UUID,
+    report_id: uuid.UUID,
+    body: ReportReview,
+    user: CurrentUser,
+    session: SessionDep,
+) -> ReportOut:
+    """Mark an AI report as reviewed by the signed-in person: from then on the report says
+    "Reviewed by [name] before sharing." 409 NOT_AN_AI_REPORT for every other type. Editing the
+    report clears it."""
+    project = await _project(session, user, project_id, writable=True)
+    report = await service.get_team_report(session, user, project_id, report_id)
+    report = await service.review(session, user, report, body.version)
+    return await service.report_out(session, report, project)
 
 
 @router.delete(STAFF + "/{report_id}", status_code=204)

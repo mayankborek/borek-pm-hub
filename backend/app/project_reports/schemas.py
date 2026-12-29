@@ -6,6 +6,13 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.change_requests.models import ChangeRequestStatus
+from app.common.borek_page import (
+    BorekDocument,
+    BorekPage,
+    DocCard,
+    DocChapter,
+    DocConclusion,
+)
 from app.common.validation import check_date, clean_optional_text, clean_text
 from app.organisations.schemas import PersonBrief
 from app.portfolio_health.report_schemas import ReportSection
@@ -61,6 +68,27 @@ class WrittenSection(BaseModel):
     table: WrittenTable | None = None
 
 
+class ReportLanguage(StrEnum):
+    EN = "en"
+    DE = "de"
+
+
+class ReportDocument(BaseModel):
+    """The report as the project team reads it on the Borek A4 pages. Written when the report is
+    generated, in one language, and never recomputed. It can hold internal data: it is left out of
+    everything a client gets (see service.client_view)."""
+
+    language: ReportLanguage = ReportLanguage.EN
+    client: str | None
+    as_of: date
+    project_manager: str | None
+    subtitle: str
+    cover_columns: list[DocCard] = Field(description="Project, Status and Team.")
+    in_short: list[str] = Field(description="Three sentences.")
+    chapters: list[DocChapter]
+    conclusion: DocConclusion
+
+
 class ReportContent(BaseModel):
     """What the report shows, generic so the preview and the PDF render every type the same
     way: KPI tiles, a status distribution, label/value facts and tables."""
@@ -74,6 +102,11 @@ class ReportContent(BaseModel):
     )
     tables: list[Table] = []
     written: list[WrittenSection] = Field(default=[], description="Other (AI): the written report.")
+    document: ReportDocument | None = Field(
+        default=None,
+        description="The Borek report page of the team; null for a client's own reports and for "
+        "reports from before it existed.",
+    )
 
 
 # --- input ------------------------------------------------------------------------------------
@@ -115,28 +148,28 @@ class ReportFilters(BaseModel):
         return not self.model_dump(exclude_defaults=True)
 
 
-class ReportLanguage(StrEnum):
-    EN = "en"
-    DE = "de"
-
-
 def _title(value: str | None) -> str | None:
     return None if value is None else clean_text(value, label="title")
 
 
 class ReportSettings(BaseModel):
     """Generate (POST) and Edit (PUT, same fields + version). Periods:
-    - tasks, milestones, change_requests: `custom` with period_start and period_end;
+    - tasks, change_requests: `custom` with period_start and period_end;
+    - milestones: `custom`, or `overall` for every milestone;
+    - steering, ai: `overall`;
     - project_status: `overall` (no dates) or `weekly` (period_start = any day of the week;
       saved as that Monday to Sunday);
     - other: `overall`, `weekly` or `custom`; `title` is required, and either `summary` (written by
-      the person) or `prompt` (the AI writes the summary from the project's data)."""
+      the person) or `prompt` (the AI writes the summary from the project's data);
+    - ai: `prompt` = what the report should show. Without it an existing AI report keeps its text
+      (Edit only)."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: ReportKind
     period_kind: PeriodKind | None = Field(
-        default=None, description="Left out: custom, overall for project_status and other."
+        default=None,
+        description="Left out: custom, overall for project_status, steering, ai and other.",
     )
     period_start: date | None = None
     period_end: date | None = None
@@ -149,11 +182,12 @@ class ReportSettings(BaseModel):
     )
     prompt: str | None = Field(
         default=None,
-        description="Only for type other: what the AI should write about (at most "
+        description="Only for types ai and other: what the AI should write about (at most "
         f"{MAX_PROMPT_CHARS} characters). The answer becomes the report's `summary`.",
     )
     language: ReportLanguage | None = Field(
-        default=None, description="Only with `prompt`: en or de. Left out: en."
+        default=None,
+        description="The language of the report page: en or de. Left out: en.",
     )
     for_client: bool = Field(
         default=False,
@@ -184,7 +218,8 @@ class ReportSettings(BaseModel):
     def _period(self) -> Self:
         default = (
             PeriodKind.OVERALL
-            if self.kind in (ReportKind.PROJECT_STATUS, ReportKind.OTHER)
+            if self.kind
+            in (ReportKind.PROJECT_STATUS, ReportKind.OTHER, ReportKind.STEERING, ReportKind.AI)
             else PeriodKind.CUSTOM
         )
         kind = self.period_kind or default
@@ -192,6 +227,9 @@ class ReportSettings(BaseModel):
         by_kind: dict[ReportKind, set[PeriodKind]] = {
             ReportKind.PROJECT_STATUS: {PeriodKind.OVERALL, PeriodKind.WEEKLY},
             ReportKind.OTHER: set(PeriodKind),
+            ReportKind.MILESTONES: {PeriodKind.OVERALL, PeriodKind.CUSTOM},
+            ReportKind.STEERING: {PeriodKind.OVERALL},
+            ReportKind.AI: {PeriodKind.OVERALL},
         }
         allowed = by_kind.get(self.kind, {PeriodKind.CUSTOM})
         if kind not in allowed:
@@ -223,13 +261,15 @@ class ReportSettings(BaseModel):
         ):
             raise ValueError("A report of type other needs a title and a summary or a prompt.")
         if self.prompt:
-            if self.kind != ReportKind.OTHER:
-                raise ValueError("Only a report of type other takes a prompt.")
+            if self.kind not in (ReportKind.OTHER, ReportKind.AI):
+                raise ValueError("Only a report of type ai or other takes a prompt.")
             if self.summary:
                 raise ValueError("Send a summary or a prompt, not both.")
             self.language = self.language or ReportLanguage.EN
-        elif self.language or self.for_client:
-            raise ValueError("language and for_client are only used with a prompt.")
+        elif self.for_client:
+            raise ValueError("for_client is only used with a prompt.")
+        if self.kind == ReportKind.AI and self.summary:
+            raise ValueError("An AI report has no summary of its own.")
         used = set(self.filters.model_dump(exclude_defaults=True))
         allowed_filters = {
             ReportKind.TASKS: {"status_ids", "assignee_ids", "unassigned", "sprint_id"},
@@ -290,6 +330,11 @@ class ReportBrief(BaseModel):
     shared_with: list[Audience]
     shared_at: datetime | None = Field(description="Last time the audiences were changed.")
     shared_by: PersonBrief | None
+    written_by_ai: bool = Field(description="The text was written by AI.")
+    reviewed_by: PersonBrief | None = Field(
+        default=None, description="Who confirmed they read this AI report; null until someone did."
+    )
+    reviewed_at: datetime | None = None
     version: int
     created_at: datetime
     updated_at: datetime
@@ -317,13 +362,29 @@ class ReportOut(ReportBrief):
         description="Other (AI): what the author asked for; only for the people who can edit it."
     )
     client_data: bool = Field(
-        description="False only for an AI report written from the team's data: it cannot be "
-        "shared with the client."
+        description="False for a Steering summary and for an AI report written from the team's "
+        "data: they cannot be shared with the client."
     )
     content: ReportContent
     ai: ReportAi | None = Field(
         default=None, description="Set when the AI wrote the summary from a prompt."
     )
+
+
+class ReportPages(BaseModel):
+    """The report as A4 pages, 794 x 1123 CSS pixels each. The PDF is painted from the same
+    positions, so the preview and the PDF are the same page."""
+
+    width: int
+    height: int
+    pages: list[BorekPage]
+    document: BorekDocument = Field(description="The same text in reading order.")
+
+
+class ReportReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(ge=1)
 
 
 class ReportListOut(BaseModel):
@@ -352,6 +413,10 @@ class ClientReportOptions(BaseModel):
 
 class TeamReportOptions(BaseModel):
     ai: bool = Field(description="Other (AI) is available.")
+    ai_report: bool = Field(description="Reports of type ai are available.")
+    can_generate: bool = Field(
+        description="This person may generate, edit, review and share reports in this project now."
+    )
 
 
 class ClientReportBrief(BaseModel):

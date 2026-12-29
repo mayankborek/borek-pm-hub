@@ -2,7 +2,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { api, ApiError, applyAuth, retryUnlessClientError } from '@/shared/api/client';
 import { env } from '@/shared/config/env';
 import { useAuth } from '@/features/auth/AuthContext';
-import type { ReportAi, ReportSection, ReportSettings, WrittenSection } from '@/features/reports/reportsStaffApi';
+import type { ReportAi, ReportKind, ReportSection, ReportSettings, WrittenSection } from '@/features/reports/reportsStaffApi';
 import type { ClientHealth } from './types';
 
 /** GET /client/projects/{id}/reports/{rid}: the published report with its written sections. */
@@ -48,7 +48,7 @@ export async function downloadReportPdf(projectId: string, reportId: string, rep
 /** Generated reports a PM shared with the client portal (GET /client/projects/{id}/shared-reports). */
 export interface SharedReportBrief {
   id: string;
-  kind: 'tasks' | 'milestones' | 'change_requests' | 'project_status' | 'other';
+  kind: ReportKind;
   title: string;
   period_kind: 'custom' | 'weekly' | 'overall';
   period_start: string | null;
@@ -73,6 +73,8 @@ export interface SharedReportDetail extends SharedReportBrief {
     tables: { key: string; heading: string; columns: string[]; rows: string[][]; total_rows: number }[];
   };
   generated_at: string;
+  /** Staff only. */
+  version?: number;
   /** Clients only: their own report, written by the AI. */
   written_by_ai?: boolean;
   /** Staff only: how the AI wrote it. */
@@ -166,4 +168,6 @@ export const KIND_LABEL: Record<SharedReportBrief['kind'], string> = {
   change_requests: 'Change requests report',
   project_status: 'Project status report',
   other: 'Report',
+  steering: 'Steering summary',
+  ai: 'AI report',
 };

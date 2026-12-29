@@ -34,6 +34,8 @@ DEFAULT_TITLES = {
     ReportKind.MILESTONES: "Milestone report",
     ReportKind.CHANGE_REQUESTS: "Change request report",
     ReportKind.OTHER: "Custom report",
+    ReportKind.STEERING: "Steering summary",
+    ReportKind.AI: "AI report",
 }
 TASK_COLUMNS = ["Task", "Status", "Assignee", "Priority", "Due"]
 MILESTONE_STATE = {
@@ -527,13 +529,14 @@ async def build(
     end: date | None,
     filters: ReportFilters | None = None,
 ) -> ReportContent:
-    if kind == ReportKind.OTHER:
+    if kind in (ReportKind.OTHER, ReportKind.STEERING, ReportKind.AI):
         return ReportContent()
     if kind == ReportKind.PROJECT_STATUS:
         return await project_status_content(session, user, project, start, end)
+    if kind == ReportKind.MILESTONES:  # without a period: every milestone
+        start, end = start or date(2000, 1, 1), end or date(2100, 1, 1)
+        return await milestones_content(session, project.id, start, end, filters)
     assert start is not None and end is not None
     if kind == ReportKind.TASKS:
         return await tasks_content(session, project.id, start, end, filters)
-    if kind == ReportKind.MILESTONES:
-        return await milestones_content(session, project.id, start, end, filters)
     return await change_requests_content(session, project.id, start, end, filters)

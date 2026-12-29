@@ -239,14 +239,37 @@ A report of type `other` with a `prompt` (instead of a `summary`) is written by 
 Clients can also generate every report type under `/client/projects/{id}/own-reports`,
 then send their reports to the project team. Only their author can edit a client report.
 
+### The Borek report (project team)
+
+Pages, sentences and AI contract follow the reports spec and example of 29.12.2026 (Borek CI, White
+Paper Master 2.1): cover, contents, one content page per chapter, closing page.
+
+- Main types: `project_status`, `milestones`, `steering` (one content page, never for the client)
+  and `ai`. `tasks`, `change_requests` and `other` use the same pages. Clients keep their own
+  screens.
+- `app/project_reports/document.py` composes a report when it is generated (In short, chapters,
+  conclusion) from fixed sentences and stores it in `content.document`; `texts.py` holds the
+  wording in English and German. Progress in a report is done tasks of all tasks, not the
+  milestone progress of the roadmap.
+- `app/common/borek_page.py` places every line on A4 pages. `GET .../reports/{id}/pages` gives these
+  positions to the app and `GET .../reports/{id}/pdf` paints the same ones, so both are identical.
+- Type `ai` is written by Claude when `ANTHROPIC_API_KEY` is set, else by the provider of
+  `AI_PROVIDER` (OpenAI: `AI_PROVIDER=openai`, `AI_API_KEY`, `AI_MODEL`), with the same prompt. `ai_report.project_facts` is all
+  that is sent; `ai.write_report` holds the prompt. Too long is cut, missing parts and figures that
+  are not in the data are dropped. Without 2 chapters or with a banned word it goes back once; then
+  503 and nothing is saved.
+- `POST .../reports/{id}/review` puts the signed-in person's name on an AI report; editing clears it.
+
 The structured report writer (`app/project_reports/ai.py`) remains available when
 `ANTHROPIC_API_KEY` is set and `AI_PROVIDER` is off. It saves sections in `content.written`,
 uses `client_data` to select the client-safe view, and enforces `AI_REPORTS_PER_DAY`.
 An explicit `AI_PROVIDER` selects the summary writer described above instead. Neither writer
 runs without its configured credentials; all provider calls in the tests are mocked.
 
-The merged migration chain keeps 0049–0051 for the Data Management Center and client change
-requests, followed by 0052 (locked offers), 0053 (client reports) and 0054 (structured AI metadata).
+The Alembic chain ends with 0049 (locked offers), 0050 (client reports), 0051 (structured AI
+metadata), 0052 (Data Management Center) and 0053–0054 (client answers to change requests). CR2 is
+the SQL file `20261229224500_borek_reports.sql`: Steering summary and AI report as types, and the
+reviewer of an AI report.
 
 ## Checks (the same ones CI runs)
 

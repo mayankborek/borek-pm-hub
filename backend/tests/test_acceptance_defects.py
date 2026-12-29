@@ -227,6 +227,8 @@ async def test_a_shared_task_report_shows_the_client_the_task_list(
 
     # The same list as the team's, with status and assignee (final changes, section 5; it
     # replaces the counts-only view of BF-AT-14).
+    assert seen["content"].pop("document") is None  # the Borek page is the team's
+    assert staff["content"].pop("document")
     assert seen["content"] == staff["content"]
     for shown in ("Rotate the credentials", "Payment page", "Mia Chen"):
         assert shown in text

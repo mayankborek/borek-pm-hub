@@ -154,6 +154,8 @@ async def test_the_task_report_has_the_same_list_as_the_pms(
     mine = await make(client, w, "tasks")
     pms = await ok(client, w.pm, "POST", team(w), SETTINGS["tasks"])
 
+    assert mine["content"].pop("document") is None  # the Borek page is the team's
+    assert pms["content"].pop("document")
     assert mine["content"] == pms["content"]
     assert mine["content"]["tables"][0]["rows"][0][2] == "Mia Chen"
 

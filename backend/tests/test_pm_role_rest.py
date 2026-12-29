@@ -464,7 +464,7 @@ async def test_project_status_reports_are_overall_or_weekly(
         },
     )
 
-    assert (overall["title"], overall["period_start"]) == ("Project status report", None)
+    assert (overall["title"], overall["period_start"]) == ("Status report", None)
     # The same six sections, in the same order, as the Project Health report.
     assert [s["key"] for s in overall["content"]["sections"]] == [
         "overall",
@@ -474,7 +474,7 @@ async def test_project_status_reports_are_overall_or_weekly(
         "risks",
         "client",
     ]
-    assert weekly["title"] == "Weekly project status report"
+    assert weekly["title"] == "Weekly status report"
     assert (weekly["period_start"], weekly["period_end"]) == ("2026-11-09", "2026-11-15")
     assert "completed_in_period" in {k["key"] for k in weekly["content"]["kpis"]}
     assert custom.status_code == 422

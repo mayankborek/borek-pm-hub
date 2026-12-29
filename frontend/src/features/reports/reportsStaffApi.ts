@@ -6,7 +6,7 @@ import { env } from '@/shared/config/env';
  * Generated reports: a snapshot of project data for a type and a period. The project team uses
  * /projects/{id}/reports; a client makes their own under /client/projects/{id}/own-reports (same steps and shapes).
  */
-export type ReportKind = 'tasks' | 'milestones' | 'change_requests' | 'project_status' | 'other';
+export type ReportKind = 'tasks' | 'milestones' | 'change_requests' | 'project_status' | 'other' | 'steering' | 'ai';
 export type PeriodKind = 'custom' | 'weekly' | 'overall';
 export type Audience = 'project_manager' | 'account_manager' | 'client' | 'manager';
 
@@ -24,6 +24,10 @@ export interface ReportBrief {
   generated_at: string;
   shared_with: Audience[];
   shared_at: string | null;
+  written_by_ai: boolean;
+  /** Who confirmed they read this AI report; null until someone did. */
+  reviewed_by: { id: string; name: string } | null;
+  reviewed_at: string | null;
   version: number;
   created_at: string;
 }
@@ -64,6 +68,8 @@ export interface ReportContent {
   tables: { key: string; heading: string; columns: string[]; rows: string[][]; total_rows: number }[];
   /** Other (AI): the written report. */
   written?: WrittenSection[];
+  /** The team's Borek page; null for a client's reports and older ones. */
+  document?: { language: 'en' | 'de' } | null;
 }
 
 /** How the AI wrote the summary. */
@@ -107,6 +113,47 @@ export interface ReportSettings {
   for_client?: boolean;
 }
 
+/** The report as text, in reading order. */
+export interface BorekDocument {
+  language: 'en' | 'de';
+  report_type: string;
+  title: string;
+  subtitle: string;
+  cover_columns: { heading: string; text: string }[];
+  in_short: string[];
+  basis: string;
+  project: string;
+  client: string;
+  manager: string;
+  chapters: {
+    kicker: string;
+    title: string;
+    intro: string | null;
+    cards: { heading: string; text: string }[];
+    figures: { value: string; label: string }[];
+    tables: { caption: string; text: string | null; columns: string[]; rows: string[][] }[];
+    takeaway: string;
+  }[];
+  conclusion: { headline: string; summary: string; ask: string; closing_line: string };
+  note: string | null;
+}
+
+export interface PageImage { name: 'cover' | 'logo_white' | 'logo_dark'; x: number; y: number; w: number; h: number }
+
+/** The report placed on A4 pages (CSS pixels); the PDF is painted from the same positions. */
+export interface ReportPages {
+  width: number;
+  height: number;
+  /** Painted in this order: images, rects, the images over them, texts. */
+  pages: {
+    images: PageImage[];
+    rects: { x: number; y: number; w: number; h: number; fill: string; opacity: number }[];
+    over: PageImage[];
+    texts: { x: number; y: number; text: string; size: number; weight: number; fill: string; spacing: number; width: number; opacity: number }[];
+  }[];
+  document: BorekDocument;
+}
+
 /** Whose reports: the project team's, or the signed-in client's own. */
 export type ReportSide = 'team' | 'client';
 
@@ -117,7 +164,15 @@ export const useStaffReports = (projectId: string, side: ReportSide = 'team', en
   useQuery({
     enabled,
     queryKey: key(projectId, side),
-    queryFn: () => api<{ items: ReportBrief[]; total: number }>(side === 'client' ? base(projectId, side) : `${base(projectId, side)}?page_size=100`),
+    queryFn: async () => {
+      type Page = { items: ReportBrief[]; total: number };
+      if (side === 'client') return api<Page>(base(projectId, side));
+      // Every report, however many there are: the server gives at most 100 at a time.
+      const page = (n: number) => api<Page>(`${base(projectId, side)}?page_size=100&page=${n}`);
+      const first = await page(1);
+      const rest = await Promise.all(Array.from({ length: Math.ceil(first.total / 100) - 1 }, (_, i) => page(i + 2)));
+      return { items: [first, ...rest].flatMap((p) => p.items), total: first.total };
+    },
   });
 
 /** Sprints of the project, for the Task report filter. */
@@ -135,6 +190,23 @@ export const useStaffReport = (projectId: string, reportId: string | undefined, 
     retry: retryUnlessClientError,
     queryFn: () => api<StaffReport>(`${base(projectId, side)}/${reportId}`),
   });
+
+/** `version`: an edited or reviewed report has other pages. */
+export const useReportPages = (projectId: string, reportId: string, version: number) =>
+  useQuery({
+    queryKey: key(projectId, 'team', reportId, 'pages', String(version)),
+    retry: retryUnlessClientError,
+    queryFn: () => api<ReportPages>(`${base(projectId, 'team')}/${reportId}/pages`),
+  });
+
+/** Mark an AI report as reviewed by the signed-in person. */
+export function useReviewReport(projectId: string, report: ReportBrief) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<StaffReport>(`${base(projectId, 'team')}/${report.id}/review`, { method: 'POST', body: JSON.stringify({ version: report.version }) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: key(projectId, 'team') }),
+  });
+}
 
 export function useCreateReport(projectId: string, side: ReportSide) {
   const qc = useQueryClient();
@@ -189,14 +261,18 @@ export const useReportOptions = (projectId: string, enabled: boolean) =>
     queryFn: () => api<ReportOptions>(`/client/projects/${projectId}/report-options`),
   });
 
+/** What the project team's Reports tab offers. */
+export const useTeamReportOptions = (projectId: string, enabled = true) =>
+  useQuery({
+    queryKey: ['staff-reports', projectId, 'options'],
+    enabled,
+    queryFn: () => api<{ ai: boolean; ai_report: boolean; can_generate: boolean }>(`/projects/${projectId}/reports/options`),
+  });
+
 /** Whether AI writes the reports of type other. Without it they hold the author's own notes. */
 export function useAiReports(projectId: string, side: ReportSide) {
   const client = useReportOptions(projectId, side === 'client');
-  const team = useQuery({
-    queryKey: ['staff-reports', projectId, 'options'],
-    enabled: side === 'team',
-    queryFn: () => api<{ ai: boolean }>(`/projects/${projectId}/reports/options`),
-  });
+  const team = useTeamReportOptions(projectId, side === 'team');
   return (side === 'client' ? client : team).data?.ai ?? false;
 }
 

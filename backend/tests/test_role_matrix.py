@@ -716,6 +716,13 @@ def cases(w: World) -> list[Case]:
             {"version": 999, "audiences": []},
         ),
         Case("GET", f"{p}/reports/{{generated_report_id}}/pdf", inside_project(REPORTERS)),
+        Case("GET", f"{p}/reports/{{generated_report_id}}/pages", inside_project(REPORTERS)),
+        Case(
+            "POST",
+            f"{p}/reports/{{generated_report_id}}/review",
+            inside_project(REPORTERS),
+            {"version": 999},
+        ),
         Case("DELETE", f"{p}/reports/{{generated_report_id}}", inside_project(REPORTERS)),
         # risks, issues, decisions: readers read; leads write
         *[

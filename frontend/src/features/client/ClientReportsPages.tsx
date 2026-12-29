@@ -14,6 +14,7 @@ import { longDate, paddedDate, pct } from './format';
 import { Icon } from './icons';
 import { useProjectContext } from './ClientProjectLayout';
 import { EmptyCard } from './ui';
+import { BorekPages } from '@/features/reports/BorekPages';
 import { ReportSections, WrittenSections } from '@/features/reports/ReportSections';
 import { KIND_LABEL as REPORT_LABEL, ReportDialog, ReportPreview, periodText } from '@/features/reports/ProjectReportsPages';
 import { useReportOptions, useStaffReports } from '@/features/reports/reportsStaffApi';
@@ -159,6 +160,19 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
   const toast = useToast();
   const isClient = useAuth().user?.role === 'client';
   const c = report.content;
+  if (!isClient) {
+    // Account Managers and Managers read what the project team made: the same A4 page as its PDF.
+    return (
+      <div className="rep" style={{ marginTop: 20 }}>
+        <Link className="rep-back" to={pp.reports(projectId)}>← {t('All reports')}</Link>
+        <div className="rep-head">
+          <h2>{t('Report preview')}</h2>
+          <button type="button" className="btn" onClick={() => downloadSharedReportPdf(projectId, report.id, report.title, true).catch(() => toast.error(t('The report could not be downloaded.')))}>{t('Save as PDF')}</button>
+        </div>
+        <BorekPages projectId={projectId} reportId={report.id} version={report.version ?? 1} />
+      </div>
+    );
+  }
   return (
     <div className="cp-rd">
       <Link className="cp-back" to={pp.reports(projectId)}>
@@ -214,7 +228,7 @@ function SharedReportView({ projectId, report }: { projectId: string; report: Sh
           </div>
         ))}
         <div style={{ marginTop: 16 }}>
-          <button type="button" className="btn primary" onClick={() => downloadSharedReportPdf(projectId, report.id, report.title, !isClient).catch(() => toast.error(t('The report could not be downloaded.')))}>{t('Download')}</button>
+          <button type="button" className="btn primary" onClick={() => downloadSharedReportPdf(projectId, report.id, report.title).catch(() => toast.error(t('The report could not be downloaded.')))}>{t('Download')}</button>
         </div>
         {!report.from_client && <div className="cp-note">{t('Shared with your client organisation. Internal comments and working drafts are excluded.')}</div>}
       </div>
