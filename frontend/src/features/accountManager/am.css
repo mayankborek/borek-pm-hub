@@ -30,7 +30,7 @@
 .am .topbar .right{margin-left:auto;display:flex;align-items:center;gap:18px}
 .am .bell{background:none;border:0;color:var(--muted);cursor:pointer;display:grid;place-items:center;width:28px;height:28px;position:relative}
 .am .bell .dot{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:0%;background:#C94734}
-.am .user{display:flex;align-items:center;gap:10px;padding-left:16px;border-left:1px solid var(--line);font-weight:600;font-size:var(--fs-12);border-radius:0}
+.am .user{display:flex;align-items:center;gap:10px;padding-left:4px;font-weight:600;font-size:var(--fs-12);border-radius:0}
 .am .avatar{width:28px;height:28px;border-radius:0%;background:var(--bg);display:grid;place-items:center;font-size:var(--fs-9);font-weight:700;color:var(--ink)}
 .am .content{padding:32px;max-width:none;width:100%}
 .am-page h1{font-size:var(--fs-22);font-weight:700;color:var(--ink)}
@@ -96,31 +96,9 @@
 .am .mrow .d{color:var(--muted)}
 .am .report{display:block;color:var(--blue);font-weight:600;font-size:var(--fs-15);margin-top:22px}
 .am .report:hover{text-decoration:underline}
-.am .settings{max-width:960px;margin:0 auto;padding:32px 0}
-.am .settings h1{font-size:var(--fs-24);font-weight:700}
-.am .sgrid{display:grid;grid-template-columns:190px 1fr;gap:28px;margin-top:32px}
-.am .snav small{display:block;font-size:var(--fs-10);font-weight:600;letter-spacing:.04em;color:var(--muted);margin:0 0 14px 8px;text-transform:uppercase}
-.am .snav a{display:block;padding:11px 12px;font-size:var(--fs-13);color:var(--muted);border-left:3px solid transparent;margin-bottom:6px}
-.am .snav a.active{color:var(--ink);font-weight:600;border-left-color:var(--blue)}
-.am .snav a:hover{color:var(--ink)}
-.am .spanel{background:var(--card);border:1px solid var(--line);border-radius:0;padding:24px;min-height:320px}
-.am .spanel h3{font-size:var(--fs-18);font-weight:600}
-.am .spanel .sd{font-size:var(--fs-12);color:var(--muted);margin-top:6px}
-.am .idrow{display:flex;align-items:center;gap:18px;margin:26px 0 0;padding-bottom:20px;border-bottom:1px solid var(--line)}
-.am .idrow .avatar{width:56px;height:56px;font-size:var(--fs-11)}
-.am .idrow h4{font-size:var(--fs-20);font-weight:600}
-.am .idrow p{font-size:var(--fs-12);color:var(--muted);margin-top:4px}
-.am .idrow .btn{margin-left:auto}
-.am .spanel h5{font-size:var(--fs-14);font-weight:600;margin:20px 0 14px}
-.am .fields{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .am .field{background:var(--field);border-radius:0;padding:12px 14px}
 .am .field label{display:block;font-size:var(--fs-11);color:var(--muted);margin-bottom:4px}
 .am .field div{font-size:var(--fs-13);font-weight:600;word-break:break-all}
-.am .sect{margin-top:24px}
-.am .sect h5{margin:0;font-size:var(--fs-15)}
-.am .setrow{display:flex;align-items:center;justify-content:space-between;background:var(--field);border-radius:0;padding:14px 16px;margin-top:16px}
-.am .setrow b{font-size:var(--fs-12);font-weight:600;display:block}
-.am .setrow small{font-size:var(--fs-11);color:var(--muted)}
 .am .divider{border-top:1px solid var(--line);margin:24px 0}
 .am .linkbtn{background:none;border:0;color:var(--blue);font:600 var(--fs-12) Inter,sans-serif;cursor:pointer;margin-right:40px}
 .am .linkbtn:hover{text-decoration:underline}
@@ -140,7 +118,7 @@
 
 @media(max-width:1000px){
 .am .grid4{grid-template-columns:1fr 1fr}
-.am .home-grid,.am .grid2,.am .pcards,.am .sgrid,.am .fields{grid-template-columns:1fr}
+.am .home-grid,.am .grid2,.am .pcards{grid-template-columns:1fr}
 }
 /* Zoomed in / narrow windows: the sidebar stacks above the content as a wrapping nav row (never hidden), the top bar wraps. */
 @media(max-width:860px){
@@ -155,7 +133,7 @@
 }
 @media(max-width:600px){
 .am .grid4{grid-template-columns:1fr}
-.am .user{padding-left:0;border-left:0}
+.am .user{padding-left:0}
 }
 .am .pswitch{position:relative}
 .am .pswitch nav{position:absolute;top:100%;left:0;margin-top:6px;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:0;padding:6px;z-index:6;box-shadow:0 6px 18px rgba(13,18,64,.12)}
@@ -170,15 +148,9 @@
 .am .topbar{flex-direction:row;justify-content:space-between;align-items:center;gap:0;width:auto;overflow:visible;padding:0 32px}
 .am .field{display:block;flex:none}
 .am .field label{font-weight:400}
-.am .settings{max-width:none;margin:0;padding:32px 0 0}
 
-/* Account settings (i3): indented heading, widely spaced menu, square panel. */
-.am .settings{padding-left:50px}
-.am .snav a{padding:14px 14px;margin-bottom:12px;font-size:var(--fs-14)}
-.am .spanel{border-radius:8px;padding:28px 32px}
 .am .trow{padding:16px 0 18px}
 .am .trow p{margin-top:4px}
-.am .spanel:has(.trow){min-height:0}
 
 /* Admin-style building blocks (dialogs, fields) read the portal palette inside the Account Manager. */
 .am{--slate:var(--muted);--surface:var(--card);--mute:var(--muted2);--red:var(--bad)}
@@ -240,17 +212,6 @@
 .am .cp.cp{--navy:#0D1240;--slate:#5C6178;--mute:#65708A;--blue:#124F94;--bg:#F3F4F8;--line:#E2E4EC;--surface:#fff;--green-bg:#E0F5E8;--green:#17735E;--red:#AD1F1F;--red-bg:#FCE8E3}
 :root[data-theme=dark] .am .cp.cp{--navy:#E8EAF4;--slate:#A3A9C2;--mute:#8C94B0;--blue:#7DB0FF;--bg:#0A0E30;--line:#2A3060;--surface:#121847;--green-bg:#12372E;--green:#6FD6B5;--red:#FF9C8F;--red-bg:#4A1F1B}
 
-/* Notification settings (account-settings.html), scaled down to stay compact */
-.am .nset{margin-top:6px}
-.am .setting{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 0}
-.am .setting+.setting{border-top:1px solid var(--line)}
-.am .setting-name{font-size:var(--fs-14);font-weight:600}
-.am .setting-desc{margin-top:3px;font-size:var(--fs-12);color:var(--muted)}
-.am .setting-control{display:flex;align-items:center;gap:10px;flex:none;padding-top:1px}
-.am .setting-state{min-width:18px;text-align:right;font-size:var(--fs-12);color:var(--muted)}
-.am .setting-control .switch{width:40px;height:22px;border-radius:11px}
-.am .setting-control .switch::after{display:block;top:3px;left:3px;width:16px;height:16px}
-.am .setting-control .switch[aria-checked=true]::after{display:block;left:21px}
 @media(max-width:860px){
 .am .topbar{gap:8px;padding:8px 16px}
 .am .content{padding:16px}
@@ -274,5 +235,4 @@
 .am .am-page:has(> .kanban) .kcol{min-height:0}
 .am .am-page:has(> .kanban) .kcol-list{overflow-y:auto}
 
-@media(max-width:860px){.am .settings{padding-left:16px;padding-right:16px}.am .snav{min-width:0}}
-@media(max-width:1000px){.am .home-grid,.am .grid2,.am .pcards,.am .sgrid,.am .fields{grid-template-columns:minmax(0,1fr)}.am .snav a,.am .pcards>*{overflow-wrap:anywhere}}
+@media(max-width:1000px){.am .home-grid,.am .grid2,.am .pcards{grid-template-columns:minmax(0,1fr)}.am .pcards>*{overflow-wrap:anywhere}}

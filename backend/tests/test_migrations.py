@@ -140,7 +140,7 @@ def test_projects_with_a_client_become_external_when_upgrading(test_db_url: str)
 
 
 def test_existing_offers_when_offers_become_locked(test_db_url: str) -> None:
-    """0052: the project's offers are locked, those without a project are incomplete, and the
+    """0049: the project's offers are locked, those without a project are incomplete, and the
     audit log keeps what they were."""
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE audit_events, project_offers, pre_projects, projects, users CASCADE"
@@ -604,8 +604,8 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
     assert new_values[1] == [("{}",)]  # an old report was not narrowed
 
 
-def test_0050_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> None:
-    """Every request that exists at 0049 is identical afterwards (no status, date or milestone
+def test_0053_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> None:
+    """Every request that exists at 0052 is identical afterwards (no status, date or milestone
     changes). Rolling back puts requests waiting for the client into review again."""
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE change_requests, milestones, projects, users CASCADE"
@@ -617,7 +617,7 @@ def test_0050_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> 
         "FROM change_requests x ORDER BY code"
     )
     dates = "SELECT due_date::text, original_due_date::text FROM milestones"
-    command.downgrade(config, "0049")
+    command.downgrade(config, "0052")
     try:
         asyncio.run(
             _run(
@@ -649,7 +649,7 @@ def test_0050_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> 
                 "sent_to_client_at = now() WHERE code = 'CR-02'",
             )
         )
-        command.downgrade(config, "0049")
+        command.downgrade(config, "0052")
         rolled_back = asyncio.run(
             _run(test_db_url, "SELECT code, status FROM change_requests ORDER BY code", dates)
         )
@@ -666,14 +666,14 @@ def test_0050_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> 
     assert rolled_back[1] == before[1]
 
 
-def test_0051_leaves_what_the_client_asked_for_empty_on_old_requests(test_db_url: str) -> None:
+def test_0054_leaves_what_the_client_asked_for_empty_on_old_requests(test_db_url: str) -> None:
     """The date may have been replaced by an assessment already, so nothing is guessed."""
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE change_requests, milestones, projects, users CASCADE"
     pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
     stone = "00000000-0000-4000-8000-0000000000c1"
     kept = "SELECT milestone_id::text, requested_date::text, version FROM change_requests"
-    command.downgrade(config, "0050")
+    command.downgrade(config, "0053")
     try:
         asyncio.run(
             _run(
@@ -700,7 +700,7 @@ def test_0051_leaves_what_the_client_asked_for_empty_on_old_requests(test_db_url
                 "SELECT client_milestone_id, client_requested_date FROM change_requests",
             )
         )
-        command.downgrade(config, "0050")
+        command.downgrade(config, "0053")
         rolled_back = asyncio.run(_run(test_db_url, kept))
     finally:
         command.upgrade(config, "head")

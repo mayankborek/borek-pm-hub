@@ -21,7 +21,7 @@ export function ManagerPmScope() {
   );
 }
 
-/** A project's Backlog, Board and Reports for a Manager: the PM pages read the project from the route context. */
+/** A project's Backlog, Board and Reports for a Manager: the PM pages read the project from the route context. ManagerProjectLayout has the page style. */
 export function ManagerPmProject() {
   const { projectId = '' } = useParams();
   const { data: project, isPending, error, refetch } = useProject(projectId);
@@ -34,11 +34,5 @@ export function ManagerPmProject() {
       <ErrorState title="We couldn’t load this project" text="Check your connection and try again." onRetry={() => void refetch()} />
     );
   }
-  return (
-    <div className="shell pm mgr-pm" style={{ display: 'contents' }}>
-      <div className="project-page">
-        <Outlet context={project} />
-      </div>
-    </div>
-  );
+  return <Outlet context={project} />;
 }

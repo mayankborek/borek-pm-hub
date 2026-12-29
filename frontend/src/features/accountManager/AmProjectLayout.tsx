@@ -1,50 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useClientPortal } from '@/features/client/clientPortalApi';
 import type { ProjectContext } from '@/features/client/ClientProjectLayout';
-import type { ClientProject } from '@/features/client/types';
 import { EmptyCard, PortalPending } from '@/features/client/ui';
-import { AllProjectsLink } from '@/features/dashboard/AllProjectsLink';
+import { ProjectSwitcher } from '@/features/projects/ProjectSwitcher';
+import { STATUS_LABEL } from '@/features/projects/projectUi';
 import { AmProjectActions } from './AmProjectActions';
+import { HealthChip } from './AmProjectParts';
 import '@/features/client/clientPortal.css';
 import '@/features/admin/adminLegacy.css';
+import '@/features/tasks/myWork.css';
+import '@/features/dashboard/dashboard.css';
+import '@/features/dashboard/pmList.css';
+import '@/features/projects/projects.css';
+import '@/features/projects/pmProject.css';
+import './amDesk.css';
 
-/** Project name with a menu to jump to another project. */
-function Switcher({ current, projects }: { current: ClientProject; projects: ClientProject[] }) {
-  const { t } = usePrefs();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
-
-  return (
-    <div className="ptitle pswitch" ref={ref}>
-      <h1 className="page-title">{current.name}</h1>
-      <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={t('Switch project')} onClick={() => setOpen((v) => !v)}>⌄</button>
-      {open && (
-        <nav aria-label={t('Projects')}>
-          {projects.map((p) => (
-            <Link key={p.id} to={paths.amProject(p.id)} aria-current={p.id === current.id} onClick={() => setOpen(false)}>{p.name}</Link>
-          ))}
-        </nav>
-      )}
-    </div>
-  );
-}
-
-/** Project header (borek-flow-portal/project.html): breadcrumb, title and the Overview / Reports / Data Management Center / Project Offer / Stakeholders tabs. */
+/** Project header in the PM's style (projects/ProjectLayout): title, status line and the Overview / Reports / Data Management Center / Project Offer / Stakeholders tabs. */
 export function AmProjectLayout() {
   const { projectId } = useParams();
   const { t } = usePrefs();
@@ -75,11 +48,17 @@ export function AmProjectLayout() {
 
   return (
     <div className="shell pm" style={{ display: 'contents' }}>
-    <div className="am-page">
-      <div className="project-head">
-        <AllProjectsLink to={paths.amProjects} />
+    <div className="am-page project-page pm-project am-project">
+      <div className="project-head pm-desk">
         <div className="page-header">
-          <Switcher current={project} projects={data.projects} />
+          <div>
+            <ProjectSwitcher current={project} projects={data.projects} to={paths.amProject} />
+            <p className="am-project-meta">
+              <span className={`workdesk-status${project.status === 'active' ? ' is-in_progress' : ''}`}>{t(STATUS_LABEL[project.status ?? 'planned'])}</span>
+              <HealthChip health={project.health} />
+              {[t(project.internal ? 'Internal' : 'External'), project.organisation].filter(Boolean).join(' · ')}
+            </p>
+          </div>
           {/* Internal projects are read only for Account Managers: nothing to join there. */}
           {!project.internal && <AmProjectActions projectId={project.id} />}
         </div>

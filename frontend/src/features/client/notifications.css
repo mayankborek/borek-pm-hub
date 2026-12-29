@@ -1,0 +1,37 @@
+/* The bell and its popup, the same in every role's top bar. It has its own colours because the shells name theirs differently;
+   .nt is doubled so the shells' button, link and avatar styles do not win. */
+.nt {
+  --nt-ink: #0d1240; --nt-muted: #5c6178; --nt-line: #e2e4ec; --nt-surface: #fff; --nt-hover: #f3f4f8; --nt-new: #f1f6fd; --nt-link: #124f94;
+  position: relative; display: inline-flex; flex: none;
+}
+:root[data-theme=dark] .nt { --nt-ink: #e8edf7; --nt-muted: #9aa6ba; --nt-line: #2b384d; --nt-surface: #182235; --nt-hover: #212d43; --nt-new: #1c2a44; --nt-link: #8bb9ff; }
+
+.nt.nt .nt-bell { display: grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.nt.nt .nt-bell:is(:hover, [aria-expanded=true]) { background: var(--nt-hover); }
+.nt.nt :is(button, a):focus-visible { outline: 2px solid var(--nt-link); outline-offset: -2px; }
+
+.nt-panel { position: absolute; z-index: 60; top: calc(100% + 10px); right: 0; display: flex; flex-direction: column; width: 380px; max-height: min(520px, calc(100vh - 100px)); border: 1px solid var(--nt-line); border-radius: 12px; background: var(--nt-surface); color: var(--nt-ink); box-shadow: 0 12px 32px rgb(13 18 64 / 16%); overflow: hidden; text-align: left; }
+:root[data-theme=dark] .nt-panel { box-shadow: 0 12px 32px rgb(0 0 0 / 50%); }
+.nt-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--nt-line); }
+.nt.nt .nt-head h2 { margin: 0; color: inherit; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
+.nt-count { padding: 0 8px; border-radius: 10px; background: var(--nt-new); color: var(--nt-link); font-size: 11px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.nt.nt .nt-head button { width: auto; height: auto; min-height: 0; margin: 0 0 0 auto; padding: 4px 0; border: 0; background: none; color: var(--nt-link); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.nt.nt .nt-head button:hover { text-decoration: underline; }
+
+.nt.nt .nt-panel ul { flex: 1; min-height: 0; margin: 0; padding: 6px; list-style: none; overflow-y: auto; }
+.nt.nt .nt-panel li { margin: 0; padding: 0; border: 0; }
+.nt.nt .nt-panel li + li { margin-top: 2px; }
+.nt.nt .nt-item { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; color: inherit; text-decoration: none; }
+.nt.nt .nt-item.is-new { background: var(--nt-new); }
+.nt.nt .nt-item:hover { background: var(--nt-hover); text-decoration: none; }
+.nt.nt .nt-item > .avatar { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; font-size: 11px; font-weight: 600; }
+.nt.nt .nt-item > .nt-system { background: var(--nt-hover); color: var(--nt-muted); }
+.nt-text { flex: 1; min-width: 0; }
+.nt-line { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.nt-line b { font-weight: 600; }
+.nt-meta { display: block; margin-top: 2px; overflow: hidden; color: var(--nt-muted); font-size: 11.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.nt-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--nt-link); }
+.nt.nt .nt-empty { margin: 0; padding: 36px 16px; color: var(--nt-muted); font-size: 13px; line-height: 20px; text-align: center; }
+
+/* Phone: the popup spans the screen; --nt-shift (set on opening) lines it up with the screen's right edge. */
+@media (max-width: 600px) { .nt-panel { right: var(--nt-shift, 0); width: calc(100vw - 24px); } }

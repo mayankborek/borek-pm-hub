@@ -1,9 +1,6 @@
 /* PM Change Requests, Pre-Projects, Overdue and Blocked tasks: the dashboard's list card (tasks/myWork.css) with a table inside. */
 .pm-list .workdesk-heading p { margin-bottom: 0; }
-.pm-list .workdesk-views { max-width: 100%; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; }
-.pm-list .workdesk-views button { flex: none; }
-.pm-list .workdesk-views button span { display: inline; color: var(--bf-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
-.pm-list-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-list-tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
 .pm-list-tools :is(select, input) { height: 34px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--bf-line); border-radius: 8px; background: var(--bf-surface); color: var(--bf-ink); font: inherit; font-size: 12px; }
 .pm-list-tools input { flex: 1 1 240px; width: 240px; min-width: 0; }
 .pm-list-tools :is(select, input):focus-visible { outline: 2px solid var(--dv-link); outline-offset: 1px; }
@@ -21,7 +18,7 @@
 .pm-list td { color: var(--bf-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pm-list tbody th { width: 44%; font-size: 13px; line-height: 20px; font-weight: 600; }
 .pm-list tbody th small { display: flex; align-items: center; gap: 8px; margin-top: 3px; color: var(--bf-muted); font-size: 11px; line-height: 16px; font-weight: 400; }
-.pm-list tbody th code { padding: 0 5px; border: 1px solid var(--bf-line); border-radius: 4px; font: 500 10px/15px 'JetBrains Mono', ui-monospace, monospace; }
+.pm-list tbody th code { padding: 0 5px; border: 1px solid var(--bf-line); border-radius: 4px; font: 500 10px/15px 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; }
 /* The title link covers the row, so the whole row opens the request. */
 .pm-list tbody th a::after { content: ''; position: absolute; inset: 0; }
 .pm-list tbody th a:focus-visible { outline: none; }
@@ -33,10 +30,5 @@
 .pm-list tbody th a.pm-list-sub:focus-visible { outline: 2px solid var(--dv-link); outline-offset: 2px; }
 
 .pm-list .pm-list-back { display: inline-block; margin-bottom: 14px; }
-/* The switch as links, where each view has its own page */
-.pm-list .workdesk-views a { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 6px; color: var(--bf-muted); font-size: 12px; line-height: 16px; white-space: nowrap; }
-.pm-list .workdesk-views a[aria-current] { background: var(--bf-surface); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); color: var(--bf-ink); font-weight: 600; }
-.pm-list .workdesk-views a span { color: var(--bf-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
-.pm-list .workdesk-views a:focus-visible { outline: 2px solid var(--dv-link); outline-offset: 2px; }
 
 @media (max-width: 700px) { .pm-list-tools { width: 100%; } }

@@ -1,0 +1,101 @@
+/* Account Manager dashboard and Projects: the PM dashboard's look inside this shell, which already has the page edges. */
+.am .am-desk { max-width: none; margin: 0; padding: 0; }
+.am .am-desk .workdesk-card { grid-template-columns: minmax(0, 1fr) 130px 120px 125px 24px; }
+@media (max-width: 1100px) { .am .am-desk .workdesk-card { grid-template-columns: minmax(0, 1fr) 125px 90px 110px 24px; } }
+@media (max-width: 700px) { .am .am-desk .workdesk-card { grid-template-columns: minmax(0, 1fr) auto 24px; } }
+
+/* Projects: the PM's project cards, with search and filters beside the title. */
+.am-desk.pm-list .pm-list-tools { flex: 1 1 390px; justify-content: flex-end; }
+.am-desk.pm-list .workdesk-search { flex: 0 1 320px; background: var(--bf-surface); }
+.am .am-desk.pm-list .workdesk-search input { flex: 1; width: 100%; height: 32px; padding: 0; border: 0; outline: none; background: none; }
+.am .am-desk.pm-list .pm-list-tools select { width: auto; max-width: 240px; height: 34px; padding-right: 32px; background: var(--bf-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237C86A3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center; font-size: 12px; cursor: pointer; }
+.am-desk .dev-catalog-grid { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+.am-desk .dev-project-client { margin-bottom: 0; }
+.am-desk.pm-list > .workdesk-list-footer { margin-top: 20px; padding-inline: 0; border-top: 0; background: none; }
+@media (max-width: 700px) {
+  .am-desk.pm-list .workdesk-heading { flex-wrap: wrap; }
+  .am-desk.pm-list .pm-list-tools { flex-basis: 100%; }
+  .am-desk.pm-list .workdesk-search { flex-basis: 100%; }
+  .am .am-desk.pm-list .pm-list-tools select { flex: 1; min-width: 0; }
+}
+
+/* Task List, Change Requests and Pre-Projects: a table in the list card, toolbar at its right end, no line above the headings. */
+.am-table .workdesk-controls { padding-bottom: 8px; border-bottom: 0; }
+.am-desk.am-table .workdesk-search { flex: 0 1 260px; }
+.am .am-desk.am-table .pm-list-tools select { max-width: 170px; text-overflow: ellipsis; }
+.am-table tbody th { width: 42%; }
+.am-table td :is(.workdesk-priority, .workdesk-due) { display: inline; font-size: 12px; }
+.am-table tbody tr:hover :is(th a, td.go) { color: var(--dv-link); }
+.am-table td.go { width: 44px; padding-right: 20px; text-align: right; }
+.am-table td.go svg { display: inline-block; width: 15px; height: 15px; vertical-align: middle; }
+.am-table.pm-pre-list tbody th { width: 28%; }
+@media (max-width: 700px) {
+  .am-desk.am-table .workdesk-search { flex: 1 1 100%; max-width: none; }
+  .am .am-desk.am-table .pm-list-tools select { flex: 1 1 40%; max-width: none; }
+}
+
+/* Inside a project: the PM's project header (projects/pmProject.css) on every tab, and the overview without row arrows. */
+.shell.pm .am-project {
+  .project-head .page-header { height: auto; align-items: flex-start; }
+  .project-head .page-title { margin: 0; font-size: 24px; font-weight: 650; line-height: 32px; letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .ptitle { gap: 6px; margin: 0; }
+  .ptitle button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--muted); }
+  .ptitle button:hover { background: var(--surface); color: var(--ink); }
+  .pswitch nav { max-height: 320px; padding: 6px; overflow-y: auto; border-radius: 10px; }
+  .pswitch nav a { border-radius: 6px; font-size: 13px; }
+  .am-project-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 18px; }
+  .am-project-meta .workdesk-status:not([class*=' is-']) { background: var(--surface); }
+  .am-actions { flex: none; margin: 0; }
+  .am-actions .am-member { padding: 9px 0 0; }
+  .workdesk-card { grid-template-columns: minmax(0, 1fr) 120px 85px 125px; }
+  .workdesk-card:hover { background: none; }
+  .workdesk-card .workdesk-task:hover { color: inherit; text-decoration: none; }
+  .workdesk-list-footer { justify-content: space-between; }
+
+  /* Reports and Stakeholders: a table in the list card. */
+  .pm-list .workdesk-controls { justify-content: flex-end; padding-bottom: 8px; border-bottom: 0; }
+  .pm-list .workdesk-search { flex: 0 1 320px; background: var(--surface); }
+  .pm-list .workdesk-search input { padding: 0; border: 0; background: none; }
+  .pm-list .workdesk-empty h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .pm-list .workdesk-empty p { margin-bottom: 0; }
+  .pm-list .workdesk-empty button { margin-top: 14px; }
+  .pm-list tbody tr:hover :is(th a, td.go) { color: var(--link); }
+  .pm-list td.go { width: 44px; padding-right: 20px; text-align: right; }
+  .pm-list td.go svg { display: inline-block; width: 15px; height: 15px; vertical-align: middle; }
+  a.rep-open { color: var(--link); }
+  .am-people tbody th { width: 30%; }
+  .am-people td a { color: var(--link); }
+  .am-people td a:hover { text-decoration: underline; }
+  .am-person { display: flex; align-items: center; gap: 12px; }
+  .am-person i { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--bf-bg); color: var(--link); font-size: 11px; font-style: normal; font-weight: 600; }
+  .am-people .acts { padding-right: 20px; text-align: right; }
+  .am-people .acts button { padding: 6px 0 6px 16px; border: 0; background: none; color: var(--link); font: inherit; font-weight: 500; cursor: pointer; }
+  .am-people .acts button + button { color: var(--err); }
+  .am-people .acts button:hover { text-decoration: underline; }
+
+  .pp-embedded :is(dt, h4) { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .pp-embedded .pp-badge { border: 0; border-radius: 6px; font-size: 11px; font-weight: 500; }
+  &.pm-project .dov.am-offer-project { margin-top: 20px; }
+
+  /* One report, opened from the Reports tab */
+  .cp-back { margin: 0; color: var(--link); font-size: 12px; font-weight: 500; }
+  .cp-rd h2 { margin: 12px 0 14px; font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -.015em; }
+  .cp-rd .cp-card { max-width: 860px; margin: 0; padding: 22px 24px; border-radius: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / 3%); }
+  .cp-rd .cp-lbl { margin-top: 16px !important; color: var(--muted); font-size: 12px; }
+  .cp-rd .cp-val { margin-top: 4px !important; font-size: 13px !important; line-height: 21px; }
+  .cp-rd .cp-big { margin-top: 2px; font-size: 22px; font-weight: 650; }
+  .cp-rd .cp-note { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); }
+
+  /* Popups */
+  .ad-dialog { padding: 24px; border: 0; border-radius: 14px; box-shadow: 0 24px 60px rgb(7 15 48 / 25%); }
+  .ad-dialog h2 { margin: 0 0 6px; color: var(--ink); font-size: 18px; line-height: 26px; font-weight: 600; }
+  .ad-dialog p { font-size: 13px; line-height: 20px; }
+  .ad-field > span { color: var(--ink); font-size: 12px; font-weight: 500; }
+  .ad-input { height: 38px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 400; }
+  .ad-actions { gap: 10px; }
+  .ad-actions .ad-btn { height: 38px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: var(--btn-primary); color: #fff; font-size: 13px; font-weight: 600; }
+  .ad-actions .ad-btn:hover { opacity: .92; text-decoration: none; }
+  .ad-actions .ad-btn.ad-btn--ghost { border-color: var(--line); background: var(--surface); color: var(--ink); }
+  .ad-actions .ad-btn.ad-btn--danger { background: #b3262d; }
+}
+@media (max-width: 700px) { .shell.pm .am-project .workdesk-card { grid-template-columns: minmax(0, 1fr) auto; } }

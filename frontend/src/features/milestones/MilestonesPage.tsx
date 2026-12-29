@@ -69,7 +69,7 @@ export function MilestonesPage() {
  * Progress bar, timeline, legend and note: the whole roadmap picture. The client's Milestones tab renders this same
  * component read-only (no `onOpen` edit, `openLabel` for the milestone button), so the two views stay in sync.
  */
-export function RoadmapChart({ r, onOpen, openLabel, note }: { r: Roadmap; onOpen?: (id: string) => void; openLabel?: string; note: string }) {
+export function RoadmapChart({ r, onOpen, openLabel, note }: { r: Roadmap; onOpen?: (id: string) => void; openLabel?: string; note?: string }) {
   const { t } = usePrefs();
   return (
     <>
@@ -82,7 +82,7 @@ export function RoadmapChart({ r, onOpen, openLabel, note }: { r: Roadmap; onOpe
         <li><i className="key dia" />{t('Milestone ahead')}</li>
         <li><i className="key line" />{t('Today')}</li>
       </ul>
-      <p className="ms-note">{note}</p>
+      {note && <p className="ms-note">{note}</p>}
     </>
   );
 }

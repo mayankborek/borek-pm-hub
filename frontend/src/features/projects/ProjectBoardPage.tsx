@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { usesPmScreens } from '@/features/auth/roles';
+import { tasksReadOnly } from '@/features/auth/roles';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
@@ -103,7 +103,8 @@ export function ProjectBoardPage() {
   const [dragTask, setDragTask] = useState<Task | null>(null);
   const [blocking, setBlocking] = useState<{ task: Task; col: Column } | null>(null);
   const { user } = useAuth();
-  const isPm = usesPmScreens(user?.role);
+  const isPm = user?.role === 'pm';
+  const readOnly = tasksReadOnly(user?.role);
   // Mirrors the backend: a Manager everywhere, and a PM or developer who leads this project.
   const canManageColumns =
     user?.role === 'manager' ||
@@ -112,8 +113,8 @@ export function ProjectBoardPage() {
   const [deleting, setDeleting] = useState<Column | null>(null);
   const [openDone, setOpenDone] = useState<string[]>([]);
   const moveTask = useMoveTask();
-  // Mirrors the backend: a PM moves any card, a developer only the tasks assigned to them.
-  const canMove = (t: Task) => isPm || t.assignee?.id === user?.id;
+  // Mirrors the backend: a PM moves any card, a developer only the tasks assigned to them, a Manager none.
+  const canMove = (t: Task) => !readOnly && (isPm || t.assignee?.id === user?.id);
   // Dragging a card that is not theirs to move says why, instead of doing nothing.
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -293,7 +294,7 @@ export function ProjectBoardPage() {
                       <small>{col.tasks.length}</small>
                     </h3>
                   )}
-                  {renaming !== col.id && (
+                  {!readOnly && renaming !== col.id && (
                     <button
                       type="button"
                       className="kb-plus"
@@ -326,7 +327,7 @@ export function ProjectBoardPage() {
                           className={canMove(t) ? 'kb-card can-move' : 'kb-card'}
                           {...taskLink(t.id)}
                           aria-label={`${t.key} · ${t.title}`}
-                          draggable
+                          draggable={!readOnly}
                           onDragStart={(e) => {
                             if (!canMove(t)) {
                               e.preventDefault();
@@ -412,7 +413,7 @@ export function ProjectBoardPage() {
                 </ul>
                 {composing === col.id ? (
                   <QuickCreate projectId={project.id} statusId={col.id} onClose={() => setComposing(null)} />
-                ) : col.category === 'todo' ? (
+                ) : col.category === 'todo' && !readOnly ? (
                   <button type="button" className="kb-add" onClick={() => setComposing(col.id)}>
                     {tr('+ Add task')}
                   </button>

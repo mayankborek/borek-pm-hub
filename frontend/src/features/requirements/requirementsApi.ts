@@ -167,14 +167,13 @@ export interface ClientAnswer {
 
 const clientKey = (projectId: string | undefined) => ['client-requirements', projectId];
 
-export const useClientRequirements = (projectId: string | undefined) =>
-  useQuery({
-    queryKey: clientKey(projectId),
-    enabled: !!projectId,
-    queryFn: () => api<ClientRequirementList>(`/client/projects/${projectId}/requirements`),
-    // A newly published version shows up without a reload.
-    refetchInterval: 60_000,
-  });
+/** For useQueries: the requirements of several projects at once. */
+export const clientRequirementsQuery = (projectId: string) => ({
+  queryKey: clientKey(projectId),
+  queryFn: () => api<ClientRequirementList>(`/client/projects/${projectId}/requirements`),
+  // A newly published version shows up without a reload.
+  refetchInterval: 60_000,
+});
 
 export function useRespond(projectId: string, requirementId: string) {
   const qc = useQueryClient();

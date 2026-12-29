@@ -5,6 +5,7 @@ import { addDaysIso, daysOverdue, todayIso } from '@/features/projects/projectUi
 import { fmtDate } from '@/features/developer/devUi';
 import { PRIORITY_LABEL } from '@/features/accountManager/amWork';
 import { Icon } from '@/features/client/icons';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useTaskLink } from '@/features/tasks/taskLink';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
@@ -15,7 +16,8 @@ import './myWork.css';
 type View = 'open' | 'blocked' | 'done' | 'all';
 const PAGE_SIZE = 20;
 const PRIORITY_ORDER = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
-const isOpen = (task: Task) => task.status.category !== 'done';
+type Dated = Pick<Task, 'due_date'> & { status: { category: string } };
+const isOpen = (task: Pick<Dated, 'status'>) => task.status.category !== 'done';
 const byDue = (a: Task, b: Task) => (a.due_date ?? '9999-12-31').localeCompare(b.due_date ?? '9999-12-31') || PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || a.key.localeCompare(b.key);
 
 /** Assigned work with summary tiles and compact task rows. */
@@ -70,11 +72,9 @@ function WorkList({ tasks }: { tasks: Task[] }) {
       </dl>
       <div className="workdesk-list">
         <div className="workdesk-controls">
-          <nav className="workdesk-views" aria-label={t('Filter tasks')}>
-            {([['open', 'Open'], ['blocked', 'Blocked'], ['done', 'Done'], ['all', 'All tasks']] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => updateView(key)}>{t(label)}<span>{counts[key]}</span></button>)}
-          </nav>
           <div className="workdesk-filters">
             <label className="workdesk-search"><Icon name="search" /><input type="search" aria-label={t('Search tasks')} placeholder={t('Search tasks')} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
+            <FilterSelect label="Filter tasks" options={[['open', 'Open', counts.open], ['blocked', 'Blocked', counts.blocked], ['done', 'Done', counts.done], ['all', 'All tasks', counts.all]]} value={view} onChange={updateView} />
             <details className="workdesk-more-filters"><summary>{t('Filters')}{project && <span aria-label={t('Filter by project')}> · 1</span>}</summary><div className="workdesk-filter-panel"><select aria-label={t('Filter by project')} value={project} onChange={(event) => { setProject(event.target.value); setPage(1); }}><option value="">{t('All projects')}</option>{projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
             <select aria-label={t('Sort tasks')} value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}><option value="due">{t('Due date')}</option><option value="priority">{t('Priority')}</option></select></div></details>
           </div>
@@ -99,7 +99,7 @@ function WorkList({ tasks }: { tasks: Task[] }) {
   );
 }
 
-export function Due({ task }: { task: Task }) {
+export function Due({ task }: { task: Dated }) {
   const { t } = usePrefs();
   if (!task.due_date) return <span className="workdesk-muted">{t('No due date')}</span>;
   const late = isOpen(task) ? daysOverdue(task.due_date, todayIso()) : 0;

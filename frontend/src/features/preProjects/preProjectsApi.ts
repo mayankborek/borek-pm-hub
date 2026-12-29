@@ -132,12 +132,12 @@ export interface CreatedProject {
 
 const KEY = ['pre-projects'] as const;
 
-export const usePreProjects = (params: { q: string; status: string; page: number }, enabled = true) =>
+export const usePreProjects = (params: { q: string; status: string; page: number; pageSize?: number }, enabled = true) =>
   useQuery({
     queryKey: [...KEY, 'list', params],
     enabled,
     queryFn: () => {
-      const query = new URLSearchParams({ page: String(params.page), page_size: '25' });
+      const query = new URLSearchParams({ page: String(params.page), page_size: String(params.pageSize ?? 25) });
       if (params.q.trim()) query.set('q', params.q.trim());
       if (params.status) query.set('status', params.status);
       return api<{ items: PreProjectBrief[]; total: number; page: number; page_size: number; can_create: boolean }>(`/pre-projects?${query}`);

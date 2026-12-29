@@ -71,11 +71,18 @@ const keys = {
   members: (id: string) => ['admin', 'organisations', 'members', id] as const,
 };
 
-/** GET /organisations: client organisations. */
+/** GET /organisations: client organisations. The API sends at most 100 per page, so this reads every page. */
 export const useOrganisations = (q = '') =>
   useQuery({
     queryKey: keys.list(q),
-    queryFn: () => api<{ items: Organisation[] }>(`/organisations${qs({ type: 'client', q: q.trim(), page_size: 100 })}`),
+    queryFn: async () => {
+      const items: Organisation[] = [];
+      for (let page = 1; ; page++) {
+        const result = await api<{ items: Organisation[]; total: number }>(`/organisations${qs({ type: 'client', q: q.trim(), page, page_size: 100 })}`);
+        items.push(...result.items);
+        if (!result.items.length || items.length >= result.total) return { items };
+      }
+    },
     placeholderData: keepPreviousData,
   });
 
@@ -90,14 +97,19 @@ function useOrgMutation<V, R>(fn: (v: V) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: keys.all }) });
 }
 
-/** POST /organisations: the details and the Account Manager go in the one call. */
-export const useCreateOrganisation = () =>
-  useOrgMutation(({ name, managerId, details }: { name: string; managerId: string; details: OrgDetails }) =>
-    api<Organisation>('/organisations', {
-      method: 'POST',
-      body: JSON.stringify({ name, type: 'client', account_manager_ids: managerId ? [managerId] : [], ...detailsBody(details) }),
-    }),
-  );
+/** POST /organisations: details, Account Manager and first client accounts in one call, all or nothing. */
+export function useCreateOrganisation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, managerId, details, contacts }: { name: string; managerId: string; details: OrgDetails; contacts: { name: string; email: string }[] }) =>
+      api<Organisation & { contacts_created: CreatedMember[] }>('/organisations', {
+        method: 'POST',
+        body: JSON.stringify({ name, type: 'client', account_manager_ids: managerId ? [managerId] : [], ...detailsBody(details), contacts }),
+      }),
+    // The user lists too: a new client account is one of them.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
 
 /** PATCH /organisations/{id} with the version from the last read. */
 export const useUpdateOrganisation = () =>

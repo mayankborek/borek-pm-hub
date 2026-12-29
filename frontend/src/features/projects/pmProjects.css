@@ -1,9 +1,5 @@
 /* PM Projects: status tabs and search above the developer's project cards (developer/developerProjects.css). */
 .pm-projects-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 20px; }
-.pm-projects-bar .workdesk-views { max-width: 100%; overflow-x: auto; scrollbar-width: none; border: 1px solid var(--bf-line); background: var(--bf-surface); }
-.pm-projects-bar .workdesk-views button { flex: none; }
-.pm-projects-bar .workdesk-views button[aria-pressed=true] { background: var(--bf-bg); box-shadow: none; }
-.pm-projects-bar .workdesk-views button span { display: inline; color: var(--bf-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pm-projects-bar .workdesk-search { flex: 0 1 280px; background: var(--bf-surface); }
 .pm-desk .dev-catalog-grid { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
 .pm-desk .dev-project-client { margin-bottom: 0; }

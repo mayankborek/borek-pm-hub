@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import { CR_UPDATE } from '@/features/client/portalMapper';
+import type { ProjectStatus } from '@/features/projects/types';
 import type { ClientHealth, MilestoneState } from '@/features/client/types';
 
 /** GET /manager/dashboard (KPIs, milestones due soon, delivery events) and GET /portfolio (the project cards). Only the fields the screen uses. */
@@ -35,10 +36,11 @@ export interface PortfolioProject {
   id: string;
   code: string;
   name: string;
-  status: string;
+  status: ProjectStatus;
   target_end_date: string | null;
   client_organisation: { id: string; name: string } | null;
   rag: 'green' | 'amber' | 'red' | null;
+  tasks: { total: number; completed: number; overdue: number };
   overall_progress: number | null;
   progress: { percent: number } | null;
   next_milestone: { name: string } | null;
@@ -61,6 +63,21 @@ export const useManagerDashboard = () =>
     },
     refetchInterval: 10_000,
     refetchOnWindowFocus: true,
+  });
+
+/** Every project, closed ones included. The portfolio has the figures but not the type, so that comes from the project list. */
+export const useManagerProjects = () =>
+  useQuery({
+    queryKey: ['manager-projects'],
+    queryFn: async () => {
+      const [portfolio, list] = await Promise.all([
+        api<{ items: PortfolioProject[] }>(`/portfolio?page_size=${MAX_PAGE_SIZE}`),
+        api<{ items: { id: string; type: string }[] }>(`/projects?page_size=${MAX_PAGE_SIZE}`),
+      ]);
+      const internal = new Set(list.items.filter((p) => p.type === 'internal').map((p) => p.id));
+      return portfolio.items.map((p) => ({ ...p, internal: internal.has(p.id) }));
+    },
+    refetchInterval: 60_000,
   });
 
 /** What a delivery event says, built here from `kind` and `status` (the same wording the client portal uses). */

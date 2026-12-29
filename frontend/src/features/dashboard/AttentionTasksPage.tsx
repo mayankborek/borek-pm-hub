@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { paddedDate } from '@/features/client/format';
 import { Due } from '@/features/tasks/MyWorkPage';
 import { PRIORITY_LABEL } from '@/features/tasks/TaskParts';
 import { useTaskLink } from '@/features/tasks/taskLink';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { CountedList } from './CountedList';
@@ -25,9 +26,9 @@ export function AttentionTasksPage({ kind }: { kind: AttentionKind }) {
   return useAuth().user?.role === 'pm' ? <PmAttentionTasks kind={kind} /> : <AmAttentionTasks kind={kind} />;
 }
 
-const KINDS = [['overdue', 'Overdue', paths.overdueTasks], ['blocked', 'Blocked', paths.blockedTasks]] as const;
+const KINDS = [['overdue', 'Overdue'], ['blocked', 'Blocked']] as const;
 
-/** The PM's list, in the style of their dashboard, with a switch between the two lists. */
+/** The PM's list, in the style of their dashboard, with a dropdown to go to the other list. */
 function PmAttentionTasks({ kind }: { kind: AttentionKind }) {
   const { t } = usePrefs();
   const taskLink = useTaskLink();
@@ -35,6 +36,11 @@ function PmAttentionTasks({ kind }: { kind: AttentionKind }) {
   const query = useAttentionTasks(kind, page);
   const other = useAttentionTasks(kind === 'overdue' ? 'blocked' : 'overdue', 1);
   const text = TEXT[kind];
+  const navigate = useNavigate();
+  const open = (next: AttentionKind) => {
+    setPage(1);
+    navigate(next === 'overdue' ? paths.overdueTasks : paths.blockedTasks);
+  };
 
   if (query.isError) return <ErrorState title="We couldn’t load the tasks" text="Check your connection and try again." onRetry={() => void query.refetch()} />;
   if (!query.data) return <LoadingState title="Loading tasks" />;
@@ -53,11 +59,7 @@ function PmAttentionTasks({ kind }: { kind: AttentionKind }) {
       </div>
       <div className="workdesk-list">
         <div className="workdesk-controls">
-          <nav className="workdesk-views" aria-label={t('Filter tasks')}>
-            {KINDS.map(([key, label, to]) => (
-              <Link key={key} to={to} aria-current={kind === key ? 'page' : undefined}>{t(label)} <span>{kind === key ? total : other.data?.total}</span></Link>
-            ))}
-          </nav>
+          <FilterSelect label="Filter tasks" options={KINDS.map(([key, label]) => [key, label, key === kind ? total : other.data?.total] as const)} value={kind} onChange={open} />
         </div>
         {items.length === 0 ? (
           <div className="workdesk-empty"><h3>{t(text.empty)}</h3></div>

@@ -7,8 +7,8 @@ accepted and declined ones stay as they are.
 Downgrade: requests waiting for the client go back to in_review, because the old version does not
 know the status. Their assessment is kept, but not that it was sent.
 
-Revision ID: 0050
-Revises: 0049
+Revision ID: 0053
+Revises: 0052
 Create Date: 2026-12-24
 """
 
@@ -18,8 +18,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0050"
-down_revision: str | None = "0049"
+revision: str = "0053"
+down_revision: str | None = "0052"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

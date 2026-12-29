@@ -3,8 +3,8 @@
 .rep-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .rep-head h2 { margin: 0; font-size: var(--fs-22, 22px); font-weight: 600; color: var(--navy); display: flex; align-items: center; gap: 12px; }
 .rep-head p { margin: 4px 0 0; font-size: var(--fs-13); color: var(--muted); }
-/* Only the PM's project pages (projects/pmProject.css) draw these as a card and a switch. */
-.rep > .pm-tab-card, .rep-tabs { display: contents; }
+/* Only the PM's project pages (projects/pmProject.css) draw this as a card. */
+.rep > .pm-tab-card { display: contents; }
 .rep-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .rep-back, .rep-open { font-size: var(--fs-12); font-weight: 500; color: var(--link); text-decoration: none; }
 .rep-filters { align-items: center; }
@@ -89,9 +89,6 @@
 .rep-aud input { width: auto !important; }
 
 /* Design pass (borek-flow reports): rounded cards, filled active tab, thicker status bar, stacked dialog. */
-.rep-filters button { height: 34px; padding: 0 14px; border: 0; border-radius: 6px; font-size: var(--fs-12); }
-.rep-filters button.req-on { background: var(--btn-primary); color: #fff; font-weight: 500; }
-.rep-filters button.req-on span { color: #fff; }
 .rep-search { padding-left: 36px !important; border-radius: 6px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%237a8099' stroke-width='1.6'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m10 10 3 3'/%3E%3C/svg%3E") no-repeat 12px center; }
 .rep-lib { border-radius: 8px; }
 .rep-libh { height: 56px; }

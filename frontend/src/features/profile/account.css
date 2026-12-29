@@ -1,6 +1,8 @@
-/* Account settings of Project Managers and Developers (AccountPages.tsx). */
+/* Account settings of every role (AccountPages.tsx). */
 .acct { max-width: 1440px; color: var(--ink); }
 .dv-app .acct { padding-top: 26px; }
+.bf-app .acct { max-width: 1504px; padding: 32px; }
+@media (max-width: 800px) { .bf-app .acct { padding: 20px 16px; } }
 .acct h1 { margin: 0; font-size: 25.5px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; }
 .acct-lead { margin: 4px 0 24px; font-size: 13.5px; color: var(--muted); }
 
@@ -28,6 +30,8 @@
 .acct-setting strong { display: block; font-size: 13.5px; font-weight: 600; }
 .acct-setting small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
 .acct-switch { position: relative; flex: none; width: 38px; height: 22px; margin: 0; border-radius: 11px; background: var(--field); appearance: none; cursor: pointer; transition: background .15s; }
+/* This shell's field colour is too pale for a switch that is off. */
+.am .acct-switch:not(:checked) { background: color-mix(in srgb, var(--muted) 45%, var(--surface)); }
 .acct-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .acct-switch:checked { background: #2f5bff; }
 .acct-switch:checked::after { transform: translateX(16px); }

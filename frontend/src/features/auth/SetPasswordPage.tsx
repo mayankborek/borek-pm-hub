@@ -29,7 +29,6 @@ export function SetPasswordPage() {
     retry: false,
     staleTime: Infinity,
   });
-  const isClient = info.data?.role === 'client' || fromInvitation;
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(token ? null : t('This link is invalid. Ask your administrator for a new one.'));
@@ -61,7 +60,7 @@ export function SetPasswordPage() {
         method: 'POST',
         body: JSON.stringify({ token, password }),
       });
-      navigate(isClient ? paths.clientLogin : paths.login, { replace: true, state: { email } });
+      navigate(paths.login, { replace: true, state: { email } });
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) setExpired(true);
       setError(err instanceof ApiError ? err.message : t('Something went wrong. Please try again.'));

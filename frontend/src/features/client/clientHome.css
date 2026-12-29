@@ -1,0 +1,20 @@
+/* Client dashboard: the shared dashboard look (dashboard/dashboard.css), plus the "Awaiting your input" rows. */
+.ch-org { color: var(--bf-muted); font-size: 13px; }
+.ch-main { display: grid; gap: 20px; min-width: 0; }
+.am .am-desk .workdesk-card.ch-todo { grid-template-columns: minmax(0, 1fr) auto 24px; }
+.ch-side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+
+/* Project Overview (projects/projectOverview.css holds the layout) */
+.ch.dov { margin-top: 0; }
+.ch-muted { color: var(--bf-muted); font-size: 12px; }
+.ch .dov-card > p.ch-update { margin-top: 10px; color: var(--bf-ink); font-size: 13px; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
+.ch .dov-card > p.ch-by { margin-top: 10px; }
+/* One bar per week */
+.ch-chart { display: grid; grid-template-columns: 34px minmax(0, 1fr); margin: 20px 0 0; }
+.ch-axis { display: flex; flex-direction: column; justify-content: space-between; height: 132px; margin-block: -6px; color: var(--bf-muted); font-size: 11px; line-height: 12px; font-variant-numeric: tabular-nums; }
+.ch-weeks { display: flex; gap: 4px; height: 120px; border-bottom: 1px solid var(--bf-line); background: linear-gradient(var(--bf-line), var(--bf-line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--bf-line), var(--bf-line)) 0 50% / 100% 1px no-repeat; }
+.ch-weeks > span { display: flex; flex: 1 1 0; align-items: flex-end; justify-content: center; min-width: 0; }
+.ch-weeks i { width: min(100%, 24px); min-height: 2px; border-radius: 3px 3px 0 0; background: var(--dv-link); }
+.ch-weeks > span:hover i { opacity: .75; }
+.ch-chart figcaption { display: flex; grid-column: 2; justify-content: space-between; margin-top: 8px; color: var(--bf-muted); font-size: 11px; line-height: 14px; }
+.shell.pm .am-project .workdesk-card.ch-todo { grid-template-columns: minmax(0, 1fr) auto 24px; }

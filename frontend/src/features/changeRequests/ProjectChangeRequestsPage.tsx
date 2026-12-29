@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { describeApiError } from '@/shared/api/client';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { Pill, type Tone } from '@/shared/ui/Pill';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
@@ -66,12 +67,13 @@ export function ChangeRequestsView({ projectId, requestPath, clientProject = fal
     <section className="req" aria-label={t('Change Requests')}>
       <div className="pm-tab-head"><h2>{t('Change Requests')}</h2></div>
       <div className="pm-tab-card">
-      <div className="req-filters" role="tablist" aria-label={t('Filter by status')}>
-        {FILTERS.filter((f) => clientProject || f !== 'waiting_for_client').map((f) => (
-          <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'req-on' : undefined} onClick={() => setFilter(f)}>
-            {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{f === 'all' ? (counts.total ?? items.length) : (counts[f] ?? 0)}</span>
-          </button>
-        ))}
+      <div className="req-filters">
+        <FilterSelect
+          label="Filter by status"
+          options={FILTERS.filter((f) => clientProject || f !== 'waiting_for_client').map((f) => [f, f === 'all' ? 'All statuses' : STATUS[f].label, f === 'all' ? (counts.total ?? items.length) : (counts[f] ?? 0)] as const)}
+          value={filter}
+          onChange={setFilter}
+        />
       </div>
 
       {shown.length === 0 ? (

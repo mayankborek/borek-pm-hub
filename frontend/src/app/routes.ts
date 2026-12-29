@@ -36,7 +36,6 @@ export const paths = {
   taskNew: '/tasks/new',
   task: (id: string) => `/tasks/${id}`,
   forbidden: '/forbidden',
-  clientLogin: '/client/login',
   clientInvitationLink: '/client/invitation',
   clientInvitation: (token: string) => `/client/invitation/${encodeURIComponent(token)}`,
   clientCreateAccount: '/client/create-account',
@@ -44,11 +43,9 @@ export const paths = {
   clientAccessUnavailable: '/client/access-unavailable',
   clientHome: '/client',
   clientProfile: '/client/profile',
-  clientSecurity: '/client/profile/security',
-  clientNotifications: '/client/profile/notifications',
-  clientPreferences: '/client/profile/preferences',
   clientProjects: '/client/projects',
   clientAwaitingInput: '/client/awaiting-input',
+  clientRequirement: (requirementId: string) => `/client/awaiting-input?requirement=${requirementId}`,
   clientAllMilestones: '/client/milestones',
   clientAllReports: '/client/reports',
   clientProject: (id: string) => `/client/projects/${id}`,
@@ -65,7 +62,6 @@ export const paths = {
   adminUsers: '/admin/users',
   adminUser: (id: string) => `/admin/users/${id}`,
   adminOrganisations: '/admin/organisations',
-  adminOrganisationNew: '/admin/organisations/new',
   adminOrganisation: (id: string) => `/admin/organisations/${id}`,
   adminAccess: '/admin/access',
   adminRoles: '/admin/access/roles',
@@ -74,16 +70,10 @@ export const paths = {
   adminPreProjects: '/admin/pre-projects',
   adminPreProject: (id: string) => `/admin/pre-projects/${id}`,
   adminProfile: '/admin/profile',
-  adminSecurity: '/admin/profile/security',
-  adminNotifications: '/admin/profile/notifications',
-  adminPreferences: '/admin/profile/preferences',
   managerHome: '/manager',
   managerSharedReports: '/manager/shared-reports',
   managerUpcomingMilestones: '/manager/upcoming-milestones',
   managerProfile: '/manager/profile',
-  managerSecurity: '/manager/profile/security',
-  managerNotifications: '/manager/profile/notifications',
-  managerPreferences: '/manager/profile/preferences',
   managerProjects: '/manager/projects',
   managerProjectNew: '/manager/projects/new',
   managerProject: (id: string) => `/manager/projects/${id}`,
@@ -129,14 +119,8 @@ export const paths = {
   amDataCenter: (id: string) => `/account-manager/projects/${id}/data-management-center`,
   amReport: (id: string, reportId: string) => `/account-manager/projects/${id}/reports/${reportId}`,
   amStakeholders: (id: string) => `/account-manager/projects/${id}/stakeholders`,
-  amSecurity: '/account-manager/profile/security',
-  amNotifications: '/account-manager/profile/notifications',
-  amPreferences: '/account-manager/profile/preferences',
 } as const;
 
-/** Client pages carry the invitation token in the query string so the flow can resume at any step. */
-export const withInvitation = (path: string, token: string | null) =>
-  token ? `${path}?invitation=${encodeURIComponent(token)}` : path;
 
 /** Landing page after sign-in: PM -> dashboard, Developer -> My Work, Client -> Home, Admin -> Users, Account Manager -> Overview, Manager -> Dashboard. */
 export const homeFor = (role: Role) =>
@@ -151,3 +135,7 @@ export const homeFor = (role: Role) =>
           : role === 'manager'
             ? paths.managerHome
             : paths.myWork;
+
+/** After signing in: the page asked for, unless it belongs to the person signed in before (clients and staff never share one). */
+export const landingFor = (role: Role, from?: string) =>
+  from && /^\/client(\/|$)/.test(from) === (role === 'client') ? from : homeFor(role);

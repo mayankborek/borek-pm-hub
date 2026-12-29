@@ -8,13 +8,13 @@ import { useAdminUsers } from './adminApi';
 import {
   useActiveOrgMembers,
   useAddMemberTo,
-  useCreateOrganisation,
   useOrganisation,
   useRemoveMemberFrom,
   useSetProjectContacts,
   useUpdateOrganisation,
   type CreatedMember,
   type OrgDetails,
+  type Organisation,
 } from './organisationsApi';
 import { Back, EMAIL_RE, Field, Icon, ShareLinkModal } from './AdminUi';
 
@@ -26,19 +26,20 @@ interface Contact {
   email: string;
 }
 
-const EMPTY_DETAILS: OrgDetails = { industry: '', website: '', primaryContactEmail: '', projectManagerId: '' };
+const detailsOf = (org: Organisation): OrgDetails => ({
+  industry: org.industry ?? '',
+  website: org.website ?? '',
+  primaryContactEmail: org.primary_contact_email ?? '',
+  projectManagerId: org.project_manager?.id ?? '',
+});
 
-const detailsOf = (org: { industry: string | null; website: string | null; primary_contact_email: string | null; project_manager: { id: string } | null } | undefined): OrgDetails =>
-  org ? { industry: org.industry ?? '', website: org.website ?? '', primaryContactEmail: org.primary_contact_email ?? '', projectManagerId: org.project_manager?.id ?? '' } : EMPTY_DETAILS;
-
-/** New client organisation (new-client-organisation.html) and Edit {organisation} (edit-org-*.html). */
+/** Edit {organisation} (edit-org-*.html). New ones are made in NewOrganisationModal. */
 export function AdminOrganisationFormPage() {
   const { orgId = '' } = useParams();
-  const editing = !!orgId;
   const org = useOrganisation(orgId);
-  if (editing && org.isPending) return <main className="bf-form-page"><p className="bf-muted">…</p></main>;
-  if (editing && !org.data) return <NotFound />;
-  return <OrganisationForm key={orgId} orgId={orgId} orgName={org.data?.name ?? ''} />;
+  if (org.isPending) return <main className="bf-form-page"><p className="bf-muted">…</p></main>;
+  if (!org.data) return <NotFound />;
+  return <OrganisationForm key={orgId} org={org.data} />;
 }
 
 function NotFound() {
@@ -52,14 +53,13 @@ function NotFound() {
   );
 }
 
-function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }) {
+function OrganisationForm({ org }: { org: Organisation }) {
   const { t } = usePrefs();
   const toast = useToast();
   const navigate = useNavigate();
-  const editing = !!orgId;
-  const org = useOrganisation(orgId).data;
+  const orgId = org.id;
+  const orgName = org.name;
   const { members, isPending: membersPending } = useActiveOrgMembers(orgId);
-  const create = useCreateOrganisation();
   const update = useUpdateOrganisation();
   const addMember = useAddMemberTo();
   const removeMember = useRemoveMemberFrom();
@@ -75,29 +75,29 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
   const [extras, setExtras] = useState<OrgDetails>(base);
   // Project id -> chosen contact ids, for the projects the person changed.
   const [projectPicks, setProjectPicks] = useState<Record<string, string[]>>({});
-  const [managerId, setManagerId] = useState(org?.account_managers[0]?.id ?? '');
-  const [contacts, setContacts] = useState<Contact[]>(() => (editing ? [] : [blank()]));
+  const [managerId, setManagerId] = useState(org.account_managers[0]?.id ?? '');
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [links, setLinks] = useState<CreatedMember[]>([]);
-  const [after, setAfter] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const loaded = useRef(false);
 
   // Existing contacts arrive after the first render.
   useEffect(() => {
-    if (!editing || loaded.current || membersPending) return;
+    if (loaded.current || membersPending) return;
     loaded.current = true;
     // Until it is set, the primary contact is the first client contact.
     if (!base.primaryContactEmail && members[0]) setExtras((x) => ({ ...x, primaryContactEmail: x.primaryContactEmail || members[0].email }));
     setContacts(members.map((m) => ({ key: nextKey.current++, id: m.id, name: m.name, email: m.email })));
-  }, [editing, members, membersPending, base.primaryContactEmail]);
+  }, [members, membersPending, base.primaryContactEmail]);
 
   // Once every invitation link has been seen, leave.
   useEffect(() => {
-    if (after && !links.length) navigate(after);
-  }, [after, links.length, navigate]);
+    if (saved && !links.length) navigate(paths.adminOrganisations);
+  }, [saved, links.length, navigate]);
 
   const set = <K extends keyof OrgDetails>(k: K, v: OrgDetails[K]) => setExtras((e) => ({ ...e, [k]: v }));
   const setContact = (key: number, patch: Partial<Contact>) => setContacts((c) => c.map((x) => (x.key === key ? { ...x, ...patch } : x)));
@@ -116,9 +116,8 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
   };
 
   const dirty =
-    !editing ||
     name.trim() !== orgName ||
-    managerId !== (org?.account_managers[0]?.id ?? '') ||
+    managerId !== (org.account_managers[0]?.id ?? '') ||
     (Object.keys(extras) as (keyof OrgDetails)[]).some((k) => extras[k] !== base[k]) ||
     Object.keys(projectPicks).length > 0 ||
     removed.length > 0 ||
@@ -129,43 +128,29 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
     setError('');
     if (errors.name || errors.primary || visible.some((c) => contactError(c)) || Object.values(projectPicks).some((ids) => !ids.length)) return;
     setBusy(true);
-    let id = orgId;
     try {
-      if (editing && org) {
-        await update.mutateAsync({ org, name: name.trim(), managerId, details: extras });
-      } else {
-        id = (await create.mutateAsync({ name: name.trim(), managerId, details: extras })).id;
-      }
+      await update.mutateAsync({ org, name: name.trim(), managerId, details: extras });
       // Before anyone is removed, so a project never loses its last named contact on the way.
-      for (const [projectId, userIds] of Object.entries(projectPicks)) await setProjectContacts.mutateAsync({ orgId: id, projectId, userIds });
-      for (const userId of removed) await removeMember.mutateAsync({ orgId: id, userId });
+      for (const [projectId, userIds] of Object.entries(projectPicks)) await setProjectContacts.mutateAsync({ orgId, projectId, userIds });
+      for (const userId of removed) await removeMember.mutateAsync({ orgId, userId });
       const created: CreatedMember[] = [];
       for (const c of fresh.filter((x) => x.name.trim() && x.email.trim())) {
-        created.push(await addMember.mutateAsync({ orgId: id, name: c.name.trim(), email: c.email.trim() }));
+        created.push(await addMember.mutateAsync({ orgId, name: c.name.trim(), email: c.email.trim() }));
       }
-      toast.success(editing ? 'Organisation updated.' : 'Organisation added.');
+      toast.success('Organisation updated.');
       setLinks(created);
-      setAfter(editing ? paths.adminOrganisations : paths.adminOrganisation(id));
+      setSaved(true);
     } catch (e) {
-      const message = describeApiError(e, t('That didn’t work. Try again.'));
-      if (!editing && id) {
-        // The organisation exists now: carry on from its edit page rather than creating it twice.
-        toast.error(message);
-        navigate(paths.adminOrganisation(id), { replace: true });
-        return;
-      }
-      setError(message);
+      setError(describeApiError(e, t('That didn’t work. Try again.')));
       setBusy(false);
     }
   };
 
-  const heading = editing ? t('Edit {name}', { name: orgName }) : t('New client organisation');
-
   return (
     <main className="bf-form-page">
       <Back to={paths.adminOrganisations} />
-      <h1>{heading}</h1>
-      <p className="bf-sub">{t(editing ? 'Update organisation details, team assignments and client contacts.' : 'Register the company, assign its team and add client contacts.')}</p>
+      <h1>{t('Edit {name}', { name: orgName })}</h1>
+      <p className="bf-sub">{t('Update organisation details, team assignments and client contacts.')}</p>
       <form className="bf-card bf-form-card" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div className="bf-sec">
           <div className="bf-aside">
@@ -193,7 +178,7 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
           <div className="bf-aside">
             <span className="bf-ico"><Icon><circle cx="9" cy="8" r="4" /><path d="M2 21c0-8 14-8 14 0M16 4a4 4 0 0 1 0 8M18 15c3 1 4 3 4 6" /></Icon></span>
             <h3>{t('Assign team')}</h3>
-            <p>{t(editing ? 'Review the account and project managers assigned to this organisation.' : 'Choose who manages the account and leads its first project.')}</p>
+            <p>{t('Review the account and project managers assigned to this organisation.')}</p>
           </div>
           <div className="bf-grid">
             <Field label="Account Manager">
@@ -215,7 +200,7 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
           <div className="bf-aside">
             <span className="bf-ico"><Icon><rect x="3" y="4" width="18" height="16" rx="1" /><circle cx="9" cy="10" r="2" /><path d="M6 16c0-4 6-4 6 0M15 9h3M15 13h3" /></Icon></span>
             <h3>{t('Client accounts')}</h3>
-            <p>{t(editing ? 'Manage the client contacts for this organisation.' : 'Project access is assigned after the organisation is created.')}</p>
+            <p>{t('Manage the client contacts for this organisation.')}</p>
           </div>
           <div style={{ flex: 1 }}>
             {visible.map((c) => {
@@ -229,20 +214,16 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
                     <input className="bf-input" type="email" value={c.email} readOnly={!!c.id} onChange={(e) => setContact(c.key, { email: e.target.value })} maxLength={320} autoComplete="off" />
                   </Field>
                   <div className="end">
-                    {editing ? t('Action') : t('Role')}
+                    {t('Action')}
                     <div>
-                      {editing ? (
-                        <button
-                          type="button"
-                          className="bf-link"
-                          aria-label={`${t('Remove')} ${c.name}`}
-                          onClick={() => (c.id ? setRemoved((r) => [...r, c.id as string]) : setContacts((all) => all.filter((x) => x.key !== c.key)))}
-                        >
-                          {t('Remove')}
-                        </button>
-                      ) : (
-                        t('Client')
-                      )}
+                      <button
+                        type="button"
+                        className="bf-link"
+                        aria-label={`${t('Remove')} ${c.name}`}
+                        onClick={() => (c.id ? setRemoved((r) => [...r, c.id as string]) : setContacts((all) => all.filter((x) => x.key !== c.key)))}
+                      >
+                        {t('Remove')}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -252,7 +233,7 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
           </div>
         </div>
 
-        {editing && !!org?.projects.length && (
+        {org.projects.length > 0 && (
           <div className="bf-sec">
             <div className="bf-aside">
               <span className="bf-ico"><Icon><path d="M3 7h18M3 12h18M3 17h12" /></Icon></span>
@@ -291,7 +272,7 @@ function OrganisationForm({ orgId, orgName }: { orgId: string; orgName: string }
         {error && <p className="bf-error" role="alert" style={{ padding: '12px 24px 0' }}>{error}</p>}
         <div className="bf-actions">
           <Link className="bf-btn lg" to={paths.adminOrganisations}>{t('Cancel')}</Link>
-          <button type="submit" className={editing ? 'bf-btn lg' : 'bf-btn primary lg'} disabled={busy || !dirty}>{t(editing ? 'Save changes' : 'Create organisation')}</button>
+          <button type="submit" className="bf-btn primary lg" disabled={busy || !dirty}>{t('Save changes')}</button>
         </div>
       </form>
       {links[0] && (

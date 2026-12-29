@@ -185,3 +185,5 @@
   .dv-app .shell.pm .project-page > .task-list-page.bl2 { display: contents; }
   .dv-app .bl2 > .sheet { grid-column: 1 / -1; min-width: 0; }
 }
+/* Keeps the screen-reader text of the last column inside the scroll box, so a phone page does not scroll sideways. */
+.bl2 .scroll { position: relative; }

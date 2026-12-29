@@ -19,7 +19,7 @@ export function CountedList({ back, title, note, count, columns, rows, empty, fi
   columns: string[];
   rows: CountedRow[];
   empty: string;
-  /** Filter chips above the table. */
+  /** The filter dropdown above the table. */
   filter?: ReactNode;
   footer?: ReactNode;
 }) {

@@ -3,8 +3,8 @@
 `project_reports.ai`: what the person asked for and whether only data the client may see was used.
 Empty for every other report.
 
-Revision ID: 0054
-Revises: 0053
+Revision ID: 0051
+Revises: 0050
 Create Date: 2026-12-24
 """
 
@@ -15,8 +15,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "0054"
-down_revision: str | None = "0053"
+revision: str = "0051"
+down_revision: str | None = "0050"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

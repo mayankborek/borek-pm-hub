@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/shared/api/client';
 import { paths } from '@/app/routes';
-import { ago } from '@/features/developer/devNotifications';
 import { translate as t } from '@/shared/prefs/translate';
 import type { ClientNotification } from './types';
 
-type Role = 'client' | 'account_manager' | 'manager' | 'pm';
+type Role = 'client' | 'account_manager' | 'manager' | 'pm' | 'developer';
 
 /** GET /me/notifications: what happened, built into text here from `type` and `params`. */
 interface ApiNotification {
@@ -25,6 +24,16 @@ interface ApiNotificationList {
 }
 
 const KEY = ['client-notifications'];
+
+/** "10 minutes ago", "1 hour ago". */
+export function ago(iso: string, now = Date.now()): string {
+  const secs = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  const rtf = new Intl.RelativeTimeFormat(document.documentElement.lang === 'de' ? 'de' : 'en', { numeric: 'always' });
+  if (secs < 60) return rtf.format(-Math.max(1, secs), 'second');
+  if (secs < 3600) return rtf.format(-Math.floor(secs / 60), 'minute');
+  if (secs < 86400) return rtf.format(-Math.floor(secs / 3600), 'hour');
+  return rtf.format(-Math.floor(secs / 86400), 'day');
+}
 
 function headline(n: ApiNotification, role: Role): string {
   switch (n.type) {
@@ -142,6 +151,7 @@ const SCREENS = {
 
 /** The screen the notification is about; falls back to the project overview. */
 function target(n: ApiNotification, role: Role): string {
+  if (role === 'developer') return n.entity_type === 'task' ? paths.task(n.entity_id) : n.project ? paths.project(n.project.id) : paths.projects;
   const screens = SCREENS[role];
   const project = n.project?.id;
   // Status board blockers are read on Project Health (Mayank, 11.12.2026).
@@ -167,18 +177,21 @@ function target(n: ApiNotification, role: Role): string {
     case 'milestone':
       return screens.milestones(project);
     case 'requirement':
-      return screens.requirements(project);
+      return role === 'client' ? paths.clientRequirement(n.entity_id) : screens.requirements(project);
     default:
       return screens.project(project);
   }
 }
 
 function toItem(n: ApiNotification, role: Role): ClientNotification {
-  const what = n.params.code ?? n.params.title;
+  const text = headline(n, role);
+  // The item's code or title, unless the sentence already names it.
+  const what = String(n.params.code ?? n.params.title ?? '');
   return {
     id: n.id,
-    headline: headline(n, role),
-    meta: [n.project?.name, what, n.created_at && ago(n.created_at)].filter(Boolean).join(' · '),
+    actor: n.actor ?? null,
+    headline: text,
+    meta: [n.project?.name, !text.includes(what) && what, n.created_at && ago(n.created_at)].filter(Boolean).join(' · '),
     to: target(n, role),
     unread: n.read_at === null,
   };
@@ -207,6 +220,8 @@ export function useNotificationFeed(role: Role | undefined) {
   return {
     items: role ? (list.data?.items.map((n) => toItem(n, role)) ?? []) : [],
     unread: list.data?.unread_count ?? 0,
+    loading: list.isLoading,
+    failed: list.isError,
     markRead: (id: string) => readOne.mutate(id),
     /** Opening one: what it is about has changed, so the screen behind it reads it again. */
     refreshScreens: () => {

@@ -62,7 +62,7 @@ export function RoleSidebar() {
     item(paths.adminAccess, 'Access', 'check'), item(paths.adminPreProjects, 'Pre-Projects', 'layers'),
   ] : [
     item(homeFor(user.role), 'Overview', 'chart', true),
-    ...(pm ? [item(paths.projects, 'Projects', 'folder')] : []),
+    ...(role !== 'developer' ? [item(manager ? paths.managerProjects : am ? paths.amProjects : paths.projects, 'Projects', 'folder')] : []),
     ...(manager && (permissions?.team_capacity || permissions?.team_workload) ? [item(paths.managerTeam, 'Team', 'briefcase')] : []),
     ...(manager && permissions?.my_tasks ? [item(paths.managerMyTasks, 'My tasks', 'check')] : []),
     ...(am && permissions?.my_tasks ? [item(paths.amTasks, 'Task List', 'check')] : []),
@@ -85,9 +85,8 @@ export function RoleSidebar() {
       if (lead) projectLinks.push(item(paths.projectSettings(id), 'Settings', 'settings'));
     }
   }
-  const projectsPath = manager ? paths.managerProjects : am ? paths.amProjects : paths.projects;
-  // The project list is part of the Dashboard, so it keeps that item highlighted.
-  const onProjects = (link: Item) => !pm && link.label === 'Overview' && pathname === projectsPath;
+  // Developers have no Projects item: the project list is part of their Dashboard and keeps that item highlighted.
+  const onProjects = (link: Item) => role === 'developer' && link.label === 'Overview' && pathname === paths.projects;
   const renderLink = (link: Item) => <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setExpanded(false)} className={({ isActive }) => `client-nav-link${isActive || onProjects(link) ? ' is-active' : ''}`}><Icon name={link.icon} className="client-nav-icon" /><span>{t(link.label)}</span></NavLink>;
   const logout = async () => {
     if (leaving) return;

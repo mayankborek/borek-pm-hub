@@ -149,7 +149,6 @@ select, input { color-scheme: inherit; }
 .topbar-actions { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .theme-toggle { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
 .theme-toggle:hover { background: var(--surface-2); }
-.topbar-divider { width: 1px; height: 24px; background: var(--line); }
 .lang-switch { display: flex; align-items: center; height: 32px; box-sizing: border-box; border: 1px solid var(--line); }
 .lang-switch button {
   width: 35px; align-self: stretch; border: 0; background: none; cursor: pointer;

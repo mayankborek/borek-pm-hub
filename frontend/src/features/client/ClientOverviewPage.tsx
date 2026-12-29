@@ -1,166 +1,145 @@
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
-import { usePortalPaths } from './portalPaths';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { dayMonth, initialsOf, longDate, paddedDate, pct } from './format';
-import { nextMilestone } from './clientPortalApi';
-import { MILESTONE_BADGE } from './labels';
+import { AwaitingInput } from './AwaitingInput';
+import { nextMilestone, sharedReports, upcomingMilestones } from './clientPortalApi';
 import { useProjectContext } from './ClientProjectLayout';
-import { Icon } from './icons';
-import './clientScreens.css';
+import { longDate, shortDate } from './format';
+import { CR_LABEL } from './labels';
+import { useSharedReportsOf } from './reportsApi';
+import { SideList } from './SideList';
+import type { ClientProject } from './types';
+import '@/shared/ui/cardLink.css';
+import '@/features/projects/projectOverview.css';
+import './clientHome.css';
 
-const SEGMENTS = 25;
+/** Half a year of weekly bars at most. */
 const MAX_WEEKS = 26;
+const SIDE_ROWS = 3;
 const DAY = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / DAY));
 
+/** Project overview, laid out like the staff's (accountManager/AmOverviewPage), with what is shared with the client. */
 export function ClientOverviewPage() {
-  const pp = usePortalPaths();
   const { project, today } = useProjectContext();
   const { t, lang } = usePrefs();
+  const generated = useSharedReportsOf([project.id]);
 
-  const next = nextMilestone(project, today);
-  const done = project.milestones.filter((m) => m.state === 'done').length;
-  const filled = Math.round(((project.progress ?? 0) / 100) * SEGMENTS);
-  const trend = (project.progressTrend ?? []).slice(-MAX_WEEKS);
-  const target = project.targetDate === undefined ? project.dueDate : project.targetDate;
-  const approvals = project.changeRequests.filter((c) => c.status === 'waiting_for_client');
-  const recent = approvals[0] ?? project.changeRequests.find((c) => c.status === 'in_review');
-  const manager = project.publishedBy;
-  const nextDate = next && dayMonth(lang, next.dueDate).split(' ');
+  const approvals = project.changeRequests.filter((c) => c.status === 'waiting_for_client').length;
+  const reports = [
+    ...sharedReports([project]).map(({ r }) => ({ id: r.id, title: r.title, on: r.publishedAt })),
+    ...(generated.byProject[0] ?? []).map((r) => ({ id: r.id, title: r.title, on: r.shared_at ?? '' })),
+  ].sort((a, b) => b.on.localeCompare(a.on));
+  // The ones waiting for the client's approval are in "Awaiting your input".
+  const requests = project.changeRequests.filter((c) => c.status === 'pending' || c.status === 'in_review');
+  const tiles = [
+    { label: 'Milestones completed', value: `${project.milestones.filter((m) => m.state === 'done').length} / ${project.milestones.length}`, to: paths.clientMilestones(project.id) },
+    { label: 'Days left', value: project.dueDate ? daysBetween(today, project.dueDate) : '–' },
+    { label: 'Awaiting your input', value: project.clientActions, to: project.clientActions > approvals ? paths.clientAwaitingInput : paths.clientChangeRequests(project.id) },
+    { label: 'Shared reports', value: generated.isPending ? '–' : project.reports.length + generated.total, to: paths.clientReports(project.id) },
+  ];
 
   return (
-    <div className="cx-ov">
-      <div className="cx-col">
-        <section className="cx-card cx-pp">
-          <div className="cx-hd2">
-            <span className="cx-lh"><Icon name="chart" /> {t('Project progress')}</span>
+    <div className="dov pm-desk am-desk workdesk ch">
+      <dl className="workdesk-summary" aria-label={t('Metrics overview')}>
+        {tiles.map((tile) => (
+          <div className={tile.to ? 'card-link-area' : undefined} key={tile.label}>
+            <dt>{tile.to ? <Link className="card-link-cover" to={tile.to}>{t(tile.label)}</Link> : t(tile.label)}</dt>
+            <dd>{tile.value}</dd>
           </div>
-          <div className="cx-big">
-            <strong>{pct(project.progress)}</strong>
-            <div>
-              <div className="cx-t">{project.progress === null ? t('No progress to show yet') : t('Overall project progress')}</div>
-            </div>
-          </div>
-          {trend.length > 0 ? (
-            <>
-              <div
-                className="cx-segs cx-weeks"
-                style={{ gridTemplateColumns: `repeat(${trend.length}, 1fr)` }}
-                role="img"
-                aria-label={t('Progress per week: {n} percent now', { n: project.progress ?? 0 })}
-              >
-                {trend.map((p) => (
-                  <i key={p.weekEnd} title={t('Week ending {date}: {n}%', { date: longDate(lang, p.weekEnd), n: p.percent })}>
-                    <b style={{ height: `${p.percent}%` }} />
-                  </i>
-                ))}
+        ))}
+      </dl>
+      <div className="dov-columns">
+        <div className="dov-main">
+          <AwaitingInput projects={[project]} />
+          <ProgressCard project={project} />
+          {project.latestUpdate && (
+            <section className="dov-card" aria-labelledby="client-update">
+              <div className="dov-card-head">
+                <h2 id="client-update">{t('Latest project update')}</h2>
+                <small className="ch-muted">{longDate(lang, project.latestUpdate.date)}</small>
               </div>
-              <p className="cx-trend">{t('One bar per week since the project started.')}</p>
-            </>
-          ) : (
-            <>
-              <div className="cx-segs" role="img" aria-label={t('{n} percent progress', { n: project.progress ?? 0 })}>
-                {Array.from({ length: SEGMENTS }, (_, i) => <i key={i} className={i < filled ? 'cx-f' : undefined} />)}
-              </div>
-              <p className="cx-trend">{t('The weekly trend appears once there is progress to measure.')}</p>
-            </>
+              <p className="ch-update">{project.latestUpdate.text}</p>
+              {project.publishedBy && <p className="ch-by">{project.publishedBy.name} · {t(project.publishedBy.role)}</p>}
+            </section>
           )}
-          <hr />
-          <div className="cx-dates">
-            <div><div className="cx-k">{t('Started')}</div><div className="cx-v">{longDate(lang, project.startDate)}</div></div>
-            <div><div className="cx-k">{t('Target completion')}</div><div className="cx-v">{target ? longDate(lang, target) : t('Not planned yet')}</div></div>
-          </div>
-        </section>
-
-        <section className="cx-card cx-lu">
-          <div className="cx-hd2">
-            <span className="cx-lh"><Icon name="file" /> {t('Latest project update')}</span>
-            {project.latestUpdate && <span className="cx-dt">{paddedDate(lang, project.latestUpdate.date)}</span>}
-          </div>
-          <p>{project.latestUpdate ? project.latestUpdate.text : t('No updates have been shared yet.')}</p>
-          <hr />
-          <div className="cx-by">
-            {manager ? (
-              <div className="cx-who">
-                <span className="cx-avatar" aria-hidden="true">{initialsOf(manager.name)}</span>
-                <div><b>{manager.name}</b><span className="cx-r">{t(manager.role)}</span></div>
-              </div>
-            ) : <span />}
-            <Link to={pp.reports(project.id)}>
-              {t('View reports')} <Icon name="arrow" className="cx-ico cx-11" />
-            </Link>
-          </div>
-        </section>
-      </div>
-
-      <div className="cx-col cx-right">
-        <div className="cx-kpis">
-          <div className="cx-card cx-kpi">
-            <Icon name="flag" />
-            <div className="cx-n">{done} / {project.milestones.length}</div>
-            <div className="cx-l">{t('Milestones')}</div>
-            <div className="cx-s">{t('Completed')}</div>
-          </div>
-          <div className="cx-card cx-kpi">
-            <Icon name="calendar" />
-            <div className="cx-n">{project.dueDate ? daysBetween(today, project.dueDate) : '–'}</div>
-            <div className="cx-l">{t('Days left')}</div>
-            <div className="cx-s">{t('Until {date}', { date: dayMonth(lang, project.dueDate) })}</div>
-          </div>
-          <div className="cx-card cx-kpi">
-            <Icon name="check" />
-            <div className="cx-n">{project.clientActions}</div>
-            <div className="cx-l">{t('Client actions')}</div>
-            <div className="cx-s">
-              {approvals.length ? (
-                <Link to={approvals.length === 1 ? paths.clientChangeRequest(project.id, approvals[0].id) : pp.changeRequests(project.id)}>{t('Waiting on you')}</Link>
-              ) : (
-                t(project.clientActions ? 'Waiting on you' : 'Nothing pending')
-              )}
-            </div>
-          </div>
+          <Details project={project} today={today} />
         </div>
-
-        <section className="cx-card cx-nm">
-          <h3>{t('Next milestone')}</h3>
-          {next && nextDate ? (
-            <div className="cx-row">
-              <div className="cx-box"><b>{nextDate[0]}</b><small>{(nextDate[1] ?? '').toUpperCase()}</small></div>
-              <div>
-                <div className="cx-t">{next.name}</div>
-                <div className="cx-s">
-                  {next.state === 'planned' ? t('Not started') : t(MILESTONE_BADGE[next.state].label)} · {longDate(lang, next.dueDate)}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <p className="cx-s" style={{ marginTop: 17 }}>{t('Nothing planned')}</p>
-          )}
-          <Link className="cx-more" to={pp.milestones(project.id)}>
-            {t('View milestones')} <Icon name="arrow" className="cx-ico cx-11" strokeWidth={2} />
-          </Link>
-        </section>
-
-        <section className="cx-card cx-ra">
-          <div className="cx-hd2">
-            <span className="cx-lh"><Icon name="activity" /> {t('Recent activity')}</span>
-          </div>
-          <div className="cx-box">
-            {recent ? (
-              <>
-                <div className="cx-t">{t(approvals.length ? 'Your approval is needed' : 'Change request in review')}</div>
-                <div className="cx-s">{recent.ref} · {recent.title}</div>
-                <Link to={paths.clientChangeRequest(project.id, recent.id)}>
-                  {t('View request')} <Icon name="arrow" className="cx-ico cx-11" strokeWidth={2} />
-                </Link>
-              </>
-            ) : (
-              <div className="cx-s">{t('No recent activity.')}</div>
-            )}
-          </div>
-        </section>
+        <div className="pm-desk-side">
+          <SideList id="client-reports" title="Latest reports" empty="No reports have been shared yet" all={paths.clientReports(project.id)}>
+            {reports.slice(0, SIDE_ROWS).map((r) => (
+              <li className="panel-link" key={r.id}>
+                <Link className="card-link-cover" to={paths.clientReport(project.id, r.id)}>{r.title}</Link>
+                {r.on && <span>{longDate(lang, r.on.slice(0, 10))}</span>}
+              </li>
+            ))}
+          </SideList>
+          <SideList id="client-milestones" title="Upcoming milestones" empty="Nothing planned" all={paths.clientMilestones(project.id)}>
+            {upcomingMilestones([project], today).all.slice(0, SIDE_ROWS).map(({ m }) => (
+              <li className="panel-link" key={m.id}>
+                <Link className="card-link-cover" to={paths.clientMilestones(project.id)}>{m.name}</Link>
+                <span>{t('Due {date}', { date: longDate(lang, m.dueDate) })}</span>
+              </li>
+            ))}
+          </SideList>
+          <SideList id="client-requests" title="Open change requests" empty="No open change requests" all={paths.clientChangeRequests(project.id)}>
+            {requests.slice(0, SIDE_ROWS).map((c) => (
+              <li className="panel-link" key={c.id}>
+                <Link className="card-link-cover" to={paths.clientChangeRequest(project.id, c.id)}>{c.title}</Link>
+                <span>{c.ref} · {t(CR_LABEL[c.status])}</span>
+              </li>
+            ))}
+          </SideList>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Overall progress and, once there is any, one bar per week since the start. */
+function ProgressCard({ project }: { project: ClientProject }) {
+  const { t, lang } = usePrefs();
+  const percent = project.progress;
+  const weeks = (project.progressTrend ?? []).slice(-MAX_WEEKS);
+  return (
+    <section className="dov-card" aria-labelledby="client-progress">
+      <div className="dov-card-head">
+        <h2 id="client-progress">{t('Project progress')}</h2>
+        <strong>{percent === null ? '—' : `${percent}%`}</strong>
+      </div>
+      <div className="dov-bar" role="progressbar" aria-label={t('Project progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}><i style={{ width: `${percent ?? 0}%` }} /></div>
+      {percent === null && <p>{t('No progress to show yet')}</p>}
+      {weeks.length > 0 && (
+        <figure className="ch-chart">
+          <div className="ch-axis" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+          <div className="ch-weeks" role="img" aria-label={t('Progress per week: {n} percent now', { n: percent ?? 0 })}>
+            {weeks.map((w) => (
+              <span key={w.weekEnd} title={t('Week ending {date}: {n}%', { date: longDate(lang, w.weekEnd), n: w.percent })}><i style={{ height: `${w.percent}%` }} /></span>
+            ))}
+          </div>
+          <figcaption>
+            <span>{shortDate(lang, weeks[0].weekEnd)}</span>
+            {weeks.length > 1 && <span>{shortDate(lang, weeks[weeks.length - 1].weekEnd)}</span>}
+          </figcaption>
+        </figure>
+      )}
+    </section>
+  );
+}
+
+function Details({ project, today }: { project: ClientProject; today: string }) {
+  const { t, lang } = usePrefs();
+  const next = nextMilestone(project, today);
+  const target = project.targetDate === undefined ? project.dueDate : project.targetDate;
+  return (
+    <section className="dov-card" aria-labelledby="client-details">
+      <div className="dov-card-head"><h2 id="client-details">{t('Project details')}</h2></div>
+      <dl className="dov-details">
+        <div><dt>{t('Started')}</dt><dd>{project.startDate ? longDate(lang, project.startDate) : t('Not set')}</dd></div>
+        <div><dt>{t('Target completion')}</dt><dd>{target ? longDate(lang, target) : t('Not planned yet')}</dd></div>
+        <div><dt>{t('Next milestone')}</dt><dd>{next ? next.name : t('Not set')}{next && <small>{longDate(lang, next.dueDate)}</small>}</dd></div>
+        <div><dt>{t('Project Manager')}</dt><dd>{project.projectManager ?? t('Not assigned')}</dd></div>
+      </dl>
+    </section>
   );
 }

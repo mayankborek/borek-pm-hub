@@ -39,7 +39,7 @@ export function ClientSidebar() {
     setLogoutError('');
     try {
       await signOut();
-      navigate(paths.clientLogin, { replace: true });
+      navigate(paths.login, { replace: true });
     } catch (error) {
       setLogoutError(describeApiError(error, t('Could not sign out. Please try again.')));
       setLeaving(false);

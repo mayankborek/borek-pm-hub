@@ -163,28 +163,33 @@ export interface AccessPerson {
 
 export interface AccessFilter {
   q: string;
+  role: string;
   projectId: string;
   personIds: string[];
 }
 
-function filterParams({ q, projectId, personIds }: AccessFilter) {
+function filterParams({ q, role, projectId, personIds }: AccessFilter) {
   const p = new URLSearchParams();
   if (q.trim()) p.set('q', q.trim());
+  if (role) p.set('role', role);
   if (projectId) p.append('project_id', projectId);
   for (const id of personIds) p.append('person_id', id);
   return p;
 }
 
-/** GET /access-overview: the filtered person-by-project matrix. */
-export const useAccessOverview = (filter: AccessFilter) => {
-  const p = filterParams(filter);
-  p.set('page_size', '200');
-  return useQuery({
-    queryKey: [...keys.overview, p.toString()],
-    queryFn: () => api<{ items: AccessPerson[]; total: number }>(`/access-overview?${p}`),
-    placeholderData: keepPreviousData,
+/** GET /access-overview, every page: the active projects each person reaches (member, Account Manager or client contact). */
+export const useAccessOverview = () =>
+  useQuery({
+    queryKey: keys.overview,
+    queryFn: async () => {
+      const items: AccessPerson[] = [];
+      for (let page = 1; ; page++) {
+        const result = await api<{ items: AccessPerson[]; total: number }>(`/access-overview?page=${page}&page_size=100`);
+        items.push(...result.items);
+        if (!result.items.length || items.length >= result.total) return items;
+      }
+    },
   });
-};
 
 /** GET /access-overview/export: the whole filtered matrix built by the server. The auth header is needed, so it is saved from a blob. */
 export async function downloadAccessExport(filter: AccessFilter, format: 'pdf' | 'csv') {

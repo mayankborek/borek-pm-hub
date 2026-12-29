@@ -2,28 +2,31 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useUrlFilter } from '@/shared/useUrlFilter';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { Pill } from '@/shared/ui/Pill';
-import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
+import { ErrorState, LoadingState } from '@/shared/ui/States';
+import { ListPager } from '@/features/admin/AdminUi';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { CrStatus } from '@/features/client/changeRequestsApi';
+import { Icon } from '@/features/client/icons';
 import { SIZE_LABEL } from './ClientProjectRequest';
 import { STATUS } from './ProjectChangeRequestsPage';
 import { useAllChangeRequests, type CrSize, type PortfolioCr } from './changeRequestsStaffApi';
 import { formatDate } from '@/features/projects/projectUi';
 import '@/features/accountManager/am.css';
-import '@/features/portfolioHealth/portfolioHealth.css';
 import '@/features/tasks/myWork.css';
 import '@/features/dashboard/dashboard.css';
 import '@/features/dashboard/pmList.css';
+import '@/features/accountManager/amDesk.css';
 
 const STATUSES: CrStatus[] = ['pending', 'in_review', 'waiting_for_client', 'approved', 'declined'];
 const FILTERS: (CrStatus | 'all')[] = ['all', ...STATUSES];
 const SIZES: CrSize[] = ['major', 'medium', 'minor'];
-const PAGE_SIZE = 50;
+const PM_PAGE_SIZE = 50;
+/** Rows per page for Managers and Account Managers, as on the other lists. */
+const PAGE_SIZE = 15;
 /** Status chip colours on the PM's page (tasks/myWork.css). */
 const CHIP: Partial<Record<CrStatus, string>> = { in_review: ' is-in_progress', waiting_for_client: ' is-warn', approved: ' is-done', declined: ' is-blocked' };
-const day = (stamp: string | null) => (stamp ? stamp.slice(0, 10) : '–');
 
 /**
  * Read-only roll-up of every change request the signed-in Manager, Account Manager or PM (the projects they lead) can see. One call to
@@ -41,6 +44,8 @@ export function AllChangeRequestsPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
+  const pageSize = user?.role === 'pm' ? PM_PAGE_SIZE : PAGE_SIZE;
+
   // Wait for a pause in typing before asking the server.
   useEffect(() => {
     const id = setTimeout(() => {
@@ -50,21 +55,21 @@ export function AllChangeRequestsPage() {
     return () => clearTimeout(id);
   }, [q]);
 
-  const list = useAllChangeRequests({ status: status || undefined, size: size || undefined, q: search, page, page_size: PAGE_SIZE });
+  const list = useAllChangeRequests({ status: status || undefined, size: size || undefined, q: search, page, page_size: pageSize });
 
   if (!user) return null;
   if (list.isError) return <ErrorState title="We couldn’t load the change requests" onRetry={() => void list.refetch()} />;
   if (!list.data) return <LoadingState title="Loading change requests" />;
 
-  const { items: shown, total, counts, waiting } = list.data;
+  const { items: shown, total, counts } = list.data;
   const everything = counts.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(total / pageSize));
   const filtered = filter !== 'all' || size !== '' || search !== '';
 
   const openRequest = user.role === 'manager' ? paths.managerChangeRequest : user.role === 'pm' ? paths.projectChangeRequest : paths.amChangeRequest;
   const requestPath = (r: PortfolioCr) => openRequest(r.project.id, r.id);
 
-  // The PM's page follows their dashboard; Managers and Account Managers keep the portfolio card below.
+  // The PM's page follows their dashboard; Managers and Account Managers get the Task List's table below.
   if (user.role === 'pm') {
     return (
       <section className="page-body pm-desk pm-list" aria-labelledby="pm-crs-title">
@@ -73,19 +78,10 @@ export function AllChangeRequestsPage() {
         </div>
         <div className="workdesk-list">
           <div className="workdesk-controls">
-            <div className="workdesk-views" role="group" aria-label={t('Filter by status')}>
-              {FILTERS.map((f) => (
-                <button key={f} type="button" aria-pressed={filter === f} onClick={() => { setStatus(f === 'all' ? '' : f); setPage(1); }}>
-                  {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{f === 'all' ? everything : counts[f] ?? 0}</span>
-                </button>
-              ))}
-            </div>
             <div className="pm-list-tools">
-              <select value={size} aria-label={t('Filter by size')} onChange={(e) => { setSize(e.target.value as CrSize | ''); setPage(1); }}>
-                <option value="">{t('All sizes')}</option>
-                {SIZES.map((z) => <option key={z} value={z}>{t(SIZE_LABEL[z])}</option>)}
-              </select>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search by code, title or project')} aria-label={t('Search by code, title or project')} />
+              <FilterSelect label="Filter by status" options={FILTERS.map((f) => [f, f === 'all' ? 'All statuses' : STATUS[f].label, f === 'all' ? everything : counts[f] ?? 0] as const)} value={filter} onChange={(f) => { setStatus(f === 'all' ? '' : f); setPage(1); }} />
+              <FilterSelect label="Filter by size" options={[['', 'All sizes'], ...SIZES.map((z) => [z, SIZE_LABEL[z]] as const)]} value={size} onChange={(z) => { setSize(z); setPage(1); }} />
             </div>
           </div>
           {shown.length === 0 ? (
@@ -138,81 +134,75 @@ export function AllChangeRequestsPage() {
     );
   }
 
+  const clear = () => {
+    setStatus('');
+    setSize('');
+    setQ('');
+    setSearch('');
+    setPage(1);
+  };
   return (
-    <div className="ph">
-      <section className="ph-card" aria-label={t('Change Requests')}>
-        <h3>
-          {t('Change Requests')} <small>{t('{n} requests in total', { n: everything })} · {t('{n} waiting', { n: waiting })}</small>
-        </h3>
-
-        <div className="ph-bar">
-          <div className="ph-tabs" role="tablist" aria-label={t('Filter by status')}>
-            {FILTERS.map((f) => (
-              <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? 'on' : undefined} onClick={() => { setStatus(f === 'all' ? '' : f); setPage(1); }}>
-                {t(f === 'all' ? 'All' : STATUS[f].label)} <span>{f === 'all' ? everything : counts[f] ?? 0}</span>
-              </button>
-            ))}
+    <section className="workdesk pm-desk pm-list am-desk am-table" aria-labelledby="all-crs-title">
+      <header className="workdesk-heading">
+        <h2 id="all-crs-title">{t('Change Requests')}</h2>
+      </header>
+      <div className="workdesk-list">
+        <div className="workdesk-controls">
+          <div className="pm-list-tools">
+            <label className="workdesk-search">
+              <Icon name="search" />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search by code, title or project')} aria-label={t('Search by code, title or project')} />
+            </label>
+            <select value={status} aria-label={t('Filter by status')} onChange={(e) => { setStatus(e.target.value as CrStatus | ''); setPage(1); }}>
+              <option value="">{t('All statuses')} ({everything})</option>
+              {STATUSES.map((s) => <option key={s} value={s}>{t(STATUS[s].label)} ({counts[s] ?? 0})</option>)}
+            </select>
+            <select value={size} aria-label={t('Filter by size')} onChange={(e) => { setSize(e.target.value as CrSize | ''); setPage(1); }}>
+              <option value="">{t('All sizes')}</option>
+              {SIZES.map((z) => <option key={z} value={z}>{t(SIZE_LABEL[z])}</option>)}
+            </select>
           </div>
-          <select className="input" value={size} aria-label={t('Filter by size')} onChange={(e) => { setSize(e.target.value as CrSize | ''); setPage(1); }}>
-            <option value="">{t('All sizes')}</option>
-            {SIZES.map((z) => <option key={z} value={z}>{t(SIZE_LABEL[z])}</option>)}
-          </select>
-          <input
-            type="search"
-            className="input ph-search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t('Search by code, title or project')}
-            aria-label={t('Search by code, title or project')}
-          />
         </div>
-
         {shown.length === 0 ? (
-          <EmptyState
-            title={filtered ? 'No change requests match' : 'No change requests yet'}
-            text={filtered ? 'Change the filters to see more.' : undefined}
-          />
+          <div className="workdesk-empty">
+            <h3>{t(filtered ? 'No change requests match' : 'No change requests yet')}</h3>
+            {filtered && <button type="button" onClick={clear}>{t('Clear filters')}</button>}
+          </div>
         ) : (
-          <div className="ph-scroll">
-          <table className="ph-table">
-            <thead>
-              <tr>
-                <th>{t('Request')}</th>
-                <th>{t('Project')}</th>
-                <th>{t('Size')}</th>
-                <th>{t('Status')}</th>
-                <th>{t('Submitted by')}</th>
-                <th>{t('Submitted')}</th>
-                <th>{t('Decided')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <Link className="ph-name" to={requestPath(r)}>{r.code} · {r.title}</Link>
-                  </td>
-                  <td>{r.project.code} · {r.project.name}</td>
-                  <td>{r.size ? t(SIZE_LABEL[r.size]) : '–'}</td>
-                  <td><Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill></td>
-                  <td>{r.submitted_by.name}</td>
-                  <td>{day(r.created_at)}</td>
-                  <td>{day(r.decided_at)}</td>
+          <div className="pm-list-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t('Request')}</th>
+                  <th scope="col">{t('Status')}</th>
+                  <th scope="col">{t('Size')}</th>
+                  <th scope="col">{t('Submitted by')}</th>
+                  <th scope="col">{t('Submitted')}</th>
+                  <th scope="col">{t('Decided')}</th>
+                  <td />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row">
+                      <Link to={requestPath(r)}>{r.title}</Link>
+                      <small><code>{r.code}</code>{r.project.name}</small>
+                    </th>
+                    <td><span className={`workdesk-status${CHIP[r.status] ?? ''}`}><i aria-hidden="true" />{t(STATUS[r.status].label)}</span></td>
+                    <td>{r.size ? t(SIZE_LABEL[r.size]) : '—'}</td>
+                    <td>{r.submitted_by.name}</td>
+                    <td>{formatDate(r.created_at.slice(0, 10), true)}</td>
+                    <td>{r.decided_at ? formatDate(r.decided_at.slice(0, 10), true) : '—'}</td>
+                    <td className="go"><Icon name="arrow" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-
-        {pages > 1 && (
-          <div className="ph-bar">
-            <button type="button" className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('Previous')}</button>
-            <span className="small">{t('Page {n} of {total}', { n: page, total: pages })}</span>
-            <button type="button" className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t('Next')}</button>
-          </div>
-        )}
-      </section>
-    </div>
+        <ListPager paged={{ shown, start: (page - 1) * pageSize, current: page, pages, total, setPage }} label="Showing {from}–{to} of {total} requests" />
+      </div>
+    </section>
   );
 }

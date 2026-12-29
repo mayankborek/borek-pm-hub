@@ -4,7 +4,6 @@ import { AppLayout } from '@/layouts/AppLayout';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { SetPasswordPage } from '@/features/auth/SetPasswordPage';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
-import { ClientLoginPage } from '@/features/auth/client/ClientLoginPage';
 import {
   ClientAccessUnavailablePage,
   ClientCreateAccountPage,
@@ -27,7 +26,8 @@ import { AccountManagerLayout } from '@/features/accountManager/AccountManagerLa
 import { StakeholdersPage } from '@/features/accountManager/StakeholdersPage';
 import { ManagerLayout } from '@/features/manager/ManagerLayout';
 import { ManagerDashboardPage } from '@/features/manager/ManagerDashboardPage';
-import { ManagerStakeholdersPage } from '@/features/manager/ManagerStakeholdersPage';
+import { ManagerProjectLayout } from '@/features/manager/ManagerProjectLayout';
+import { ManagerProjectsPage } from '@/features/manager/ManagerProjectsPage';
 import { ManagerTeamPage } from '@/features/manager/ManagerTeamPage';
 import { ManagerMyTasksPage } from '@/features/manager/ManagerMyTasksPage';
 import { AmTasksPage } from '@/features/accountManager/AmTasksPage';
@@ -40,20 +40,20 @@ import { ManagerOverviewPage } from '@/features/manager/ManagerOverviewPage';
 import { AmOverviewPage } from '@/features/accountManager/AmOverviewPage';
 import { AmOfferPage } from '@/features/accountManager/AmOfferPage';
 import { AmReportsPage } from '@/features/accountManager/AmReportsPage';
-import { AmNotificationsPage, AmPreferencesPage, AmProfilePage, AmSecurityPage } from '@/features/accountManager/AmSettingsPages';
 import { AccountSettingsPage } from '@/features/profile/AccountPages';
 import { AdminLayout } from '@/features/admin/AdminLayout';
 import { AdminUsersPage } from '@/features/admin/AdminUsersPage';
 import { AdminOrganisationsPage } from '@/features/admin/AdminOrganisationsPage';
 import { AdminOrganisationFormPage } from '@/features/admin/AdminOrganisationFormPage';
 import { AdminAccessPage, AdminPersonAccessPage } from '@/features/admin/AdminAccessPages';
-import { AdminSettingsPage } from '@/features/admin/AdminSettingsPages';
 import { DataCenterPage } from '@/features/dataCenter/DataCenterPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { AttentionTasksPage } from '@/features/dashboard/AttentionTasksPage';
-import { ClientAllReportsPage, ClientAwaitingInputPage, ClientAllMilestonesPage, ManagerSharedReportsPage, ManagerUpcomingMilestonesPage } from '@/features/client/PortfolioListPages';
+import { ClientAllReportsPage, ClientAwaitingInputPage, ClientAllMilestonesPage } from '@/features/client/PortfolioListPages';
+import { ManagerSharedReportsPage, ManagerUpcomingMilestonesPage } from '@/features/manager/ManagerListPages';
 import { PortfolioHealthPage } from '@/features/portfolioHealth/PortfolioHealthPage';
 import { PreProjectDetailPage, PreProjectsPage, ProjectOfferPage } from '@/features/preProjects/PreProjectsPages';
+import { AdminPreProjectsPage } from '@/features/preProjects/AdminPreProjectsPage';
 import { ProjectHealthReportPage } from '@/features/portfolioHealth/ProjectHealthReportPage';
 import { AllChangeRequestsPage } from '@/features/changeRequests/AllChangeRequestsPage';
 import { ProjectsPage } from '@/features/projects/ProjectsPage';
@@ -89,7 +89,8 @@ export const router = createBrowserRouter([
     element: <RedirectIfAuthed />,
     children: [
       { path: 'login', element: <LoginPage /> },
-      { path: 'client/login', element: <ClientLoginPage /> },
+      // The clients' own login page until 12.2026: old links and bookmarks.
+      { path: 'client/login', element: <Navigate to={paths.login} replace /> },
       { path: 'client/invitation', element: <ClientInvitePage /> },
       { path: 'client/invitation/:token', element: <ClientInvitePage /> },
       { path: 'client/create-account', element: <ClientCreateAccountPage /> },
@@ -114,10 +115,10 @@ export const router = createBrowserRouter([
               { path: 'awaiting-input', element: <ClientAwaitingInputPage /> },
               { path: 'milestones', element: <ClientAllMilestonesPage /> },
               { path: 'reports', element: <ClientAllReportsPage /> },
-              { path: 'profile', element: <AmProfilePage /> },
-              { path: 'profile/security', element: <AmSecurityPage /> },
-              { path: 'profile/notifications', element: <AmNotificationsPage /> },
-              { path: 'profile/preferences', element: <AmPreferencesPage /> },
+              { path: 'profile', element: <AccountSettingsPage /> },
+              { path: 'profile/security', element: <Navigate to={paths.clientProfile} replace /> },
+              { path: 'profile/notifications', element: <Navigate to={paths.clientProfile} replace /> },
+              { path: 'profile/preferences', element: <Navigate to={paths.clientProfile} replace /> },
               { path: 'projects', element: <ClientProjectsPage /> },
               {
                 path: 'projects/:projectId',
@@ -148,10 +149,10 @@ export const router = createBrowserRouter([
               { index: true, element: <AmHomePage /> },
               { path: 'blocked-tasks', element: <AttentionTasksPage key="blocked" kind="blocked" /> },
               { path: 'overdue-tasks', element: <AttentionTasksPage key="overdue" kind="overdue" /> },
-              { path: 'profile', element: <AmProfilePage /> },
-              { path: 'profile/security', element: <AmSecurityPage /> },
-              { path: 'profile/notifications', element: <AmNotificationsPage /> },
-              { path: 'profile/preferences', element: <AmPreferencesPage /> },
+              { path: 'profile', element: <AccountSettingsPage /> },
+              { path: 'profile/security', element: <Navigate to={paths.amProfile} replace /> },
+              { path: 'profile/notifications', element: <Navigate to={paths.amProfile} replace /> },
+              { path: 'profile/preferences', element: <Navigate to={paths.amProfile} replace /> },
               { path: 'tasks', element: <AmTasksPage /> },
               { path: 'pre-projects', element: <PreProjectsPage /> },
               { path: 'pre-projects/:id', element: <PreProjectDetailPage /> },
@@ -190,11 +191,11 @@ export const router = createBrowserRouter([
               { index: true, element: <ManagerDashboardPage /> },
               { path: 'shared-reports', element: <ManagerSharedReportsPage /> },
               { path: 'upcoming-milestones', element: <ManagerUpcomingMilestonesPage /> },
-              { path: 'profile', element: <AmProfilePage /> },
-              { path: 'profile/security', element: <AmSecurityPage /> },
-              { path: 'profile/notifications', element: <AmNotificationsPage /> },
-              { path: 'profile/preferences', element: <AmPreferencesPage /> },
-              { path: 'projects', element: <ClientProjectsPage /> },
+              { path: 'profile', element: <AccountSettingsPage /> },
+              { path: 'profile/security', element: <Navigate to={paths.managerProfile} replace /> },
+              { path: 'profile/notifications', element: <Navigate to={paths.managerProfile} replace /> },
+              { path: 'profile/preferences', element: <Navigate to={paths.managerProfile} replace /> },
+              { path: 'projects', element: <ManagerProjectsPage /> },
               // Shown when the role matrix has create_projects on (GET /me/permissions)
               {
                 element: <RequirePermission permission="create_projects" />,
@@ -202,7 +203,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'projects/:projectId',
-                element: <ClientProjectLayout />,
+                element: <ManagerProjectLayout />,
                 children: [
                   { index: true, element: <ManagerOverviewPage /> },
                   { path: 'status-reports/:reportId', element: <ClientReportPage backTo={paths.managerSharedReports} /> },
@@ -219,16 +220,16 @@ export const router = createBrowserRouter([
                   { path: 'offer', element: <ProjectOfferPage /> },
                   { path: 'change-requests', element: <Navigate to={paths.managerAllChangeRequests} replace /> },
                   { path: 'data-management-center', element: <DataCenterPage /> },
-                  { path: 'stakeholders', element: <ManagerStakeholdersPage /> },
+                  { path: 'stakeholders', element: <StakeholdersPage /> },
                 ],
               },
               // The request opens on its own, without the project's tabs (read and comment only).
               { path: 'projects/:projectId/change-requests/:requestId', element: <ManagerChangeRequestPage /> },
-              // Task pages: the PM Task Details and Create task screens.
+              // A task link opens the PM Task Details. Managers do not create tasks.
               {
                 element: <ManagerPmScope />,
                 children: [
-                  { path: 'tasks/new', element: <TaskCreatePage /> },
+                  { path: 'tasks/new', element: <Navigate to={paths.managerProjects} replace /> },
                   { path: 'tasks/:taskId', element: <TaskRedirect /> },
                 ],
               },
@@ -258,18 +259,18 @@ export const router = createBrowserRouter([
               { path: 'users', element: <AdminUsersPage /> },
               { path: 'users/:userId', element: <AdminUsersPage /> },
               { path: 'organisations', element: <AdminOrganisationsPage /> },
-              { path: 'organisations/new', element: <AdminOrganisationFormPage /> },
+              { path: 'organisations/new', element: <Navigate to={paths.adminOrganisations} replace /> },
               { path: 'organisations/:orgId', element: <AdminOrganisationFormPage /> },
               { path: 'access', element: <AdminAccessPage tab="people" /> },
               { path: 'access/roles', element: <AdminAccessPage tab="roles" /> },
               { path: 'access/people/:userId', element: <AdminPersonAccessPage /> },
               { path: 'access/people/:userId/:projectId', element: <AdminPersonAccessPage /> },
-              { path: 'pre-projects', element: <PreProjectsPage /> },
+              { path: 'pre-projects', element: <AdminPreProjectsPage /> },
               { path: 'pre-projects/:id', element: <PreProjectDetailPage /> },
-              { path: 'profile', element: <AdminSettingsPage section="profile" /> },
-              { path: 'profile/security', element: <AdminSettingsPage section="security" /> },
-              { path: 'profile/notifications', element: <AdminSettingsPage section="notifications" /> },
-              { path: 'profile/preferences', element: <AdminSettingsPage section="preferences" /> },
+              { path: 'profile', element: <AccountSettingsPage /> },
+              { path: 'profile/security', element: <Navigate to={paths.adminProfile} replace /> },
+              { path: 'profile/notifications', element: <Navigate to={paths.adminProfile} replace /> },
+              { path: 'profile/preferences', element: <Navigate to={paths.adminProfile} replace /> },
             ],
           },
         ],

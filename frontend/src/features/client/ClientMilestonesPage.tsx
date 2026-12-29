@@ -6,11 +6,9 @@ import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { RoadmapChart } from '@/features/milestones/MilestonesPage';
 import type { Milestone, Roadmap, RoadmapPhase } from '@/features/milestones/milestonesApi';
 import '@/features/milestones/milestones.css';
-import { isOpenCr } from './changeRequestsApi';
 import { longDate, shortDate } from './format';
 import { useProjectContext } from './ClientProjectLayout';
 import { MILESTONE_BADGE } from './labels';
-import { Kpi } from './ui';
 
 /** What GET /client/projects/{id}/roadmap returns: the PM's roadmap without owners, tasks, effort or notes. */
 interface ApiMilestone {
@@ -81,29 +79,17 @@ export function ClientMilestonesPage() {
   };
   const all = [...api_.phases.flatMap((p) => p.milestones), ...api_.unphased_milestones];
   const shown = all.find((m) => m.id === open);
-  const openCrs = project.changeRequests.filter((c) => isOpenCr(c.status));
-  const awaiting = project.changeRequests.filter((c) => c.status === 'waiting_for_client').length;
-  const range = r.range_start && r.range_end ? ` · ${shortDate(lang, r.range_start)}–${longDate(lang, r.range_end)}` : '';
 
   return (
     <>
+      <div className="pm-tab-head"><h2>{t('Milestones')}</h2></div>
       <section className="ms" aria-label={t('Project roadmap')}>
-        <header className="ms-head">
-          <div>
-            <h2>{t('Project roadmap')}</h2>
-            <p>{t('Project phases and delivery milestones')}{range}</p>
-          </div>
-        </header>
-        <RoadmapChart
-          r={r}
-          onOpen={setOpen}
-          openLabel="Open milestone {name}"
-          note={t('Phase bars show duration. Diamonds mark milestone due dates.')}
-        />
+        <div className="pm-tab-bar">
+          <h3>{t('Project roadmap')}</h3>
+          {r.range_start && r.range_end && <span>{shortDate(lang, r.range_start)}–{longDate(lang, r.range_end)}</span>}
+        </div>
+        <RoadmapChart r={r} onOpen={setOpen} openLabel="Open milestone {name}" />
       </section>
-      <div className="cp-mcards">
-        <Kpi label={t('Open change requests')} value={openCrs.length} hint={t('{n} waiting for your approval', { n: awaiting })} />
-      </div>
       {shown && <MilestoneInfo milestone={shown} onClose={() => setOpen(null)} />}
     </>
   );

@@ -88,7 +88,7 @@ export function QuickCreate({ projectId, statusId, onClose }: { projectId: strin
           </button>
           <label className="qc-assignee" title={assignee ? assignee.name : t('Unassigned')}>
             {assignee ? (
-              <Avatar user={{ id: assignee.user_id, name: assignee.name, email: assignee.email }} round />
+              <Avatar user={{ id: assignee.user_id, name: assignee.name }} round />
             ) : (
               <span className="avatar round unassigned" aria-hidden="true">
                 ?

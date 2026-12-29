@@ -7,8 +7,8 @@
 Rolling back removes the reports clients made: the earlier code would show them, drafts included,
 to the whole team.
 
-Revision ID: 0053
-Revises: 0052
+Revision ID: 0050
+Revises: 0049
 Create Date: 2026-12-24
 """
 
@@ -18,8 +18,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0053"
-down_revision: str | None = "0052"
+revision: str = "0050"
+down_revision: str | None = "0049"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

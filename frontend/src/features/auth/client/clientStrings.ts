@@ -22,9 +22,6 @@ interface ClientStrings {
   unavailableBody: string;
   useInvitedAccount: string;
   requestNew: string;
-  // sign in
-  forgot: string;
-  signInUnavailable: string;
 }
 
 const en: ClientStrings = {
@@ -42,8 +39,6 @@ const en: ClientStrings = {
   unavailableBody: 'This invitation has expired or access is no longer available.',
   useInvitedAccount: 'Use the invited account',
   requestNew: 'To get a new invitation, contact the person who invited you.',
-  forgot: 'Forgot password?',
-  signInUnavailable: 'Sign-in is unavailable right now. Try again in a moment.',
 };
 
 const de: ClientStrings = {
@@ -62,8 +57,6 @@ const de: ClientStrings = {
   unavailableBody: 'Diese Einladung ist abgelaufen oder der Zugriff ist nicht mehr verfügbar.',
   useInvitedAccount: 'Eingeladenes Konto verwenden',
   requestNew: 'Für eine neue Einladung wenden Sie sich an die einladende Person.',
-  forgot: 'Passwort vergessen?',
-  signInUnavailable: 'Die Anmeldung ist derzeit nicht verfügbar. Versuchen Sie es gleich noch einmal.',
 };
 
 export const CLIENT_STRINGS: Record<Lang, ClientStrings> = { en, de };

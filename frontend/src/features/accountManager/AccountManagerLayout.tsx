@@ -5,7 +5,6 @@ import { Outlet } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { UserBadge } from '@/features/client/UserBadge';
 import { Notifications } from '@/features/client/Notifications';
-import { AM_TABS, DashboardTabs } from '@/features/dashboard/DashboardTabs';
 import './am.css';
 import '@/features/client/clientPortal.css';
 import '@/features/client/slateRounded.css';
@@ -33,11 +32,10 @@ export function Toast({ children }: { children: ReactNode }) {
   );
 }
 
-/** Account Manager shell (design.html): sidebar (Dashboard, Pre-Projects; Projects, Project Health and Change Requests are Dashboard tabs), top bar with bell and profile. */
+/** Account Manager shell (design.html): sidebar, top bar with bell and profile. */
 export function AccountManagerLayout() {
   const { user } = useAuth();
   if (!user) return null;
-  // Everything but Pre-Projects and the account pages is reached from the Dashboard tabs.
 
   return (
     <div className="am am-slate am-client role-sidebar-shell">
@@ -56,7 +54,6 @@ export function AccountManagerLayout() {
             </header>
             <main className="content">
               <div className="fit">
-                <DashboardTabs tabs={AM_TABS} />
                 <Outlet />
               </div>
             </main>

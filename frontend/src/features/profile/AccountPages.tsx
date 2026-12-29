@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { useClientPortal } from '@/features/client/clientPortalApi';
 import { describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState } from '@/shared/ui/States';
@@ -8,7 +9,9 @@ import { SETTING_COPY, useMyProfile, useNotificationSettings, useSetNotification
 import { SecuritySection } from './SecuritySection';
 import './account.css';
 
-/** Account settings of Project Managers and Developers: every section on one page. */
+const ROLE: Record<string, string> = { admin: 'Administrator', developer: 'Developer', pm: 'Project Manager', manager: 'Manager', account_manager: 'Account Manager', client: 'Client' };
+
+/** Account settings of every role: every section on one page. */
 export function AccountSettingsPage() {
   const { t } = usePrefs();
   return (
@@ -44,6 +47,11 @@ function Card({ title, sub, children }: { title: string; sub: string; children: 
   );
 }
 
+/** The client's own organisation. A component of its own: staff have no client portal to read it from. */
+function OrganisationName() {
+  return <>{useClientPortal().data?.organisation || '–'}</>;
+}
+
 function ProfileSection() {
   const { user } = useAuth();
   const { t } = usePrefs();
@@ -55,8 +63,9 @@ function ProfileSection() {
   if (!user) return null;
 
   const phone = profile.data?.phone ?? '';
-  const initials = user.name.split(' ').map((p) => p.charAt(0)).join('').slice(0, 2).toUpperCase();
-  const role = t(user.role === 'developer' ? 'Developer' : 'Project Manager');
+  const words = user.name.split(' ').filter(Boolean);
+  const initials = (words.length > 1 ? words[0][0] + words[1][0] : user.name.slice(0, 2)).toUpperCase();
+  const role = t(ROLE[user.role] ?? user.role);
 
   const save = (ev: FormEvent) => {
     ev.preventDefault();
@@ -75,7 +84,7 @@ function ProfileSection() {
         <span className="acct-avatar" aria-hidden="true">{initials}</span>
         <div>
           <h2>{user.name}</h2>
-          <p>{role} · Borek Solutions</p>
+          <p>{role} · {user.role === 'client' ? <OrganisationName /> : 'Borek Solutions'}</p>
         </div>
       </header>
         {profile.isError ? (
@@ -106,8 +115,8 @@ function ProfileSection() {
               </div>
             )}
             <div className="acct-row">
-              <span className="acct-label">{t('Workspace')}</span>
-              <span className="acct-value">Borek Solutions</span>
+              <span className="acct-label">{t(user.role === 'client' ? 'Organisation' : 'Workspace')}</span>
+              <span className="acct-value">{user.role === 'client' ? <OrganisationName /> : 'Borek Solutions'}</span>
               <span className="acct-note">{t('Read only')}</span>
             </div>
           </div>

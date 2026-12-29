@@ -1,129 +1,105 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
+import { ListPager, usePaged } from '@/features/admin/AdminUi';
 import { nextMilestone } from '@/features/client/clientPortalApi';
 import { useProjectContext } from '@/features/client/ClientProjectLayout';
-import { PRIORITY_COLOR, PRIORITY_ICON, PRIORITY_LABEL, statusColor } from './amWork';
-import { overviewFigures, useTaskStats } from '@/features/projects/taskStatsApi';
+import { longDate } from '@/features/client/format';
+import type { ClientProject } from '@/features/client/types';
+import { Progress } from '@/features/projects/ProjectOverviewPage';
+import { useTaskStats, type TaskStats } from '@/features/projects/taskStatsApi';
+import { EMPTY_VIEW, inWorkView, WorkTiles, workViews, type WorkView } from '@/features/projects/WorkTiles';
+import { Due } from '@/features/tasks/MyWorkPage';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
-import { dateText } from './amUi';
-import '@/features/projects/projects.css';
+import { PRIORITY_LABEL } from './amWork';
 
-const BAR_AREA = 184;
+const ROWS = 6;
 
-/** Project overview, laid out like the PM Overview: metrics, next milestone and blockers, tasks by status and priority. */
+/** Project overview, laid out like the PM's (projects/ProjectOverviewPage): figures, the open tasks, details and progress. */
 export function AmOverviewPage() {
-  const { project, today } = useProjectContext();
-  const { t, lang } = usePrefs();
-  const [showDone, setShowDone] = useState(false);
-  const next = nextMilestone(project, today);
-
+  const { project } = useProjectContext();
   // FE-60: counts come from the server (GET task-stats): blocked = the blocked status category, no 200-task limit.
-  const statsQuery = useTaskStats(project.id);
-  if (statsQuery.isError) return <ErrorState title="We couldn’t load the task figures" onRetry={() => void statsQuery.refetch()} />;
-  if (!statsQuery.data) return <LoadingState />;
-  const stats = { ...overviewFigures(statsQuery.data), maxPriority: Math.max(5, ...statsQuery.data.by_priority.map((p) => p.count)) };
+  const { data: stats, isError, refetch } = useTaskStats(project.id);
+  if (isError) return <ErrorState title="We couldn’t load the task figures" onRetry={() => void refetch()} />;
+  if (!stats) return <LoadingState />;
+  // Another project starts again on its open tasks.
+  return <Overview key={project.id} project={project} stats={stats} />;
+}
 
-  const metrics = [
-    { label: t('Open tasks'), value: stats.open, note: t('{n} due this week', { n: stats.due }) },
-    { label: t('Overall progress'), value: stats.overall === null ? '–' : `${stats.overall}%`, note: stats.overall === null ? t('No progress to show yet') : t('{done} of {total} tasks complete', { done: stats.done, total: stats.total }) },
-    { label: t('Completed'), value: stats.done, note: t('Completed tasks') },
-    { label: t('Team members'), value: statsQuery.data.team_members, note: t('Assigned to this project') },
-  ];
-  const axisMax = Math.ceil(stats.maxPriority / 5) * 5;
-  const ticks = [axisMax, (axisMax * 2) / 3, axisMax / 3, 0].map(Math.round);
-  const visible = stats.slices.filter((s) => showDone || !s.done);
-  const activeTotal = stats.slices.filter((s) => !s.done).reduce((n, s) => n + s.count, 0);
-  const barMax = Math.max(1, ...visible.map((s) => s.count));
-
+function Overview({ project, stats }: { project: ClientProject; stats: TaskStats }) {
+  const [view, setView] = useState<WorkView>('open');
+  const list = useRef<HTMLDivElement>(null);
+  // A card shows its tasks in the list below, and brings the list into view on a small screen.
+  const show = (next: WorkView) => {
+    setView(next);
+    list.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
   return (
-    <div className="ov" style={{ marginTop: 20 }}>
-      <div className="ov-metrics">
-        {metrics.map((m, i) => (
-          <section className="ov-metric" key={m.label} aria-label={m.label}>
-            <span className={i === 2 ? 'ov-metric-label good' : 'ov-metric-label'}>{m.label}</span>
-            <strong>{m.value}</strong>
-            <span className="ov-metric-note">{m.note}</span>
-          </section>
-        ))}
-      </div>
-
-      <div className="ov-alerts">
-        <section className="ov-alert" aria-label={t('Next milestone')}>
-          <div>
-            <b>{t('Next milestone')}</b>
-            <span>{next ? `${next.name} · ${dateText(lang, next.dueDate)}` : t('Not set')}</span>
-          </div>
-          <Link to={paths.amMilestones(project.id)}>{t('View milestones')}</Link>
-        </section>
-        <section className="ov-alert" aria-label={t('Blockers')}>
-          <div>
-            {stats.blocked > 0 ? (
-              <>
-                <b className="red">{t(stats.blocked === 1 ? '{n} blocker needs attention' : '{n} blockers need attention', { n: stats.blocked })}</b>
-                <span>{t('Review linked work before confirming delivery.')}</span>
-              </>
-            ) : (
-              <>
-                <b>{t('No blockers')}</b>
-                <span>{t('Nothing is blocked right now.')}</span>
-              </>
-            )}
-          </div>
-          {stats.blocked > 0 && <Link to={paths.amPortfolioHealth}>{t('Review blocker')}</Link>}
-        </section>
-      </div>
-
-      <div className="ov-charts">
-        <section className="ov-card" aria-label={t('Tasks by status')}>
-          <h3>{t('Tasks by status')}</h3>
-          <div className="ov-sub">
-            <span>{t('{active} active tasks · {done} done', { active: activeTotal, done: stats.done })}</span>
-            <label className="ov-check">
-              <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
-              {t('Done')}
-            </label>
-          </div>
-          <div className="sbars" role="img" aria-label={t('{n} tasks by status', { n: stats.total })}>
-            {visible.map((s) => (
-              <div className="sbar" key={s.name}>
-                <span>{t(s.name)}</span>
-                <div className="sbar-track">
-                  <i style={{ width: `${(s.count / barMax) * 100}%`, background: statusColor(s.name) }} />
-                </div>
-                <b>{s.count}</b>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="ov-card" aria-label={t('Tasks by priority')}>
-          <h3>{t('Tasks by priority')}</h3>
-          <p className="ov-desc">{t('How the project’s {n} tasks are prioritized.', { n: stats.total })}</p>
-          <div className="pchart">
-            <div className="pchart-axis" style={{ height: BAR_AREA }} aria-hidden="true">
-              {ticks.map((tick) => (
-                <span key={tick}>{tick}</span>
-              ))}
-            </div>
-            <div className="pchart-cols">
-              {stats.byPriority.map((p) => (
-                <div className="pcol" key={p.key}>
-                  <div className="pcol-bar" style={{ height: BAR_AREA }}>
-                    <strong>{p.count}</strong>
-                    <i style={{ height: p.count ? (p.count / axisMax) * (BAR_AREA - 24) : 1, background: p.count ? PRIORITY_COLOR[p.key] : 'var(--line)' }} />
-                  </div>
-                  <span className="pcol-label">
-                    <img src={PRIORITY_ICON[p.key]} alt="" width={16} height={16} />
-                    {t(PRIORITY_LABEL[p.key])}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+    <div className="dov pm-desk">
+      <WorkTiles stats={stats} view={view} onView={show} />
+      <div className="dov-columns">
+        <div className="dov-main">
+          <div ref={list}><OpenTasks project={project} stats={stats} view={view} onView={setView} /></div>
+          <Details project={project} today={stats.today} teamMembers={stats.team_members} milestones={paths.amMilestones(project.id)} />
+        </div>
+        <Progress stats={stats} />
       </div>
     </div>
+  );
+}
+
+/** Read only: Account Managers have no task page, so the rows do not open anything. */
+function OpenTasks({ project, stats, view, onView }: { project: ClientProject; stats: TaskStats; view: WorkView; onView: (view: WorkView) => void }) {
+  const { t } = usePrefs();
+  const tasks = (project.workItems ?? [])
+    .filter((task) => !task.done && inWorkView(view, task.category, task.dueDate, stats.today))
+    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
+  const paged = usePaged(tasks, ROWS);
+  const { setPage } = paged;
+  useEffect(() => setPage(1), [view, setPage]);
+
+  return (
+    <section className="workdesk-list" aria-labelledby="am-project-tasks">
+      <div className="workdesk-controls">
+        <h3 id="am-project-tasks">{t('Tasks')}</h3>
+        <FilterSelect label="Filter tasks" options={workViews(stats)} value={view} onChange={onView} />
+      </div>
+      {!tasks.length && <p className="pm-desk-note">{t(EMPTY_VIEW[view])}</p>}
+      {paged.shown.map((task) => (
+        <article className="workdesk-card" key={task.id}>
+          <div className="workdesk-task-info">
+            <span className="workdesk-task"><strong>{task.title}</strong></span>
+            <div className="workdesk-task-meta"><span className="workdesk-key">{task.ref}</span><span>{task.assignee ?? t('Unassigned')}</span></div>
+          </div>
+          <span className={`workdesk-status is-${task.category}`}><i aria-hidden="true" />{t(task.status)}</span>
+          <span className={`workdesk-priority is-${task.priority}`}>{t(PRIORITY_LABEL[task.priority])}</span>
+          <Due task={{ due_date: task.dueDate, status: { category: task.category ?? '' } }} />
+        </article>
+      ))}
+      {paged.pages > 1 && <ListPager paged={paged} label="Showing {from}–{to} of {total} tasks" />}
+    </section>
+  );
+}
+
+/** Also on the Manager's project overview; `milestones` is the role's milestones page. */
+export function Details({ project, today, teamMembers, milestones }: { project: ClientProject; today: string; teamMembers: number; milestones: string }) {
+  const { t, lang } = usePrefs();
+  const next = nextMilestone(project, today);
+  return (
+    <section className="dov-card" aria-labelledby="am-project-details">
+      <div className="dov-card-head">
+        <h2 id="am-project-details">{t('Project details')}</h2>
+        <Link className="dov-link" to={milestones}>{t('View milestones')}</Link>
+      </div>
+      <dl className="dov-details">
+        <div><dt>{t('Next milestone')}</dt><dd>{next ? next.name : t('Not set')}{next && <small>{longDate(lang, next.dueDate)}</small>}</dd></div>
+        <div><dt>{t('Target end date')}</dt><dd>{project.dueDate ? longDate(lang, project.dueDate) : t('Not set')}</dd></div>
+        {project.organisation && <div><dt>{t('Client')}</dt><dd>{project.organisation}</dd></div>}
+        <div><dt>{t('Project Manager')}</dt><dd>{project.projectManager ?? t('Not assigned')}</dd></div>
+        <div><dt>{t('Team members')}</dt><dd>{teamMembers}</dd></div>
+      </dl>
+    </section>
   );
 }

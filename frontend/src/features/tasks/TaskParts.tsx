@@ -58,7 +58,7 @@ const initials = (name: string) =>
     .map((w) => w[0].toUpperCase())
     .join('');
 
-export function Avatar({ user, round }: { user: UserBrief; round?: boolean }) {
+export function Avatar({ user, round }: { user: Pick<UserBrief, 'id' | 'name'>; round?: boolean }) {
   return (
     <span className={round ? 'avatar round' : 'avatar'} style={avatarStyle(user.id)} aria-hidden="true">
       {initials(user.name)}

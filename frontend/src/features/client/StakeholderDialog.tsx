@@ -75,7 +75,7 @@ export function StakeholderDialog({ projectId, person, onClose }: { projectId: s
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="ad-actions">
         <button type="button" className="ad-btn ad-btn--ghost" onClick={onClose} disabled={save.isPending}>{t('Cancel')}</button>
-        <button type="submit" className="ad-btn" disabled={save.isPending}>{save.isPending ? t('Saving…') : t('Save changes')}</button>
+        <button type="submit" className="ad-btn" disabled={save.isPending}>{t(save.isPending ? 'Saving…' : person ? 'Save changes' : 'Add stakeholder')}</button>
       </div>
     </Dialog>
   );

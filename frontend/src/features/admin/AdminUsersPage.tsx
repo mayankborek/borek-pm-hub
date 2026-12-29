@@ -20,14 +20,13 @@ import {
 } from './adminApi';
 import { useOrganisations } from './organisationsApi';
 import { useAuthConfig } from '@/features/auth/authConfig';
-import { ConfirmModal, EMAIL_RE, Field, MicrosoftAccountModal, Modal, ShareLinkModal, initials } from './AdminUi';
-import '@/features/dashboard/dashboardTabs.css';
+import { ConfirmModal, EMAIL_RE, Field, MicrosoftAccountModal, ListPager, Modal, ShareLinkModal, initials, usePaged } from './AdminUi';
 import '@/features/tasks/myWork.css';
 import '@/features/dashboard/pmList.css';
 import './adminList.css';
 
-/** Segmented role filter: label, backend role ('' = everyone). */
-const ROLE_SEG: [string, string][] = [
+/** Role filter: label, backend role ('' = everyone). */
+const ROLE_OPTIONS: [string, string][] = [
   ['All users', ''],
   ['Developer', 'developer'],
   ['Project Manager', 'pm'],
@@ -47,21 +46,6 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export const organisationOf = (u: AdminUser) => u.organisation?.name ?? (u.role === 'client' ? 'Client organisation' : 'Borek Solutions');
 
-export function UsersTabs({ active }: { active: 'employees' | 'organisations' }) {
-  const { t } = usePrefs();
-  const items = [
-    { to: paths.adminUsers, label: 'Employees', on: active === 'employees' },
-    { to: paths.adminOrganisations, label: 'Client organisations', on: active === 'organisations' },
-  ];
-  return (
-    <nav className="dash-tabs" aria-label={t('Users')}>
-      {items.map((i) => (
-        <Link key={i.to} to={i.to} className={i.on ? 'on' : undefined} aria-current={i.on ? 'page' : undefined}>{t(i.label)}</Link>
-      ))}
-    </nav>
-  );
-}
-
 export function AdminUsersPage() {
   const { t } = usePrefs();
   const navigate = useNavigate();
@@ -74,19 +58,21 @@ export function AdminUsersPage() {
 
   const list = useAdminUsers('', role, status);
   const all = list.data?.items ?? [];
-  // Counts per role come from the unfiltered list, so they show only when that list is complete (one page holds 100).
-  const everyone = useAdminUsers('', '', status).data;
-  const countable = everyone && everyone.total <= everyone.items.length ? everyone.items : undefined;
+  // Counts per role come from the list without the role filter.
+  const countable = useAdminUsers('', '', status).data?.items;
   const users = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return all;
     return all.filter((u) => [u.name, u.email, organisationOf(u)].some((v) => v.toLowerCase().includes(needle)));
   }, [all, q]);
+  const paged = usePaged(users);
+  const { shown, setPage } = paged;
   const filtered = q.trim() !== '' || role !== '' || status !== 'active';
   const clearFilters = () => {
     setQ('');
     setRole('');
     setStatus('active');
+    setPage(1);
   };
   const selected = userId ? all.find((u) => u.id === userId) : undefined;
 
@@ -99,18 +85,9 @@ export function AdminUsersPage() {
           <button type="button" className="bf-btn primary" onClick={() => setAdding('employee')}>{t('Add member')}</button>
         </div>
       </div>
-      <UsersTabs active="employees" />
 
       <section className="workdesk-list" aria-label={t('User directory')}>
         <div className="workdesk-controls">
-          <div className="workdesk-views" role="group" aria-label={t('Role')}>
-            {ROLE_SEG.map(([label, value]) => (
-              <button key={label} type="button" aria-pressed={role === value} onClick={() => setRole(value)}>
-                {t(label)}
-                {countable && <span>{value ? countable.filter((u) => u.role === value).length : countable.length}</span>}
-              </button>
-            ))}
-          </div>
           <div className="pm-list-tools">
             <label className="workdesk-search">
               <Icon name="search" />
@@ -119,10 +96,17 @@ export function AdminUsersPage() {
                 placeholder={t('Search name, email or organisation')}
                 aria-label={t('Search name, email or organisation')}
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => { setQ(e.target.value); setPage(1); }}
               />
             </label>
-            <select value={status} aria-label={t('Filter by status')} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
+            <select value={role} aria-label={t('Role')} onChange={(e) => { setRole(e.target.value); setPage(1); }}>
+              {ROLE_OPTIONS.map(([label, value]) => (
+                <option key={value} value={value}>
+                  {t(label)}{countable && ` (${value ? countable.filter((u) => u.role === value).length : countable.length})`}
+                </option>
+              ))}
+            </select>
+            <select value={status} aria-label={t('Filter by status')} onChange={(e) => { setStatus(e.target.value as StatusFilter); setPage(1); }}>
               {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
             </select>
           </div>
@@ -154,7 +138,7 @@ export function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {users.map((u) => (
+                {shown.map((u) => (
                   <tr key={u.id} className={u.is_active ? undefined : 'is-off'}>
                     <th scope="row">
                       <div className="bf-person">
@@ -176,6 +160,7 @@ export function AdminUsersPage() {
             </table>
           </div>
         )}
+        <ListPager paged={paged} label="Showing {from}–{to} of {total} users" />
       </section>
 
       {adding === 'employee' && <NewEmployeeModal onClose={() => setAdding(null)} onCreated={(c) => { setAdding(null); setLink(c); }} />}

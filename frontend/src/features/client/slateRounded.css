@@ -5,14 +5,14 @@
 
 /* panels, cards, dialogs, menus */
 .am.am-slate :is(.card,.cx-card,.cx-stat,.cx-latest,.cx-pcard,.cx-lcard,.cx-pr,.cx-pp,.cx-kpi,.cx-nm,.cx-lu,.cx-ra,
-  .cp-card,.cp-contact,.spanel,.state,.table-wrap,.td-card,.td-attach,.amr,.mg-person,.kcard,
+  .cp-card,.cp-contact,.spanel,.state,.table-wrap,.td-card,.td-attach,.amr,.kcard,
   .cp-dialog,.pf-dialog,.ad-dialog,.cx-switch,.pswitch nav){border-radius:var(--r-panel)}
 .am.am-slate .cx-ra > .cx-box{border-radius:var(--r-ctl)}
 .am.am-slate .cx-switch{overflow:hidden}
 
 /* buttons, fields, chips, tags, badges */
 .am.am-slate :is(.btn,.btn.primary,.btn.blue,.cx-btn,.cx-btn.cx-dl,.cp-pbtn,.cp-dbtn,.cp-select-btn,.cp-pfield-input,
-  .pf-btn,.cx-chip,.cx-tag,.cx-badge,.cx-status,.cx-st,.cx-rchip,.cx-search,.cx-d,.cx-box,.cx-picon,.cx-ib,
+  .pf-btn,.cx-tag,.cx-badge,.cx-status,.cx-st,.cx-rchip,.cx-search,.cx-d,.cx-box,.cx-picon,.cx-ib,
   .pill,.pill.overdue,.badge,.input,.field,.setrow,.toast,.filter-count,.outline-btn,.form-alert,.amr-axis em,
   .task-group-action button,.nav a,.user,.rename input,.screator input,.kpick-btn){border-radius:var(--r-ctl)}
 .am.am-slate .cp .cx-btn,.am.am-slate .cp .cx-btn.cx-dl{border-radius:var(--r-ctl)}
@@ -22,7 +22,7 @@
 
 /* progress and segmented bars */
 .am.am-slate :is(.cx-bar,.cx-bar i,.cx-pcard .cx-bar,.bar,.bar>i,.pcard .bar,.pcard .bar>i,.cr .bar,
-  .progress-track,.progress-fill,.mg-share,.mg-share i,.mg-bar){border-radius:var(--r-pill)}
+  .progress-track,.progress-fill){border-radius:var(--r-pill)}
 .am.am-slate .cx-segs i{border-radius:4px}
 .am.am-slate .cp-lg span::before{border-radius:2px}
 
@@ -31,12 +31,6 @@
   .amr-dot i,.amr-circ,.cp-contact-initials){border-radius:50%}
 
 /* Manager dark-theme switch, same as the admin console (.bf-sw): 34x20 track, white knob slides right, green on / indigo on in dark. */
-.am.am-slate .switch.switch-admin{width:34px;height:20px;border-radius:10px;background:#E1E3EA}
-.am.am-slate .switch.switch-admin::after{display:block;top:3px;left:3px;width:14px;height:14px;box-shadow:none;transition:left .15s}
-.am.am-slate .switch.switch-admin[aria-checked=true]{background:#17735C}
-.am.am-slate .switch.switch-admin[aria-checked=true]::after{display:block;left:17px}
-:root[data-theme=dark] .am.am-slate .switch.switch-admin{background:#526179}
-:root[data-theme=dark] .am.am-slate .switch.switch-admin[aria-checked=true]{background:#4A4FB5}
 
 /* Client sidebar and top bar, sized as in borek-flow-portal (1).html */
 .am.am-client .sidebar{background:#0D1240;border-right:0;padding:24px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}

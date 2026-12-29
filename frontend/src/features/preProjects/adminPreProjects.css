@@ -1,0 +1,24 @@
+/* Admin Pre-Projects: the tabs, the dropdown values under Settings, and the page edges of the details page. */
+.pm-pre-list.admin-list .dash-tabs { margin-bottom: 18px; }
+.pm-pre-list.admin-list table { min-width: 980px; }
+.pm-pre-list.admin-list tbody th { width: 24%; }
+.pre-settings-note { margin-bottom: 16px; color: var(--bf-muted); font-size: 13px; line-height: 20px; }
+.pre-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 18px; align-items: start; }
+.pre-values header { padding: 16px 20px 14px; }
+.pre-values h2 { font-size: 15px; line-height: 20px; }
+.pre-values header p { margin-top: 3px; color: var(--bf-muted); font-size: 12px; line-height: 18px; }
+.pre-values ul { list-style: none; }
+.pre-values li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 20px; border-top: 1px solid var(--bf-line); font-size: 13px; }
+.pre-values li span { min-width: 0; overflow-wrap: anywhere; }
+.pre-values li.is-off span { color: var(--bf-muted); }
+.pre-values li small { margin-left: 8px; padding: 2px 7px; border-radius: 5px; background: var(--bf-bg); font-size: 11px; }
+.bf-app .pre-values .bf-link { color: var(--dv-link); }
+.bf-app .pre-values .bf-link:disabled { color: var(--bf-muted); opacity: .6; cursor: default; }
+.pre-values form { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px 16px; border-top: 1px solid var(--bf-line); }
+.pre-values form .bf-input { flex: 1; width: 0; min-width: 0; border-radius: 8px; }
+.pre-values form .bf-btn { border-radius: 8px; }
+.pre-values form p { flex-basis: 100%; color: var(--bf-red); font-size: 12px; }
+
+.bf-app section.pp.pm-pre { padding: 32px; }
+.bf-app .pm-pre .pp-back { color: var(--dv-link); }
+@media (max-width: 800px) { .bf-app section.pp.pm-pre { padding: 20px 16px; } }

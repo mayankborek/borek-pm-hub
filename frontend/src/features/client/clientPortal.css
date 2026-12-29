@@ -20,7 +20,6 @@
 :root[data-theme=dark] .cp-pbtn.cp-primary:hover,:root[data-theme=dark] .ad-btn:not(.ad-btn--ghost):hover{background:#5a60c8}
 :root[data-theme=dark] .cp-toggle[aria-checked=true]{background:#4a4fb5}
 :root[data-theme=dark] .cp-toggle:not([aria-checked=true]){background:#526179}
-:root[data-theme=dark] .cp-notif{box-shadow:0 8px 24px rgba(0,0,0,.5)}
 :root[data-theme=dark] .ad-overlay{background:rgba(0,0,0,.6)}
 :where(.cp) *{box-sizing:border-box;margin:0;padding:0}
 :where(.cp) a{color:var(--blue);text-decoration:none;cursor:pointer}
@@ -29,9 +28,7 @@
 :where(.cp) :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 
 /* The page chrome (sidebar, top bar) is the shared staff shell in global.css; .cp only scopes the page content. */
-.cp-bell{width:20px;height:20px;display:grid;place-items:center}
 .cp-avatar{width:32px;height:32px;border-radius:0%;background:var(--bg);display:grid;place-items:center;font-size:var(--fs-12);font-weight:600}
-.topbar-actions .cp-tools{position:relative;display:flex;align-items:center}
 
 .cp-crumb{font-size:var(--fs-12);color:var(--slate);margin-top:24px}
 .cp-crumb a{color:var(--slate)}
@@ -164,46 +161,7 @@ h3.cp-sec{font-size:var(--fs-18);font-weight:600;margin-top:32px}
 /* ───── From borek-flow-auth (1)/portal.css: contacts, notifications, profile, dialogs ───── */
 .cp{--muted:var(--slate);--line-soft:var(--bg);--link:var(--blue);--field-border:#7D879C;--navy-hover:#1b2260;--white:#fff}
 
-
-/* Notifications popover (notifications-panel.html), all viewports */
-.cp-notif{position:absolute;top:calc(100% + 8px);right:0;z-index:10;width:400px;max-width:calc(100vw - 32px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 8px 24px rgba(13,18,64,.12);overflow:hidden}
-.cp-notif-title{padding:21px 20px 0;font-size:17px;font-weight:600;line-height:24px}
-.cp-notif-sub{display:flex;justify-content:space-between;align-items:center;height:50px;margin-top:3px;padding:3px 20px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:16px;color:var(--muted)}
-.cp-notif-sub button{background:none;border:0;padding:0;font:inherit;font-weight:500;color:var(--blue);cursor:pointer}
-.cp-notif-sub button:hover{text-decoration:underline}
-.cp-notif-list{display:block;max-height:420px;margin:0;padding:0;list-style:none;overflow:auto}
-.cp-notif-list li{border-bottom:1px solid var(--line)}
-.cp-notif-list li:last-child{border-bottom:0}
-.cp-notif-item{display:flex;gap:12px;min-height:78px;padding:18px 20px 16px;color:var(--navy)}
-:where(.cp) a.cp-notif-item:hover{text-decoration:none;background:var(--bg)}
-.cp-notif-avatar{display:grid;place-items:center;flex:none;width:34px;height:34px;margin-top:1px;border-radius:50%;background:var(--bg);color:var(--blue);font-size:10.5px;font-weight:600}
-.cp-notif-text{flex:1;min-width:0}
-.cp-notif-headline{display:block;font-size:13px;font-weight:500;line-height:20px}
-.cp-notif-meta{display:block;margin-top:5px;font-size:11px;font-weight:400;line-height:16px;color:var(--muted)}
-.cp-notif-dot{display:none;flex:none;width:6px;height:6px;margin-top:1px;border-radius:50%;background:var(--blue)}
-.cp-notif-item.cp-unread .cp-notif-dot{display:block}
-.cp-notif > p.cp-notif-sub{height:auto;margin:0;padding:16px 20px;border-bottom:0}
-
 /* Project contacts */
-.cp-section-title{margin-top:40px;font-size:var(--fs-26);font-weight:600;line-height:24px}
-.cp-section-sub{margin-top:22px;color:var(--muted);font-size:var(--fs-17);line-height:21px}
-.cp-contact{margin-top:14px;display:grid;grid-template-columns:minmax(220px,1fr) 1.9fr;align-items:stretch;padding:14px 24px;border:1px solid var(--line);background:var(--surface)}
-.cp-contact-person{display:flex;align-items:center;gap:16px;padding-right:20px;border-right:1px solid var(--line)}
-.cp-contact-initials{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;background:var(--surface-2);font-size:var(--fs-12);font-weight:600}
-.cp-contact-name{font-size:var(--fs-17);font-weight:500;line-height:22px}
-.cp-contact-role{margin-top:2px;color:var(--muted);font-size:var(--fs-14);line-height:18px}
-.cp-contact-details{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 0 0 24px}
-.cp-contact-label{color:var(--muted);font-size:var(--fs-11);font-weight:500;letter-spacing:.04em;text-transform:uppercase}
-.cp-contact-email{display:inline-block;margin-top:4px;font-size:var(--fs-15)}
-.cp-contact-tel{margin-top:2px;color:var(--muted);font-size:var(--fs-13)}
-.cp-contact-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;background:#4a4fb5;color:#fff;font-size:var(--fs-14);font-weight:600;white-space:nowrap;transition:background .15s ease}
-:where(.cp) a.cp-contact-btn{color:#fff}
-.cp-contact-btn:hover{background:#5a60c8;text-decoration:none}
-@media (max-width:860px){
-  .cp-contact{grid-template-columns:1fr;gap:12px;padding:16px}
-  .cp-contact-person{padding:0 0 12px;border-right:0;border-bottom:1px solid var(--line)}
-  .cp-contact-details{flex-direction:column;align-items:flex-start;padding:0}
-}
 
 /* Profile */
 .cp-profile{width:100%;max-width:1040px;margin:0;padding:0 0 32px}
@@ -265,7 +223,6 @@ h3.cp-sec{font-size:var(--fs-18);font-weight:600;margin-top:32px}
 }
 
 /* ───── Component sheet (component-client.png): milestone cards and shared-information states ───── */
-.cp-mcards{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}
 .cp-mcard{background:var(--surface);border:1px solid var(--line);padding:12px 12px 14px}
 .cp-mcard h4{font-size:var(--fs-14);font-weight:600;line-height:17px}
 .cp-mcard .cp-badge{margin-top:10px}

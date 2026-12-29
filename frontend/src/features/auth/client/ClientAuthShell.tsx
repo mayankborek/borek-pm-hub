@@ -1,40 +1,29 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { AuthHero } from '../AuthHero';
-import { LangSwitch } from '../LangSwitch';
-import { writeCookie } from '@/shared/prefs/cookies';
 import { LOGIN_STRINGS } from '../loginStrings';
 import { CLIENT_STRINGS, initialLang, type Lang } from './clientStrings';
 import '../login.css';
 import './clientAuth.css';
 
 export function useClientLang() {
-  const [lang, setLang] = useState<Lang>(initialLang);
-  const changeLang = (l: Lang) => {
-    setLang(l);
-    writeCookie('lang', l);
-    document.documentElement.lang = l;
-  };
-  return { lang, changeLang, t: CLIENT_STRINGS[lang], login: LOGIN_STRINGS[lang] };
+  const [lang] = useState<Lang>(initialLang);
+  return { lang, t: CLIENT_STRINGS[lang] };
 }
 
 interface ShellProps {
   lang: Lang;
-  busy?: boolean;
-  help?: string;
   /** The dark invitation layout (01-invitation.html). */
   invite?: boolean;
   /** Replaces the sentence under the hero title. */
   heroText?: string;
-  /** Shows the EN / DE switch. */
-  onLangChange?: (l: Lang) => void;
   children: ReactNode;
 }
 
 /** Brand panel plus content panel shared by every screen of the invite-based client flow. */
-export function ClientAuthShell({ lang, busy, help, invite, heroText, onLangChange, children }: ShellProps) {
+export function ClientAuthShell({ lang, invite, heroText, children }: ShellProps) {
   const t = LOGIN_STRINGS[lang];
 
-  // Like the staff login, these screens ignore the selected theme (the invitation is dark, the rest light); restore it on leave.
+  // Like the login page, these screens ignore the selected theme (the invitation is dark, the rest light); restore it on leave.
   useLayoutEffect(() => {
     const root = document.documentElement;
     const previous = root.dataset.theme;
@@ -50,11 +39,9 @@ export function ClientAuthShell({ lang, busy, help, invite, heroText, onLangChan
         <AuthHero title={t.heroTitle} text={heroText ?? t.heroText} />
 
         <main className="panel">
-          {onLangChange && <LangSwitch lang={lang} onChange={onLangChange} />}
-          <div className="form-wrap" aria-busy={busy}>
+          <div className="form-wrap">
             {children}
           </div>
-          {help && <p className="help">{help}</p>}
         </main>
       </div>
     </div>

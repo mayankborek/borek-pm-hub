@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useRef, useState } from 'react';
 import { paths } from '@/app/routes';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { nextMilestone } from '@/features/client/clientPortalApi';
-import { useProjectContext } from '@/features/client/ClientProjectLayout';
-import { dayMonth } from '@/features/client/format';
+import { Details } from '@/features/accountManager/AmOverviewPage';
 import { PRIORITY_COLOR, PRIORITY_LABEL, statusColor } from '@/features/accountManager/amWork';
+import { useProjectContext } from '@/features/client/ClientProjectLayout';
+import type { ClientProject } from '@/features/client/types';
+import { Progress, TeamWork } from '@/features/projects/ProjectOverviewPage';
 import { useProject, useUpdateProject } from '@/features/projects/projectsApi';
-import { overviewFigures, useTaskStats } from '@/features/projects/taskStatsApi';
-import { ErrorState, LoadingState } from '@/shared/ui/States';
+import { overviewFigures, useTaskStats, type TaskStats } from '@/features/projects/taskStatsApi';
 import type { ProjectStatus } from '@/features/projects/types';
+import { WorkTiles, type WorkView } from '@/features/projects/WorkTiles';
+import { ErrorState, LoadingState } from '@/shared/ui/States';
+import '@/shared/ui/filterSelect.css';
 import './managerOverview.css';
 
-const PLOT = 205;
+/** Height of the priority chart's plot, in px. */
+const PLOT = 150;
 
 /** Lifecycle steps shown in the status tracker; a cancelled project reaches none of them. */
 const STEPS: { status: ProjectStatus; label: string }[] = [
@@ -30,133 +33,127 @@ const KEY_ICON: Record<string, string> = {
   lowest: 'm3 2 4 4 4-4M3 7l4 4 4-4',
 };
 
-/** Manager project overview, laid out like project-overview.html. */
+/** A Manager's project overview, laid out like the PM's (projects/ProjectOverviewPage), with the project status and the two task charts. */
 export function ManagerOverviewPage() {
-  const { project, today } = useProjectContext();
-  const { t, lang } = usePrefs();
-  const [showDone, setShowDone] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const { data: detail } = useProject(project.id);
-  const update = useUpdateProject(project.id);
-  const next = nextMilestone(project, today);
-
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false);
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [menu]);
-
+  const { project } = useProjectContext();
   // FE-57: the Manager's portal data carries no tasks, so the counts come from the server (GET task-stats).
-  const statsQuery = useTaskStats(project.id);
-  if (statsQuery.isError) return <ErrorState title="We couldn’t load the task figures" onRetry={() => void statsQuery.refetch()} />;
-  if (!statsQuery.data) return <LoadingState />;
-  const stats = overviewFigures(statsQuery.data);
-  const teamSize = statsQuery.data.team_members;
+  const { data: stats, isError, refetch } = useTaskStats(project.id);
+  if (isError) return <ErrorState title="We couldn’t load the task figures" onRetry={() => void refetch()} />;
+  if (!stats) return <LoadingState />;
+  // Another project starts again on its open tasks.
+  return <Overview key={project.id} project={project} stats={stats} />;
+}
 
-  const visible = stats.slices.filter((s) => showDone || !s.done);
-  const activeTotal = stats.slices.filter((s) => !s.done).reduce((n, s) => n + s.count, 0);
-  const barMax = Math.max(1, ...visible.map((s) => s.count));
-  const axisMax = Math.max(15, Math.ceil(Math.max(0, ...stats.byPriority.map((p) => p.count)) / 5) * 5);
-  const ticks = [axisMax, (axisMax * 2) / 3, axisMax / 3, 0].map(Math.round);
-  const current = STEPS.findIndex((s) => s.status === detail?.status);
-
-  const choose = (status: ProjectStatus) => {
-    setMenu(false);
-    if (detail && status !== detail.status) update.mutate({ input: { status }, version: detail.version });
+function Overview({ project, stats }: { project: ClientProject; stats: TaskStats }) {
+  const [view, setView] = useState<WorkView>('open');
+  const list = useRef<HTMLDivElement>(null);
+  // A card shows its tasks in the list below, and brings the list into view on a small screen.
+  const show = (next: WorkView) => {
+    setView(next);
+    list.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
-
   return (
-    <div className="mo">
-      <section className="mo-stats">
-        <article className="mo-card mo-stat"><p>{t('Open tasks')}</p><strong>{stats.open}</strong><p>{t('{n} due this week', { n: stats.due })}</p></article>
-        <article className="mo-card mo-stat"><p>{t('Overall progress')}</p><strong>{stats.overall === null ? '–' : `${stats.overall}%`}</strong><p>{stats.overall === null ? t('No progress to show yet') : t('{done} of {total} tasks complete', { done: stats.done, total: stats.total })}</p></article>
-        <article className="mo-card mo-stat"><p className="mo-done">{t('Completed')}</p><strong>{stats.done}</strong><p>{t('Completed tasks')}</p></article>
-        <article className="mo-card mo-stat"><p>{t('Team members')}</p><strong>{teamSize}</strong></article>
-      </section>
-
-      <section className="mo-row">
-        <article className="mo-card mo-milestone">
-          <div>
-            <h3>{t('Next milestone')}</h3>
-            <p>{next ? `${next.name} · ${dayMonth(lang, next.dueDate)}` : t('Not set')}</p>
+    <div className="dov pm-desk mo">
+      <WorkTiles stats={stats} view={view} onView={show} />
+      <div className="dov-columns">
+        <div className="dov-main">
+          <div ref={list}><TeamWork projectId={project.id} stats={stats} view={view} onView={setView} backlog={paths.managerBacklog(project.id)} /></div>
+          <div className="mo-charts">
+            <StatusChart stats={stats} />
+            <PriorityChart stats={stats} />
           </div>
-          <Link to={paths.managerMilestones(project.id)}>{t('View milestones')}</Link>
-        </article>
-
-        <article className="mo-card mo-status">
-          <h3>{t('Project status')}</h3>
-          <div ref={menuRef}>
-            <button type="button" className="mo-change" aria-expanded={menu} disabled={!detail || update.isPending} onClick={() => setMenu((v) => !v)}>
-              {t('Change status')}
-            </button>
-            {menu && (
-              <div className="mo-menu">
-                {STEPS.map((s) => <button key={s.status} type="button" onClick={() => choose(s.status)}>{t(s.label)}</button>)}
-              </div>
-            )}
-          </div>
-          <div className="mo-steps">
-            <div className="mo-track" />
-            {current > 0 && <div className="mo-fill" style={{ width: `calc((100% - 16px) * ${current / (STEPS.length - 1)})` }} />}
-            {STEPS.map((s, i) => (
-              <div key={s.status} className={`mo-step${i === 0 ? ' first' : i === STEPS.length - 1 ? ' last' : ''}${i <= current ? ' reached' : ''}${i === current ? ' current' : ''}`}>
-                <i />{t(s.label)}
-              </div>
-            ))}
-          </div>
-        </article>
-      </section>
-
-      <section className="mo-row">
-        <article className="mo-card mo-panel" aria-label={t('Tasks by status')}>
-          <h3>{t('Tasks by status')}</h3>
-          <div className="mo-summary mo-sub">
-            <p>{t('{active} active tasks · {done} done', { active: activeTotal, done: stats.done })}</p>
-            <label><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> {t('Done')}</label>
-          </div>
-          <ul className="mo-bars">
-            {visible.map((s) => (
-              <li key={s.name}>
-                <span>{t(s.name)}</span>
-                <div><em style={{ width: `${(s.count / barMax) * 100}%`, background: statusColor(s.name) }} /></div>
-                <b>{s.count}</b>
-              </li>
-            ))}
-          </ul>
-        </article>
-
-        <article className="mo-card mo-panel" aria-label={t('Tasks by priority')}>
-          <h3>{t('Tasks by priority')}</h3>
-          <p className="mo-sub mo-lead">{t('How the project’s {n} tasks are prioritized.', { n: stats.total })}</p>
-          <div className="mo-chart">
-            <div className="mo-axis" aria-hidden="true">
-              {ticks.map((tick) => <span key={tick} style={{ bottom: (tick / axisMax) * PLOT }}>{tick}</span>)}
-            </div>
-            <div className="mo-columns">
-              {stats.byPriority.map((p) => (
-                <div className="mo-col" key={p.key}>
-                  <div className="mo-plot">
-                    <b>{p.count}</b>
-                    <em className={p.count ? undefined : 'zero'} style={{ height: p.count ? (p.count / axisMax) * PLOT : undefined, background: p.count ? PRIORITY_COLOR[p.key] : undefined }} />
-                  </div>
-                  <div className="mo-key">
-                    <svg viewBox="0 0 14 14" stroke={PRIORITY_COLOR[p.key]}><path d={KEY_ICON[p.key]} /></svg>
-                    {t(PRIORITY_LABEL[p.key])}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </article>
-      </section>
+        </div>
+        <div className="mo-side">
+          <StatusCard projectId={project.id} />
+          <Progress stats={stats} counts={false} />
+          <Details project={project} today={stats.today} teamMembers={stats.team_members} milestones={paths.managerMilestones(project.id)} />
+        </div>
+      </div>
     </div>
+  );
+}
+
+function StatusCard({ projectId }: { projectId: string }) {
+  const { t } = usePrefs();
+  const { data: detail } = useProject(projectId);
+  const update = useUpdateProject(projectId);
+  const status = detail?.status;
+  const current = STEPS.findIndex((s) => s.status === status);
+  return (
+    <section className="dov-card" aria-labelledby="mo-status">
+      <div className="dov-card-head">
+        <h2 id="mo-status">{t('Project status')}</h2>
+        <select className="filter-select" value={status ?? ''} aria-label={t('Change status')} disabled={!detail || update.isPending}
+          onChange={(e) => detail && update.mutate({ input: { status: e.target.value as ProjectStatus }, version: detail.version })}>
+          {!status && <option value="" />}
+          {status === 'cancelled' && <option value="cancelled">{t('Cancelled')}</option>}
+          {STEPS.map((s) => <option key={s.status} value={s.status}>{t(s.label)}</option>)}
+        </select>
+      </div>
+      <ol className="mo-steps">
+        {STEPS.map((s, i) => (
+          <li key={s.status} className={i < current ? 'reached' : i === current ? 'reached current' : undefined} aria-current={i === current ? 'step' : undefined}>{t(s.label)}</li>
+        ))}
+      </ol>
+      {update.isError && <p className="mo-error" role="alert">{t('That change could not be saved. Try again.')}</p>}
+    </section>
+  );
+}
+
+function StatusChart({ stats }: { stats: TaskStats }) {
+  const { t } = usePrefs();
+  // Finished tasks pile up over time and would flatten the other bars, so they start hidden.
+  const [showDone, setShowDone] = useState(false);
+  const { slices } = overviewFigures(stats);
+  const visible = slices.filter((s) => showDone || !s.done);
+  const max = Math.max(1, ...visible.map((s) => s.count));
+  return (
+    <section className="dov-card" aria-labelledby="mo-by-status">
+      <div className="dov-card-head">
+        <h2 id="mo-by-status">{t('Tasks by status')}</h2>
+        <label className="mo-toggle"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> {t('Show done')}</label>
+      </div>
+      <ul className="mo-bars">
+        {visible.map((s) => (
+          <li key={s.name}>
+            <span>{t(s.name)}</span>
+            <div><em style={{ width: `${(s.count / max) * 100}%`, background: statusColor(s.name) }} /></div>
+            <b>{s.count}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PriorityChart({ stats }: { stats: TaskStats }) {
+  const { t } = usePrefs();
+  const { byPriority } = overviewFigures(stats);
+  // A multiple of 3, so the three lines above zero are whole tasks.
+  const axisMax = Math.max(3, Math.ceil(Math.max(0, ...byPriority.map((p) => p.count)) / 3) * 3);
+  const ticks = [axisMax, (axisMax * 2) / 3, axisMax / 3, 0];
+  return (
+    <section className="dov-card" aria-labelledby="mo-by-priority">
+      <div className="dov-card-head"><h2 id="mo-by-priority">{t('Tasks by priority')}</h2></div>
+      <div className="mo-chart">
+        <div className="mo-axis" aria-hidden="true" style={{ height: PLOT }}>
+          {ticks.map((tick) => <span key={tick} style={{ bottom: (tick / axisMax) * PLOT }}>{tick}</span>)}
+        </div>
+        <ul className="mo-columns">
+          {byPriority.map((p) => (
+            <li key={p.key}>
+              <div className="mo-plot" style={{ height: PLOT }}>
+                <b>{p.count}</b>
+                <em style={{ height: (p.count / axisMax) * PLOT, background: PRIORITY_COLOR[p.key] }} />
+              </div>
+              <span className="mo-key">
+                <svg viewBox="0 0 14 14" stroke={PRIORITY_COLOR[p.key]} aria-hidden="true"><path d={KEY_ICON[p.key]} /></svg>
+                {t(PRIORITY_LABEL[p.key])}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }

@@ -69,11 +69,18 @@ const keys = {
   list: (q: string, role: string, status: string) => ['admin', 'users', 'list', q, role, status] as const,
 };
 
-/** GET /admin/users (administrator only). */
+/** GET /admin/users (administrator only). The API sends at most 100 per page, so this reads every page. */
 export const useAdminUsers = (q: string, role: string, status: StatusFilter) =>
   useQuery({
     queryKey: keys.list(q, role, status),
-    queryFn: () => api<AdminUserList>(`/admin/users${qs({ q: q.trim(), role, status: status === 'all' ? '' : status, page_size: 100 })}`),
+    queryFn: async () => {
+      const items: AdminUser[] = [];
+      for (let page = 1; ; page++) {
+        const result = await api<AdminUserList>(`/admin/users${qs({ q: q.trim(), role, status: status === 'all' ? '' : status, page, page_size: 100 })}`);
+        items.push(...result.items);
+        if (!result.items.length || items.length >= result.total) return { ...result, items };
+      }
+    },
     placeholderData: keepPreviousData,
   });
 

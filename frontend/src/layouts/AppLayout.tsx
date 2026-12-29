@@ -1,6 +1,5 @@
 import { paths } from '@/app/routes';
 import { TopbarCrumbs } from '@/layouts/TopbarCrumbs';
-import { PM_TABS, isDashboardPage } from '@/features/dashboard/DashboardTabs';
 import { RoleSidebar } from '@/layouts/RoleSidebar';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -10,13 +9,16 @@ import { TaskPopup } from '@/features/tasks/TaskPopup';
 import '@/features/client/clientPortal.css';
 import './pmShell.css';
 
+/** The PM's dashboard pages and the lists behind its number cards. */
+const DASHBOARD_PAGES: string[] = [paths.dashboard, paths.projects, paths.portfolioHealth, paths.allChangeRequests, paths.blockedTasks, paths.overdueTasks];
+
 export function AppLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   if (!user) return null;
 
   // The Dashboard, Projects, Project Health and Change Requests share the same page edges.
-  const dashPage = user.role === 'pm' && (isDashboardPage(PM_TABS, pathname) || pathname.startsWith(paths.preProjects));
+  const dashPage = user.role === 'pm' && (DASHBOARD_PAGES.includes(pathname.replace(/\/+$/, '')) || pathname.startsWith(paths.preProjects));
 
   return (
     <div className="shell pm role-sidebar-shell">
@@ -28,7 +30,6 @@ export function AppLayout() {
             <TopbarCrumbs />
             <div className="topbar-actions">
               <Notifications />
-              <span className="topbar-divider" aria-hidden="true" />
               <UserBadge />
             </div>
           </div>

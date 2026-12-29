@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { homeFor, paths } from '@/app/routes';
+import { landingFor, paths } from '@/app/routes';
 import { useAuth } from './AuthContext';
 import { useAuthConfig } from './authConfig';
 import { errorCode, InvalidCredentialsError, NoAccessError, signInWithPassword } from './authService';
@@ -25,12 +25,14 @@ function viewForCode(code: string | undefined): View {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** The one sign-in page, for staff and clients. */
 export function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
-  const from = (useLocation().state as { from?: string } | null)?.from;
+  const state = useLocation().state as { from?: string; email?: string } | null;
 
-  const [email, setEmail] = useState('');
+  // Someone who has just set a password starts with their address filled in.
+  const [email, setEmail] = useState(state?.email ?? '');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
   const [view, setView] = useState<View>('default');
@@ -69,7 +71,7 @@ export function LoginPage() {
 
   const finish = (user: User) => {
     signIn(user);
-    navigate(from ?? homeFor(user.role), { replace: true });
+    navigate(landingFor(user.role, state?.from), { replace: true });
   };
 
   const run = async (action: () => Promise<User>) => {
@@ -140,7 +142,7 @@ export function LoginPage() {
                 <input
                   id="email"
                   type="email"
-                  placeholder="name@borek.com"
+                  placeholder="name@company.com"
                   autoComplete="username"
                   value={email}
                   disabled={busy}

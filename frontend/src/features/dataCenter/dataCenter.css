@@ -1,7 +1,6 @@
 /* Data Management Center. Shown inside three shells (client portal, `.shell.pm`, Manager), so every rule sits under `.dmc`. */
 .dmc { container-type: inline-size; margin-top: 24px; color: var(--ink); font-size: var(--fs-14); line-height: 1.4; }
 .dmc h2 { margin: 0; font-size: var(--fs-20); font-weight: 600; line-height: 1.3; }
-.dmc .dmc-intro { margin: 6px 0 20px; color: var(--muted); }
 .dmc .dmc-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @container (min-width: 1000px) {
   .dmc .dmc-cols { grid-template-columns: minmax(0, 5fr) minmax(320px, 3fr); }

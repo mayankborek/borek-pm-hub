@@ -45,15 +45,12 @@
   :is(.pm-tab-bar, .dmc-card-head) h3 { margin: 0; color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 600; }
   :is(.pm-tab-bar span, .pa-count) { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; }
 
-  /* Filters and sub-tabs: the same grey switch as on the dashboard */
-  .pm-tab-card > .req-filters:not(.rep-filters), .rep-tabs, .pa-subtabs { display: flex; align-items: center; gap: 2px; width: fit-content; max-width: 100%; margin: 0; padding: 3px; box-sizing: border-box; border: 0; border-radius: 8px; background: var(--bf-bg); overflow-x: auto; scrollbar-width: none; }
-  .pm-tab-card > .req-filters:not(.rep-filters) { max-width: calc(100% - 40px); margin: 11px 20px; }
+  /* Sub-tabs */
+  .pa-subtabs { display: flex; align-items: center; gap: 2px; width: fit-content; max-width: 100%; margin: 0; padding: 3px; box-sizing: border-box; border: 0; border-radius: 8px; background: var(--bf-bg); overflow-x: auto; scrollbar-width: none; }
   .pa-subtabs { margin-bottom: 18px; border: 1px solid var(--line); background: var(--surface); }
-  .req-filters button, .pa-subtabs a { flex: none; min-width: 0; height: auto; padding: 7px 11px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 16px; white-space: nowrap; }
-  .req-filters button.req-on { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); color: var(--ink); font-weight: 600; }
+  .pa-subtabs a { flex: none; min-width: 0; height: auto; padding: 7px 11px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 16px; white-space: nowrap; }
   .pa-subtabs a.active { min-width: 0; background: var(--bf-bg); color: var(--ink); font-weight: 600; }
-  .req-filters button span, .req-filters button.req-on span { margin-left: 4px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
-  :is(.req-filters button, .pa-subtabs a):focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+  .pa-subtabs a:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
 
   /* Nothing to show: the same short message everywhere */
   .state { min-height: 0; padding: 56px 20px; gap: 6px; }
@@ -107,7 +104,7 @@
 
   /* ---- Reports ---- */
   .rep { gap: 0; }
-  .rep-filters { justify-content: space-between; gap: 8px 12px; min-height: 58px; box-sizing: border-box; padding: 11px 20px; }
+  .req-filters { justify-content: flex-end; gap: 8px 12px; min-height: 58px; box-sizing: border-box; padding: 11px 20px; }
   .rep-search, .dmc-search { width: 240px; height: 34px; margin: 0; padding: 0 12px 0 34px !important; font-size: 12px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%237a8099' stroke-width='1.6'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m10 10 3 3'/%3E%3C/svg%3E") no-repeat 12px center; }
   .rep-libh { display: none; }
   .rep-cols { height: 38px; background: none; border-bottom: 1px solid var(--line); font-size: 11.5px; font-weight: 500; }

@@ -1,19 +1,22 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { PRIORITY_LABEL } from '@/features/accountManager/amWork';
 import { useAuth } from '@/features/auth/AuthContext';
+import { ListPager, usePaged } from '@/features/admin/AdminUi';
 import { Icon } from '@/features/client/icons';
 import { nextMilestone, useRoadmap } from '@/features/milestones/milestonesApi';
 import { Due } from '@/features/tasks/MyWorkPage';
 import { useMyTasks } from '@/features/tasks/myWorkApi';
 import { BLOCKED_CATEGORIES, emptyFilter, useProjectMembers, useProjectTasks, type Task } from '@/features/tasks/tasksApi';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useTaskLink } from '@/features/tasks/taskLink';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { fmtDate } from '@/features/developer/devUi';
 import { useProjectContext } from './ProjectLayout';
 import { useTaskStats, type TaskStats } from './taskStatsApi';
+import { EMPTY_VIEW, inWorkView, WorkTiles, workViews, type WorkView } from './WorkTiles';
 import '@/features/tasks/myWork.css';
 import './projectOverview.css';
 
@@ -21,7 +24,6 @@ const ROWS = 6;
 
 /** Project Overview for PMs and developers, in the style of My Work: figures, the tasks to act on, then progress and dates. */
 export function ProjectOverviewPage() {
-  const { t } = usePrefs();
   const project = useProjectContext();
   const isPm = useAuth().user?.role === 'pm';
   const { data: stats, isPending, isError, refetch } = useTaskStats(project.id);
@@ -29,20 +31,37 @@ export function ProjectOverviewPage() {
   if (isPending) return <LoadingState title="Loading overview" text="Fetching this project’s tasks." />;
   if (isError) return <ErrorState title="We couldn’t load the overview" text="Check your connection and try again." onRetry={() => void refetch()} />;
 
-  const figures = [
-    { label: 'Open tasks', value: stats.open, tone: '' },
-    { label: 'Overdue', value: stats.overdue, tone: 'late' },
-    { label: 'Blocked', value: stats.blocked, tone: 'blocked' },
-    { label: 'Due this week', value: stats.due_this_week, tone: '' },
-  ];
+  // Another project starts again on its open tasks.
+  if (isPm) return <PmOverview key={project.id} projectId={project.id} stats={stats} />;
   return (
     <div className="dov">
-      <dl className="workdesk-summary" aria-label={t('Work summary')}>
-        {figures.map((f) => <div key={f.label}><dt>{t(f.label)}</dt><dd className={f.value ? f.tone : ''}>{f.value}</dd></div>)}
-      </dl>
+      <WorkTiles stats={stats} />
       <div className="dov-columns">
         <div className="dov-main">
-          {isPm ? <TeamWork projectId={project.id} stats={stats} /> : <OwnWork projectId={project.id} blockedCount={stats.blocked} />}
+          <OwnWork projectId={project.id} blockedCount={stats.blocked} />
+          <Details />
+        </div>
+        <Progress stats={stats} />
+      </div>
+    </div>
+  );
+}
+
+/** The PM's overview: a number card shows its tasks in the list below. */
+function PmOverview({ projectId, stats }: { projectId: string; stats: TaskStats }) {
+  const [view, setView] = useState<WorkView>('open');
+  const list = useRef<HTMLDivElement>(null);
+  // Brings the list into view on a small screen.
+  const show = (next: WorkView) => {
+    setView(next);
+    list.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  return (
+    <div className="dov">
+      <WorkTiles stats={stats} view={view} onView={show} />
+      <div className="dov-columns">
+        <div className="dov-main">
+          <div ref={list}><TeamWork projectId={projectId} stats={stats} view={view} onView={setView} /></div>
           <Details />
         </div>
         <Progress stats={stats} />
@@ -74,48 +93,53 @@ function OwnWork({ projectId, blockedCount }: { projectId: string; blockedCount:
   );
 }
 
-/** For the PM: everybody's open tasks here, soonest due date first, or only the overdue or blocked ones. */
-function TeamWork({ projectId, stats }: { projectId: string; stats: TaskStats }) {
+/** For the PM and the Manager: everybody's open tasks here, soonest due date first, or only the ones of a card. */
+export function TeamWork({ projectId, stats, view, onView, backlog }: { projectId: string; stats: TaskStats; view: WorkView; onView: (view: WorkView) => void; backlog?: string }) {
   const { t } = usePrefs();
-  const [view, setView] = useState<'open' | 'overdue' | 'blocked'>('open');
   const query = useProjectTasks(projectId, emptyFilter);
-  const open = query.data?.items.filter((task) => task.status.category !== 'done' && (view !== 'open' || task.status.category !== 'backlog'));
-  const tasks = open?.filter((task) => view === 'open' || (view === 'blocked' ? task.status.category === 'blocked' : !!task.due_date && task.due_date < stats.today));
-  const views = [['open', 'Open', undefined], ['overdue', 'Overdue', stats.overdue], ['blocked', 'Blocked', stats.blocked]] as const;
+  const tasks = query.data?.items.filter((task) => inWorkView(view, task.status.category, task.due_date, stats.today));
+  const paged = usePaged(tasks ?? [], ROWS);
+  const { setPage } = paged;
+  useEffect(() => setPage(1), [view, setPage]);
   return (
-    <WorkList projectId={projectId} views={views} view={view} onView={setView} query={query} tasks={tasks} total={view === 'open' ? tasks?.length ?? 0 : stats[view]} showWho
-      empty={<h3>{t({ open: 'No open tasks', overdue: 'Nothing is overdue', blocked: 'Nothing is blocked right now.' }[view])}</h3>} />
+    <WorkList projectId={projectId} backlog={backlog} views={workViews(stats)} view={view} onView={onView} query={query} tasks={tasks && paged.shown} showWho
+      footer={paged.pages > 1 && <ListPager paged={paged} label="Showing {from}–{to} of {total} tasks" />}
+      empty={<h3>{t(EMPTY_VIEW[view])}</h3>} />
   );
 }
 
 interface WorkListProps<V extends string> {
   projectId: string;
+  /** The role's backlog page; the PM's by default. */
+  backlog?: string;
   views: readonly (readonly [V, string, number | undefined])[];
   view: V;
   onView: (view: V) => void;
   query: { isPending: boolean; isError: boolean; refetch: () => unknown };
   tasks: Task[] | undefined;
-  total: number;
+  /** All of them, when only the first rows are shown. */
+  total?: number;
+  footer?: ReactNode;
   showWho: boolean;
   empty: ReactNode;
 }
 
-function WorkList<V extends string>({ projectId, views, view, onView, query, tasks, total, showWho, empty }: WorkListProps<V>) {
+function WorkList<V extends string>({ projectId, backlog = paths.projectList(projectId), views, view, onView, query, tasks, total = 0, footer, showWho, empty }: WorkListProps<V>) {
   const { t } = usePrefs();
   return (
     <section className="workdesk-list dov-work" aria-label={t('Tasks')}>
       <div className="workdesk-controls">
-        <div className="workdesk-views" role="group" aria-label={t('Filter tasks')}>
-          {views.map(([key, label, count]) => (
-            <button key={key} type="button" aria-pressed={view === key} onClick={() => onView(key)}>{t(label)}{!!count && <span>{count}</span>}</button>
-          ))}
+        <h3>{t('Tasks')}</h3>
+        <div className="dov-tools">
+          <FilterSelect label="Filter tasks" options={views} value={view} onChange={onView} />
+          <Link className="dov-link" to={backlog}>{t('View backlog')}</Link>
         </div>
-        <Link className="dov-link" to={paths.projectList(projectId)}>{t('View backlog')}</Link>
       </div>
       {query.isPending ? <p className="dov-note" role="status">{t('Loading…')}</p>
         : query.isError || !tasks ? <div className="workdesk-empty"><h3>{t('We couldn’t load the tasks')}</h3><p>{t('Check your connection and try again.')}</p><button type="button" onClick={() => void query.refetch()}>{t('Try again')}</button></div>
         : !tasks.length ? <div className="workdesk-empty">{empty}</div>
         : tasks.slice(0, ROWS).map((task) => <TaskRow key={task.id} task={task} showWho={showWho} />)}
+      {footer}
       {!!tasks && total > ROWS && (
         <footer className="workdesk-list-footer"><span>{t('Showing {from}–{to} of {total} tasks', { from: 1, to: ROWS, total })}</span></footer>
       )}
@@ -145,7 +169,8 @@ function TaskRow({ task, showWho }: { task: Task; showWho: boolean }) {
   );
 }
 
-function Progress({ stats }: { stats: TaskStats }) {
+/** Also on the Account Manager's and Manager's project overviews. The Manager's draws the counts as charts of their own (`counts` off). */
+export function Progress({ stats, counts = true }: { stats: TaskStats; counts?: boolean }) {
   const { t } = usePrefs();
   const percent = stats.overall_progress;
   return (
@@ -153,8 +178,8 @@ function Progress({ stats }: { stats: TaskStats }) {
       <div className="dov-card-head"><h2 id="dov-progress">{t('Overall progress')}</h2><strong>{percent == null ? '–' : `${percent}%`}</strong></div>
       <div className="dov-bar" role="progressbar" aria-labelledby="dov-progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}><i style={{ width: `${percent ?? 0}%` }} /></div>
       <p>{stats.total ? t('{done} of {total} tasks complete', { done: stats.completed, total: stats.total }) : t('No progress to show yet')}</p>
-      <Counts title="Tasks by status" rows={stats.by_status.map((s) => ({ key: s.status.id, label: s.status.name, count: s.count, tone: s.status.category }))} />
-      <Counts title="Tasks by priority" rows={stats.by_priority.map((p) => ({ key: p.priority, label: PRIORITY_LABEL[p.priority], count: p.count, tone: '' }))} />
+      {counts && <Counts title="Tasks by status" rows={stats.by_status.map((s) => ({ key: s.status.id, label: s.status.name, count: s.count, tone: s.status.category }))} />}
+      {counts && <Counts title="Tasks by priority" rows={stats.by_priority.map((p) => ({ key: p.priority, label: PRIORITY_LABEL[p.priority], count: p.count, tone: '' }))} />}
     </section>
   );
 }

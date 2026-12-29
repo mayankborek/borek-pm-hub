@@ -2,6 +2,7 @@ import { useProjectContext } from '@/features/client/ClientProjectLayout';
 import { ProjectOfferPage } from '@/features/preProjects/PreProjectsPages';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { dateText } from './amUi';
+import '@/features/projects/projectOverview.css';
 
 /** Project Offer tab: the shared offer page (view only, the server decides) and the project the offer belongs to. */
 export function AmOfferPage() {
@@ -19,10 +20,10 @@ export function AmOfferPage() {
   return (
     <>
       <ProjectOfferPage />
-      <div className="pp pp-embedded pp-project">
-        <section className="pp-card" aria-label={t('Project details')}>
-          <header className="pp-card-head"><h3>{t('Project details')}</h3></header>
-          <dl className="pp-dl">
+      <div className="dov am-offer-project">
+        <section className="dov-card" aria-labelledby="am-offer-project">
+          <div className="dov-card-head"><h2 id="am-offer-project">{t('Project details')}</h2></div>
+          <dl className="dov-details">
             {facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}
           </dl>
         </section>

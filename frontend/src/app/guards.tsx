@@ -3,15 +3,14 @@ import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-do
 import { useAuth } from '@/features/auth/AuthContext';
 import type { Role } from '@/features/auth/types';
 import { useMyPermissions } from '@/features/auth/permissionsApi';
-import { homeFor, paths } from './routes';
+import { homeFor, landingFor, paths } from './routes';
 
-/** Anonymous users go to /login (or /client/login for portal URLs) and come back to where they were headed. */
+/** Anonymous users go to /login and come back to where they were headed. */
 export function RequireAuth() {
   const { user } = useAuth();
   const location = useLocation();
   if (!user) {
-    const to = location.pathname.startsWith('/client') ? paths.clientLogin : paths.login;
-    return <Navigate to={to} replace state={{ from: location.pathname + location.search }} />;
+    return <Navigate to={paths.login} replace state={{ from: location.pathname + location.search }} />;
   }
   return <Outlet />;
 }
@@ -25,10 +24,11 @@ export function StaffOnly() {
   return <Outlet />;
 }
 
-/** Signed-in users should not see the login page. */
+/** Signed-in users should not see the login page. Also runs right after signing in, so it knows the page they asked for. */
 export function RedirectIfAuthed() {
   const { user } = useAuth();
-  if (user) return <Navigate to={homeFor(user.role)} replace />;
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  if (user) return <Navigate to={landingFor(user.role, from)} replace />;
   return <Outlet />;
 }
 

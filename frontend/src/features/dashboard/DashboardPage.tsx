@@ -8,6 +8,7 @@ import { parseApiError, useProjects } from '@/features/projects/projectsApi';
 import type { Project } from '@/features/projects/types';
 import { Due } from '@/features/tasks/MyWorkPage';
 import { useTaskLink } from '@/features/tasks/taskLink';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
 import { useDashboard, type DashboardProject, type PmDashboard } from './dashboardApi';
@@ -98,11 +99,7 @@ function AttentionList({ data }: { data: PmDashboard }) {
     <section className="workdesk-list" aria-labelledby="pm-desk-attention">
       <div className="workdesk-controls">
         <h3 id="pm-desk-attention">{t('Needs attention')}</h3>
-        <nav className="workdesk-views" aria-label={t('Filter tasks')}>
-          {([['all', 'All tasks'], ['overdue', 'Overdue'], ['blocked', 'Blocked']] as const).map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{t(label)}</button>
-          ))}
-        </nav>
+        <FilterSelect label="Filter tasks" options={[['all', 'All tasks'], ['overdue', 'Overdue', data.overdue.total], ['blocked', 'Blocked', data.blocked.total]]} value={view} onChange={setView} />
       </div>
       {tasks.length === 0 ? (
         <p className="pm-desk-note">{t('Nothing is blocked or overdue. Nice work.')}</p>

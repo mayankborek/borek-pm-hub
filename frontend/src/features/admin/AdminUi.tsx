@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
+import '@/features/dashboard/dashboardTabs.css';
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,6 +31,37 @@ export function useDebounced<T>(value: T, ms = 250): T {
     return () => clearTimeout(id);
   }, [value, ms]);
   return v;
+}
+
+const PAGE_SIZE = 15;
+
+/** Cuts a loaded list into pages of 15. Call `setPage(1)` when a filter changes. */
+export function usePaged<T>(items: T[], size = PAGE_SIZE) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  // A shorter list (someone deactivated) can leave `page` past the end.
+  const current = Math.min(page, pages);
+  const start = (current - 1) * size;
+  return { shown: items.slice(start, start + size), start, current, pages, total: items.length, setPage };
+}
+
+/** "Showing 1–15 of 40 …" under a list, with Previous/Next once there is more than one page. */
+export function ListPager({ paged, label }: { paged: ReturnType<typeof usePaged>; label: string }) {
+  const { t } = usePrefs();
+  const { shown, start, current, pages, total, setPage } = paged;
+  if (!total) return null;
+  return (
+    <div className="workdesk-list-footer">
+      <span aria-live="polite">{t(label, { from: start + 1, to: start + shown.length, total })}</span>
+      {pages > 1 && (
+        <nav aria-label={t('Pagination')}>
+          <button type="button" disabled={current <= 1} onClick={() => setPage(current - 1)}>{t('Previous')}</button>
+          <span>{t('Page {n} of {total}', { n: current, total: pages })}</span>
+          <button type="button" disabled={current >= pages} onClick={() => setPage(current + 1)}>{t('Next')}</button>
+        </nav>
+      )}
+    </div>
+  );
 }
 
 export function initials(name: string): string {
@@ -112,9 +144,9 @@ export function Back({ to, label = 'Back' }: { to: string; label?: string }) {
 export function Tabs({ items }: { items: { to: string; label: string; on: boolean }[] }) {
   const { t } = usePrefs();
   return (
-    <div className="bf-tabs">
-      {items.map((i) => <Link key={i.to} to={i.to} className={i.on ? 'on' : undefined}>{t(i.label)}</Link>)}
-    </div>
+    <nav className="dash-tabs">
+      {items.map((i) => <Link key={i.to} to={i.to} className={i.on ? 'on' : undefined} aria-current={i.on ? 'page' : undefined}>{t(i.label)}</Link>)}
+    </nav>
   );
 }
 

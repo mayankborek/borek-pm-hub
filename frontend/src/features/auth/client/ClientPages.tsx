@@ -1,5 +1,5 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { paths, withInvitation } from '@/app/routes';
+import { paths } from '@/app/routes';
 import { ClientAuthShell, useClientLang } from './ClientAuthShell';
 import { InvitationUnavailableError } from './clientAuthService';
 import { useInvitation } from './useInvitation';
@@ -42,7 +42,7 @@ export function ClientInvitePage() {
           </section>
           <div className="stack">
             <Link className="btn primary" to={{ pathname: paths.setPassword, hash: `#token=${token}` }} state={{ fromInvitation: true }}>{t.openInvitation}</Link>
-            <Link className="btn outline" to={paths.clientLogin}>{t.openPrevious}</Link>
+            <Link className="btn outline" to={paths.login}>{t.openPrevious}</Link>
           </div>
         </>
       )}
@@ -54,19 +54,18 @@ export function ClientInvitePage() {
 export function ClientCreateAccountPage() {
   const invitation = useInvitation();
   if (invitation.token) return <Navigate to={{ pathname: paths.setPassword, hash: `#token=${invitation.token}` }} state={{ fromInvitation: true }} replace />;
-  return <Navigate to={paths.clientLogin} replace />;
+  return <Navigate to={paths.login} replace />;
 }
 
 /** 04 · Access unavailable: expired, revoked or unknown invitation. */
 export function ClientAccessUnavailablePage() {
   const { lang, t } = useClientLang();
-  const invitation = useInvitation();
 
   return (
     <ClientAuthShell lang={lang}>
       <h2 className="title">{t.unavailableTitle}</h2>
       <p className="body">{t.unavailableBody}</p>
-      <Link className="btn" to={withInvitation(paths.clientLogin, invitation.token)}>{t.useInvitedAccount}</Link>
+      <Link className="btn" to={paths.login}>{t.useInvitedAccount}</Link>
       <p className="note">{t.requestNew}</p>
     </ClientAuthShell>
   );

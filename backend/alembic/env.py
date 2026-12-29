@@ -2,8 +2,8 @@
 
 import asyncio
 import ssl
-from pathlib import Path
 from logging.config import fileConfig
+from pathlib import Path
 
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
@@ -22,9 +22,9 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    # The application .env is the source of truth.  An empty/legacy sqlalchemy.url
-    # value can otherwise select a synchronous psycopg2 driver for this async env.
-    return get_settings().database_url or config.get_main_option("sqlalchemy.url")
+    # An address set by the caller comes first: the tests set their own database here and wipe it,
+    # so reading the settings first would wipe the real one. alembic.ini leaves it empty.
+    return config.get_main_option("sqlalchemy.url") or get_settings().database_url
 
 
 def run_migrations_offline() -> None:
@@ -49,7 +49,9 @@ async def _run_async_migrations() -> None:
     ca_path = Path(get_settings().db_ssl_ca_path)
     if ca_path.is_file():
         connect_args["ssl"] = ssl.create_default_context(cafile=str(ca_path))
-    engine = create_async_engine(_database_url(), poolclass=pool.NullPool, connect_args=connect_args)
+    engine = create_async_engine(
+        _database_url(), poolclass=pool.NullPool, connect_args=connect_args
+    )
     async with engine.connect() as connection:
         await connection.run_sync(_do_run_migrations)
     await engine.dispose()

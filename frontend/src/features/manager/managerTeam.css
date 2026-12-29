@@ -1,0 +1,52 @@
+/* Manager > Team: the shared list card (dashboard/pmList.css) with a load meter and a twelve-month timeline. */
+.tm { --tm-ok: var(--ok); --tm-near: var(--link); --tm-over: var(--err); --tm-warn: #8a5200; }
+:root[data-theme=dark] .tm { --tm-warn: #f2c879; }
+.tm :is(.tm-meter, .tm-track, .tm-legend) i.is-ok { background: var(--tm-ok); }
+.tm :is(.tm-meter, .tm-track, .tm-legend) i.is-near { background: var(--tm-near); }
+.tm :is(.tm-meter, .tm-track, .tm-legend) i.is-over { background: var(--tm-over); }
+
+.tm-tabs { display: flex; gap: 24px; margin-bottom: 22px; border-bottom: 1px solid var(--bf-line); }
+.am .tm-tabs button { margin-bottom: -1px; padding: 0 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--bf-muted); font-size: 13px; line-height: 20px; cursor: pointer; }
+.am .tm-tabs button[aria-selected=true] { border-bottom-color: var(--dv-link); color: var(--bf-ink); font-weight: 600; }
+.tm-tabs button:focus-visible { outline: 2px solid var(--dv-link); outline-offset: 2px; }
+
+.tm .workdesk-summary .card-link-cover { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.tm .workdesk-summary .card-link-area:has([aria-pressed=true]) { border-color: var(--dv-link); }
+
+.tm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 2px 20px 10px; color: var(--bf-muted); font-size: 11.5px; list-style: none; }
+.tm-legend li { display: flex; align-items: center; gap: 6px; }
+.tm-legend i { width: 8px; height: 8px; border-radius: 50%; }
+
+.tm.am-table tbody th { width: 40%; }
+.tm.am-table .tm-wide { min-width: 860px; }
+.tm.am-table .tm-wide tbody th { width: 230px; }
+.tm.am-table tbody td, .tm.am-table tbody th { padding-block: 10px; }
+.tm-person { display: flex; align-items: center; gap: 12px; }
+.am .tm-person .avatar.round { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; font-size: 11px; font-weight: 600; }
+.am .tm-person .avatar.tm-nobody { background: var(--bf-bg); color: var(--bf-muted); }
+.tm.am-table .tm-person small { margin-top: 1px; }
+.tm.am-table .tm-person small.tm-warn { color: var(--tm-warn); }
+.tm.am-table .tm-projects { flex-wrap: wrap; gap: 0 10px; }
+.tm.am-table td.tm-late { color: var(--bf-red); font-weight: 600; }
+
+.tm-meter { display: grid; gap: 6px; width: 110px; }
+.tm-meter > span { height: 5px; border-radius: 5px; background: var(--bf-line); overflow: hidden; }
+.tm-meter i { display: block; height: 100%; border-radius: inherit; }
+
+.tm.am-table .tm-time { width: auto; padding-right: 20px; }
+/* Every second month is shaded and today is a line, both the full height of the row so they run on from person to person. */
+.tm.am-table tbody .tm-time {
+  padding-block: 0;
+  background-image: linear-gradient(var(--dv-link), var(--dv-link)), repeating-linear-gradient(90deg, color-mix(in srgb, var(--bf-muted) 9%, transparent) 0 calc(100% / 12), transparent 0 calc(100% / 6));
+  background-repeat: no-repeat;
+  background-origin: content-box;
+  background-position: var(--now) 0, 0 0;
+  background-size: 1px 100%, 100% 100%;
+}
+.tm-months { display: grid; grid-template-columns: repeat(12, 1fr); }
+.tm-months span { padding-left: 6px; }
+.tm-track { position: relative; height: 48px; }
+/* The text starts right of today's line, so nothing runs through it. */
+.tm-track > span { position: absolute; top: 7px; left: var(--now); max-width: calc(100% - var(--now)); padding-left: 8px; overflow: hidden; color: var(--bf-muted); font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.tm-track i { position: absolute; top: 28px; height: 9px; min-width: 3px; border-radius: 3px; }
+.tm-legend i.is-today { width: 1px; height: 12px; border-radius: 0; background: var(--dv-link); }

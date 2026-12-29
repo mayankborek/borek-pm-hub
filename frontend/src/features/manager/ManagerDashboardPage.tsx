@@ -1,15 +1,20 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '@/app/routes';
-import { useAuth } from '@/features/auth/AuthContext';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { dayMonth, longDate } from '@/features/client/format';
-import { HEALTH_LABEL } from '@/features/client/labels';
+import { HealthChip } from '@/features/accountManager/AmProjectParts';
+import { longDate, shortDate } from '@/features/client/format';
 import { Icon } from '@/features/client/icons';
-import { UPCOMING_DAYS } from '@/features/client/clientPortalApi';
 import { PortalPending } from '@/features/client/ui';
-import { eventHeadline, RAG_HEALTH, useManagerDashboard, type DeliveryEvent } from './managerDashboardApi';
-import '@/features/client/clientScreens.css';
+import { STATUS_LABEL } from '@/features/projects/projectUi';
+import { eventHeadline, RAG_HEALTH, useManagerDashboard, type DeliveryEvent, type PortfolioProject } from './managerDashboardApi';
 import '@/shared/ui/cardLink.css';
+import '@/features/tasks/myWork.css';
+import '@/features/dashboard/dashboard.css';
+import '@/features/accountManager/amDesk.css';
+
+const PROJECT_ROWS = 8;
+const SIDE_ROWS = 4;
 
 /** The page a delivery update is about. Managers have no requirement page: those open the project. */
 const eventPath = (e: DeliveryEvent) =>
@@ -21,108 +26,103 @@ const eventPath = (e: DeliveryEvent) =>
         ? paths.managerMilestones(e.project.id)
         : paths.managerProject(e.project.id);
 
-/** Manager dashboard (manager.png): four summary cards, My projects, upcoming milestones and recent updates. Everything the Manager oversees, internal projects included. */
+/** Projects in trouble first: off track, at risk, then the ones with overdue tasks; the soonest end date first within each. */
+const urgency = (p: PortfolioProject) => (p.rag === 'red' ? 0 : p.rag === 'amber' ? 1 : p.tasks.overdue ? 2 : 3);
+const byUrgency = (a: PortfolioProject, b: PortfolioProject) =>
+  urgency(a) - urgency(b) || (a.target_end_date ?? '9999').localeCompare(b.target_end_date ?? '9999');
+
+/** Manager dashboard: everything the Manager oversees, internal projects included. Same look as the Account Manager's (AmHomePage). */
 export function ManagerDashboardPage() {
-  const { user } = useAuth();
   const { t, lang } = usePrefs();
   const query = useManagerDashboard();
   const { data } = query;
   if (!data) return <PortalPending query={query} />;
 
   const { projects, kpis, upcoming_milestones: upcoming, updates } = data;
-  const firstName = user?.name.split(' ')[0] ?? '';
+  const tiles = [
+    { label: 'Active projects', value: kpis.active_projects, to: `${paths.managerProjects}?status=active` },
+    { label: 'Requests in review', value: kpis.requests_in_review, to: `${paths.managerAllChangeRequests}?status=in_review` },
+    { label: 'Upcoming milestones', value: kpis.upcoming_milestones, to: paths.managerUpcomingMilestones },
+    { label: 'Shared reports', value: kpis.shared_reports, to: paths.managerSharedReports },
+  ];
 
   return (
-    <div className="cp">
-      <section className="cx-welcome">
-        <h1>{t('Welcome back, {name}', { name: firstName })}</h1>
-        <p>{t('Your project portfolio')}</p>
-      </section>
-
-      <section className="cx-stats" aria-label={t('Summary')}>
-        <Link className="cx-card cx-stat card-link" to={`${paths.managerProjects}?status=active`}>
-          <div className="cx-l">{t('Active projects')}</div>
-          <Icon name="folder" className="cx-ico cx-stat-ico" />
-          <div className="cx-n">{kpis.active_projects}</div>
-          <div className="cx-s">{t('Currently in delivery')}</div>
-        </Link>
-        <Link className="cx-card cx-stat card-link" to={paths.managerSharedReports}>
-          <div className="cx-l">{t('Shared reports')}</div>
-          <Icon name="layers" className="cx-ico cx-stat-ico cx-blue" strokeWidth={1.5} />
-          <div className="cx-n">{kpis.shared_reports}</div>
-          <div className="cx-s">{t('Shared project updates')}</div>
-        </Link>
-        <Link className="cx-card cx-stat card-link" to={paths.managerUpcomingMilestones}>
-          <div className="cx-l">{t('Upcoming milestones')}</div>
-          <Icon name="flag" className="cx-ico cx-stat-ico cx-orange" strokeWidth={1.5} />
-          <div className="cx-n">{kpis.upcoming_milestones}</div>
-          <div className="cx-s">{t('Next {n} days', { n: UPCOMING_DAYS })}</div>
-        </Link>
-        <Link className="cx-card cx-stat card-link" to={`${paths.managerAllChangeRequests}?status=in_review`}>
-          <div className="cx-l">{t('Requests in review')}</div>
-          <Icon name="clock" className="cx-ico cx-stat-ico cx-red" />
-          <div className="cx-n">{kpis.requests_in_review}</div>
-          <div className="cx-s">{t('Across your projects')}</div>
-        </Link>
-      </section>
-
-      <section className="cx-lower cx-actions">
-        <article className="cx-card cx-lcard">
-          <div className="cx-hd"><h3>{t('Upcoming milestones')}</h3></div>
-          {upcoming.slice(0, 3).map((m) => (
-            <div className="cx-ms panel-link" key={m.id}>
-              <span className="cx-d">{dayMonth(lang, m.due_date)}</span>
-              <div><div className="cx-t"><Link className="card-link-cover" to={paths.managerMilestones(m.project.id)}>{m.name}</Link></div><div className="cx-s">{m.project.name}</div></div>
-            </div>
-          ))}
-          {!upcoming.length && <div className="cx-s">{t('Nothing to show yet')}</div>}
-        </article>
-        <article className="cx-card cx-lcard">
-          <div className="cx-hd"><h3>{t('Recent updates')}</h3></div>
-          {updates.slice(0, 3).map((u) => (
-            <div className="cx-upd panel-link" key={`${u.kind}-${u.entity_id}-${u.occurred_at}`}>
-              <div className="cx-t"><Link className="card-link-cover" to={eventPath(u)}>{t(eventHeadline(u))}</Link></div>
-              <div className="cx-s">{u.project.name} · {u.title}</div>
-            </div>
-          ))}
-          {!updates.length && <div className="cx-s">{t('Nothing to show yet')}</div>}
-        </article>
-      </section>
-
-      <div className="cx-sec">
-        <h2>{t('My projects')}</h2>
-        <Link to={paths.managerProjects}>{t('View all projects')}</Link>
+    <section className="workdesk pm-desk am-desk" aria-labelledby="manager-desk-title">
+      <header className="workdesk-heading">
+        <h2 id="manager-desk-title">{t('Your project portfolio')}</h2>
+      </header>
+      <dl className="workdesk-summary" aria-label={t('Metrics overview')}>
+        {tiles.map((tile) => (
+          <div className="card-link-area" key={tile.label}>
+            <dt><Link className="card-link-cover" to={tile.to}>{t(tile.label)}</Link></dt>
+            <dd>{tile.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="pm-desk-columns">
+        <section className="workdesk-list pm-desk-projects" aria-labelledby="manager-desk-projects">
+          <div className="workdesk-controls">
+            <h3 id="manager-desk-projects">{t('Projects at a glance')}</h3>
+            <Link className="pm-desk-link" to={paths.managerProjects}>{t('View all projects')}</Link>
+          </div>
+          {[...projects].sort(byUrgency).slice(0, PROJECT_ROWS).map((p) => <ProjectRow key={p.id} p={p} />)}
+          {!projects.length && <p className="pm-desk-note">{t('No projects yet')}</p>}
+        </section>
+        <div className="pm-desk-side">
+          <SideList id="manager-desk-milestones" title="Upcoming milestones" empty="Nothing planned">
+            {upcoming.slice(0, SIDE_ROWS).map((m) => (
+              <li className="panel-link" key={m.id}>
+                <Link className="card-link-cover" to={paths.managerMilestones(m.project.id)}>{m.name}</Link>
+                <span>{m.project.name} · {t('Due {date}', { date: longDate(lang, m.due_date) })}</span>
+              </li>
+            ))}
+          </SideList>
+          <SideList id="manager-desk-updates" title="Recent updates" empty="Nothing to show yet">
+            {updates.slice(0, SIDE_ROWS).map((u) => (
+              <li className="panel-link" key={`${u.kind}-${u.entity_id}-${u.occurred_at}`}>
+                <Link className="card-link-cover" to={eventPath(u)}>{t(eventHeadline(u))}</Link>
+                <span>{u.project.name} · {u.title} · {shortDate(lang, u.occurred_at.slice(0, 10))}</span>
+              </li>
+            ))}
+          </SideList>
+        </div>
       </div>
-      <section className="cx-proj-grid">
-        {projects.map((p) => {
-          const health = p.rag ? RAG_HEALTH[p.rag] : 'none';
-          const overall = p.overall_progress;
-          const published = p.progress?.percent ?? null;
-          return (
-            <article className="cx-card cx-pcard card-link-area" key={p.id}>
-              <div className="cx-hd">
-                <span className="cx-picon"><Icon name="briefcase" className="cx-ico cx-22" strokeWidth={1.6} /></span>
-                <div>
-                  <h3><Link className="card-link-cover" to={paths.managerProject(p.id)}>{p.name}</Link></h3>
-                  <div className="cx-co">{p.client_organisation?.name ?? t('Internal')}</div>
-                </div>
-              </div>
-              <div className="cx-tags">
-                <span className="cx-tag">{t(p.status === 'planned' ? 'Planned' : p.status === 'on_hold' ? 'On hold' : 'Active')}</span>
-                <span className={`cx-tag cx-${p.rag ? health : 'none'}`}>{t(HEALTH_LABEL[health])}</span>
-              </div>
-              <div className="cx-prow"><span>{t('Overall progress')}</span><b>{overall ?? '–'}{overall !== null && '%'}</b></div>
-              <div className="cx-bar" role="progressbar" aria-valuenow={overall ?? undefined} aria-valuemin={0} aria-valuemax={100}>
-                <i style={{ width: `${overall ?? 0}%` }} />
-              </div>
-              <div className="cx-prow"><span>{t('Published progress')}</span><b>{published ?? '–'}{published !== null && '%'}</b></div>
-              <p className="cx-note">{p.next_milestone ? t('Next milestone: {name}', { name: p.next_milestone.name }) : t('Nothing planned')}</p>
-              <p className="cx-due">{t('Due {date}', { date: longDate(lang, p.target_end_date) })}</p>
-            </article>
-          );
-        })}
-      </section>
+    </section>
+  );
+}
 
-    </div>
+function SideList({ id, title, empty, children }: { id: string; title: string; empty: string; children: ReactNode[] }) {
+  const { t } = usePrefs();
+  return (
+    <section className="workdesk-list pm-desk-next" aria-labelledby={id}>
+      <h3 id={id}>{t(title)}</h3>
+      <ul>{children.length ? children : <li><span>{t(empty)}</span></li>}</ul>
+    </section>
+  );
+}
+
+function ProjectRow({ p }: { p: PortfolioProject }) {
+  const { t, lang } = usePrefs();
+  const percent = p.overall_progress;
+  const status = p.status === 'active' ? 'Active' : STATUS_LABEL[p.status];
+  return (
+    <article className="workdesk-card pm-desk-row">
+      <div className="workdesk-task-info">
+        <Link className="workdesk-task" to={paths.managerProject(p.id)}><strong>{p.name}</strong></Link>
+        <div className="workdesk-task-meta">
+          <span>
+            {[p.client_organisation?.name ?? t('Internal'), t(status), p.next_milestone && t('Next milestone: {name}', { name: p.next_milestone.name })].filter(Boolean).join(' · ')}
+            {p.tasks.overdue > 0 && <> · <b className="pm-desk-late">{t('{n} overdue', { n: p.tasks.overdue })}</b></>}
+          </span>
+        </div>
+      </div>
+      <HealthChip health={p.rag ? RAG_HEALTH[p.rag] : null} />
+      <span className="pm-desk-progress" title={t('Overall progress')}>
+        <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined} aria-label={t('{name} completion', { name: p.name })}><i style={{ width: `${percent ?? 0}%` }} /></span>
+        {percent === null ? '—' : `${percent}%`}
+      </span>
+      <span className="workdesk-muted">{p.target_end_date ? t('Due {date}', { date: longDate(lang, p.target_end_date) }) : t('Dates to be planned')}</span>
+      <span className="workdesk-open" aria-hidden="true"><Icon name="arrow" /></span>
+    </article>
   );
 }

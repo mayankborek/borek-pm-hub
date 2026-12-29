@@ -1,9 +1,12 @@
-/* The PM's Pre-Projects: chips in the list (dashboard/pmList.css holds the list itself) and the details page.
-   Managers, Account Managers and Administrators keep preProjects.css as it is. */
-.shell.pm :is(.pm-pre-list, .pm-pre) :is(.pp-badge, .pp-missing) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 0; border-radius: 6px; font-size: 11px; line-height: 16px; font-weight: 500; }
-.shell.pm .pm-pre-list .pp-badge { background: var(--bf-bg); }
+/* Pre-Projects for every role: chips in the list (dashboard/pmList.css holds the list itself) and the details page. */
+:is(.shell.pm, .bf-app, .am) :is(.pm-pre-list, .pm-pre) :is(.pp-badge, .pp-missing) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 0; border-radius: 6px; font-size: 11px; line-height: 16px; font-weight: 500; }
+:is(.shell.pm, .bf-app, .am) .pm-pre-list .pp-badge { background: var(--bf-bg); }
 
-.shell.pm .pm-pre {
+/* Create Pre-Project from the Manager's list */
+.am .pm-pre-list .pp-modal { border-radius: 14px; }
+.am .pm-pre-list :is(.workdesk-heading .btn, .pp-modal .btn[type=submit]) { border-color: var(--btn-primary); background: var(--btn-primary); color: #fff; }
+
+:is(.shell.pm, .bf-app, .am) .pm-pre {
   max-width: none; padding: 0; gap: 18px;
 
   .pp-back { justify-self: start; font-size: 12px; font-weight: 500; }

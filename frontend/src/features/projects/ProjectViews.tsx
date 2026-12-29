@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { usesPmScreens } from '@/features/auth/roles';
+import { tasksReadOnly } from '@/features/auth/roles';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { QuickCreateTask } from '@/features/tasks/QuickCreateTask';
 import { useTaskLink } from '@/features/tasks/taskLink';
 import { Avatar, PRIORITY_LABEL, TaskFilters } from '@/features/tasks/TaskParts';
 import { Avatar as DevAvatar } from '@/features/developer/devUi';
-import { PRIORITY_OPTIONS } from '@/features/tasks/PrioritySelect';
 import { isFiltered, useUrlFilter } from '@/features/tasks/useUrlFilter';
 import { useDeleteTask, useMoveTask, useProjectMembers, useProjectStatuses, useProjectTasks, type AssignableUser, type Task } from '@/features/tasks/tasksApi';
 import { describeApiError } from '@/shared/api/client';
@@ -26,56 +25,7 @@ const PER_PAGE = 10;
 
 interface RowAction { text: string; onClick: (t: Task) => void; busy?: string; disabled?: boolean }
 
-/** The Manager's task table of the Backlog tab (borek-flow-backlog.html): Task, Status, Due date, Priority, Assignee. */
-function TaskTable({ tasks, label, actions = [] }: { tasks: Task[]; label: string; actions?: RowAction[] }) {
-  const taskLink = useTaskLink();
-  const { t: tr } = usePrefs();
-  return (
-    <div className="scroll">
-      <table aria-label={label}>
-        <colgroup>
-          <col /><col className="c-status" /><col className="c-due" /><col className="c-pri" /><col className="c-who" />
-          {actions.length > 0 && <col className="c-act" />}
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col">{tr('Task')}</th>
-            <th scope="col">{tr('Status')}</th>
-            <th scope="col">{tr('Due date')}</th>
-            <th scope="col">{tr('Priority')}</th>
-            <th scope="col">{tr('Assignee')}</th>
-            {actions.length > 0 && <th scope="col"><span className="sr-only">{tr('Actions')}</span></th>}
-          </tr>
-        </thead>
-        <tbody>
-          {tasks.map((k) => {
-            const pri = PRIORITY_OPTIONS.find((o) => o.value === k.priority) ?? PRIORITY_OPTIONS[2];
-            return (
-              <tr key={k.id}>
-                <th scope="row"><Link {...taskLink(k.id)}>{k.key} · {k.title}</Link></th>
-                <td className={`cat-${k.status.category} st-${k.status.name.toLowerCase().replace(/\s+/g, '-')}`}>{tr(k.status.name)}</td>
-                <td>{k.due_date ? <time dateTime={k.due_date}>{formatDate(k.due_date)}</time> : '—'}</td>
-                <td className={`pr-${k.priority}`}><span className="pri"><img src={pri.icon} alt="" width={16} height={16} />{tr(PRIORITY_LABEL[k.priority])}</span></td>
-                <td>
-                  {k.assignee ? <span className="who"><Avatar user={k.assignee} round />{k.assignee.name}</span> : tr('Unassigned')}
-                </td>
-                {actions.length > 0 && (
-                  <td>
-                    {actions.map((a) => (
-                      <button key={a.text} type="button" className="row-act" disabled={a.disabled || a.busy === k.id} onClick={() => a.onClick(k)}>{a.text}</button>
-                    ))}
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Task table for PMs and developers: status and priority coloured like the Board, and the whole row opens the task. */
+/** Task table of the Backlog tab: status and priority coloured like the Board, and the whole row opens the task. */
 function WorkTable({ tasks, label, empty, dots, actions = [] }: { tasks: Task[]; label: string; empty: string; dots: Map<string, string>; actions?: RowAction[] }) {
   const taskLink = useTaskLink();
   const { t: tr } = usePrefs();
@@ -128,21 +78,21 @@ function WorkTable({ tasks, label, empty, dots, actions = [] }: { tasks: Task[];
   );
 }
 
-/** Pager line and page buttons; developers get the arrow buttons of website-redesign-backlog.html. */
-function SheetPager({ label, page, total, size, dev, onPage }: { label: string; page: number; total: number; size: number; dev: boolean; onPage: (p: number) => void }) {
+/** Pager line and page buttons. */
+function SheetPager({ label, page, total, size, onPage }: { label: string; page: number; total: number; size: number; onPage: (p: number) => void }) {
   const { t: tr } = usePrefs();
   const pages = Math.max(1, Math.ceil(total / size));
   const from = total ? (page - 1) * size + 1 : 0;
   const to = Math.min(total, page * size);
   return (
     <div className="pager">
-      <p>{total === 0 && dev ? tr('{n} tasks · {size} per page', { n: 0, size }) : tr('Showing {from}–{to} of {total} tasks · {n} per page', { from, to, total, n: size })}</p>
+      <p>{tr('Showing {from}–{to} of {total} tasks · {n} per page', { from, to, total, n: size })}</p>
       <nav aria-label={label}>
-        <button type="button" className={dev ? 'arrow' : undefined} aria-label={dev ? tr('Previous page') : undefined} disabled={page <= 1} onClick={() => onPage(page - 1)}>{dev ? '‹' : tr('Previous')}</button>
+        <button type="button" className="arrow" aria-label={tr('Previous page')} disabled={page <= 1} onClick={() => onPage(page - 1)}>‹</button>
         {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-          <button key={n} type="button" aria-current={n === page ? 'page' : undefined} disabled={dev && total === 0} onClick={() => onPage(n)}>{n}</button>
+          <button key={n} type="button" aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n}</button>
         ))}
-        <button type="button" className={dev ? 'arrow' : undefined} aria-label={dev ? tr('Next page') : undefined} disabled={page >= pages} onClick={() => onPage(page + 1)}>{dev ? '›' : tr('Next')}</button>
+        <button type="button" className="arrow" aria-label={tr('Next page')} disabled={page >= pages} onClick={() => onPage(page + 1)}>›</button>
       </nav>
     </div>
   );
@@ -154,10 +104,9 @@ export function ProjectListPage() {
   const [creating, setCreating] = useState(false);
   const [page, setPage] = useState(1);
   const { user } = useAuth();
-  const isPm = usesPmScreens(user?.role);
-  const dev = !isPm;
-  // PMs and developers share the new look; Managers keep the plain sheets.
-  const modern = dev || user?.role === 'pm';
+  const isPm = user?.role === 'pm';
+  const dev = user?.role === 'developer';
+  const readOnly = tasksReadOnly(user?.role);
   const [backlogPage, setBacklogPage] = useState(1);
   const url = useUrlFilter();
   const { filter, setFilter, clear } = url;
@@ -235,7 +184,7 @@ export function ProjectListPage() {
 
   return (
     <div className="task-list-page bl2">
-      {isPm && (
+      {!dev && (
         <div className="bl-toolbar">
           <div className="export-menu">
             <button
@@ -247,13 +196,15 @@ export function ProjectListPage() {
               onClick={() => setMenu((o) => !o)}
               onKeyDown={(e) => e.key === 'Escape' && setMenu(false)}
             >
-              {tr(exporting ? 'Exporting…' : 'Import / Export')} ▾
+              {tr(exporting ? 'Exporting…' : isPm ? 'Import / Export' : 'Export')} ▾
             </button>
             {menu && (
               <ul className="export-list" role="menu">
-                <li role="none">
-                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setImporting(true); }}>{tr('Import from XLSX or CSV')}</button>
-                </li>
+                {isPm && (
+                  <li role="none">
+                    <button type="button" role="menuitem" onClick={() => { setMenu(false); setImporting(true); }}>{tr('Import from XLSX or CSV')}</button>
+                  </li>
+                )}
                 {EXPORT_FORMATS.map((f) => (
                   <li key={f} role="none">
                     <button type="button" role="menuitem" disabled={data.items.length === 0} onClick={() => runExport(f)}>{tr('Export as {format}', { format: f.toUpperCase() })}</button>
@@ -282,40 +233,23 @@ export function ProjectListPage() {
       <section className="sheet" aria-label={tr('Board')}>
         <div className="bl-head">
           <h2>{tr('Board')}</h2>
-          {modern && <span className="bl-count">{board.length}</span>}
+          <span className="bl-count">{board.length}</span>
         </div>
-        {modern ? (
-          <WorkTable tasks={shown} label={tr('Board')} dots={dots} actions={boardActions} empty={tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')} />
-        ) : board.length === 0 ? (
-          <p className="sheet-empty">{tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')}</p>
-        ) : (
-          <TaskTable tasks={shown} label={tr('Board')} actions={boardActions} />
-        )}
-        {(!modern || board.length > PER_PAGE) && <SheetPager label={tr('Pagination')} page={current} total={board.length} size={PER_PAGE} dev={modern} onPage={setPage} />}
+        <WorkTable tasks={shown} label={tr('Board')} dots={dots} actions={boardActions} empty={tr(filtered ? 'No matching board tasks. Try changing or clearing the filters.' : 'No tasks on the Board yet.')} />
+        {board.length > PER_PAGE && <SheetPager label={tr('Pagination')} page={current} total={board.length} size={PER_PAGE} onPage={setPage} />}
       </section>
       <section className="sheet backlog" aria-label={tr('Backlog')}>
         <div className="bl-head">
           <h2>{tr('Backlog')}</h2>
-          {modern && <span className="bl-count">{backlog.length}</span>}
-          {modern && (
+          <span className="bl-count">{backlog.length}</span>
+          {!readOnly && (
             <button type="button" className="bl-create" onClick={() => setCreating(true)}>
               <span aria-hidden="true">＋</span> {tr('Create task')}
             </button>
           )}
         </div>
-        {modern ? (
-          <WorkTable tasks={backlogShown} label={tr('Backlog')} dots={dots} actions={backlogActions} empty={tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.')} />
-        ) : backlog.length === 0 ? (
-          <p className="sheet-empty">{tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.')}</p>
-        ) : (
-          <TaskTable tasks={backlog} label={tr('Backlog')} actions={backlogActions} />
-        )}
-        {!modern && (
-          <button type="button" className="create-task" onClick={() => setCreating(true)}>
-            <span aria-hidden="true">＋</span> {tr('Create task')}
-          </button>
-        )}
-        {modern && backlog.length > PER_PAGE && <SheetPager label={tr('Backlog pages')} page={backlogCurrent} total={backlog.length} size={PER_PAGE} dev onPage={setBacklogPage} />}
+        <WorkTable tasks={backlogShown} label={tr('Backlog')} dots={dots} actions={backlogActions} empty={tr(filtered ? 'No matching backlog tasks. Try changing or clearing the filters.' : 'No backlog tasks yet. Tasks here stay off the Board until planned.')} />
+        {backlog.length > PER_PAGE && <SheetPager label={tr('Backlog pages')} page={backlogCurrent} total={backlog.length} size={PER_PAGE} onPage={setBacklogPage} />}
       </section>
       {importing && <JiraImportDialog projects={[project]} defaultProjectId={project.id} onClose={() => setImporting(false)} />}
       {creating && <QuickCreateTask projectId={project.id} statuses={statuses} onClose={() => setCreating(false)} />}

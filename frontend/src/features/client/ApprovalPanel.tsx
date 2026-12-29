@@ -50,7 +50,6 @@ export function ApprovalPanel({ cr, projectId, onProblem }: { cr: CrItem; projec
   return (
     <section className="crw-panel" aria-labelledby="crw-approval">
       <h3 id="crw-approval">{t('Your approval is needed')}</h3>
-      <p>{t('Your Account Manager assessed this change. Please check what it means, then approve or decline it.')}</p>
       <dl className="crw-facts">
         <div><dt>{t('Schedule impact')}</dt><dd>{scheduleText(t, cr.impact_schedule_value ?? 0, cr.impact_schedule_unit)}</dd></div>
         {cr.milestone && <div><dt>{t('Milestone')}</dt><dd>{cr.milestone.code} · {cr.milestone.name}</dd></div>}
@@ -66,8 +65,8 @@ export function ApprovalPanel({ cr, projectId, onProblem }: { cr: CrItem; projec
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Your project team can read this note.')} />
       </label>
       <div className="crw-actions">
-        <button type="button" className="cr-btn" disabled={decide.isPending || milestoneChanged} onClick={() => setAsking('approved')}>{t('Approve')}</button>
-        <button type="button" className="cr-ghost" disabled={decide.isPending} onClick={() => setAsking('declined')}>{t('Decline')}</button>
+        <button type="button" className="btn primary" disabled={decide.isPending || milestoneChanged} onClick={() => setAsking('approved')}>{t('Approve')}</button>
+        <button type="button" className="btn secondary" disabled={decide.isPending} onClick={() => setAsking('declined')}>{t('Decline')}</button>
       </div>
       {asking && (
         <ConfirmDialog

@@ -38,7 +38,6 @@ function DataCenter({ projectId }: { projectId: string }) {
   return (
     <div className="dmc">
       <h2>{t('Data Management Center')}</h2>
-      {role !== 'pm' && <p className="dmc-intro">{t('Share documents with your project team and talk to them here.')}</p>}
       <div className="dmc-cols">
         <DocumentsPanel side={side} projectId={projectId} query={query} search={search} onSearch={setSearch} />
         <ChatPanel side={side} projectId={projectId} query={messages} />

@@ -85,6 +85,8 @@ export interface ClientContact {
 
 export interface ClientNotification {
   id: string;
+  /** Who did it; null for what the system reports. */
+  actor: { id: string; name: string } | null;
   headline: string;
   meta: string;
   /** App path the notification opens. */

@@ -1,0 +1,4 @@
+/* The dropdown above a list (FilterSelect). The class is doubled so page styles for plain selects do not win. */
+select.filter-select.filter-select { flex: none; width: auto; max-width: 100%; height: 34px; margin-block: 0; padding: 0 30px 0 10px; border: 1px solid var(--bf-line, var(--line)); border-radius: 8px; appearance: none; background: var(--bf-surface, var(--surface)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237C86A3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; color: var(--bf-ink, var(--ink)); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+select.filter-select.filter-select:focus-visible { outline: 2px solid var(--dv-link, var(--link)); outline-offset: 1px; }
+select.filter-select.filter-select:disabled { opacity: .6; cursor: default; }

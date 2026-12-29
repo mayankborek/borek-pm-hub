@@ -1,0 +1,108 @@
+/* Admin Access: people, role matrix and one person's project permissions. The list card itself is adminList.css. */
+.admin-access .bf-head { margin-bottom: 14px; }
+.admin-access .dash-tabs { margin-bottom: 14px; border-bottom-color: var(--bf-line); }
+.admin-access .dash-tabs a { color: var(--bf-muted); }
+.admin-access .dash-tabs a:is(.on, :hover) { color: var(--bf-ink); }
+.admin-access .dash-tabs a.on { border-bottom-color: var(--dv-link); }
+.access-intro { margin-bottom: 16px; color: var(--bf-muted); font-size: 13px; line-height: 20px; }
+.access-export { height: 34px; padding: 0 12px; border-radius: 8px; font-size: 12px; }
+.access-export svg { width: 14px; height: 14px; }
+.access-picked { display: flex; align-items: center; gap: 10px; color: var(--bf-ink); font-size: 12px; font-weight: 600; }
+.bf-app .access-picked .bf-link { color: var(--dv-link); }
+
+.admin-access table .tick { width: 52px; padding-right: 16px; }
+.admin-access .tick input { position: relative; z-index: 1; display: block; width: 16px; height: 16px; accent-color: var(--bf-blue); cursor: pointer; }
+.admin-access table .tick + th { padding-left: 0; width: 32%; }
+.admin-access td.go a.access-org { color: var(--dv-link); font-size: 12px; font-weight: 500; }
+.admin-access td.go a.access-org:hover { text-decoration: underline; }
+.access-chips { display: flex; align-items: center; gap: 6px; }
+.access-chip { display: inline-block; max-width: 170px; overflow: hidden; padding: 4px 9px; border-radius: 6px; background: var(--bf-bg); color: var(--bf-ink); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.admin-access tbody tr:hover .access-chip:not(.is-on, .is-all) { background: var(--bf-surface); }
+.access-chip:is(.is-on, .is-all) { background: var(--bf-tint); color: var(--bf-blue); font-weight: 500; }
+.access-more { position: relative; z-index: 1; font-size: 12px; font-weight: 600; }
+.access-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--bf-blue); }
+
+/* Role matrix: the permission names stay in view while the roles scroll. */
+.admin-access .access-matrix { min-width: 920px; table-layout: fixed; }
+.admin-access .access-matrix :is(th, td) { padding: 0 8px; text-align: center; }
+.admin-access .access-matrix :is(thead, tbody) th:first-child { position: sticky; left: 0; z-index: 1; width: 26%; padding-left: 20px; background: var(--bf-surface); text-align: left; white-space: normal; }
+.admin-access .access-matrix thead th { height: 62px; color: var(--bf-ink); font-size: 12px; font-weight: 600; white-space: normal; }
+.admin-access .access-matrix thead :is(button, small) { display: block; margin: 3px auto 0; font-size: 11px; font-weight: 500; }
+.admin-access .access-matrix thead small, .bf-app .access-matrix thead button:disabled { color: var(--bf-muted); font-weight: 400; cursor: default; }
+.bf-app .access-matrix thead button:not(:disabled) { color: var(--dv-link); }
+.admin-access .access-matrix tbody tr { height: 50px; }
+.admin-access .access-matrix tbody tr:hover th:first-child { background: var(--bf-bg); }
+.admin-access .access-matrix tbody th { font-weight: 500; }
+.admin-access .access-matrix tbody td { font-size: 12px; }
+.admin-access .access-matrix tbody tr.group { height: 36px; }
+.admin-access .access-matrix tbody tr.group th { background: var(--bf-bg); color: var(--bf-muted); font-size: 12px; font-weight: 600; }
+.access-switch { position: relative; display: inline-flex; }
+.access-switch .access-dot { position: absolute; top: 7px; right: -13px; }
+.admin-access .access-legend { justify-content: flex-start; gap: 8px 24px; list-style: none; }
+.access-legend b { color: var(--bf-ink); }
+.access-legend .access-dot { margin-right: 3px; vertical-align: 1px; }
+
+/* One person: who they are, their projects on the left, the chosen project's switches on the right. */
+.admin-access .bf-back { color: var(--dv-link); font-size: 13px; font-weight: 500; }
+.access-who { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 16px; margin-bottom: 18px; padding: 18px 20px; }
+.access-who .bf-av { width: 48px; height: 48px; background: var(--bf-tint); color: var(--bf-blue); font-size: 15px; font-weight: 600; }
+.access-who-name { flex: 1 1 200px; min-width: 0; }
+.access-who h1 { font-size: 20px; line-height: 26px; letter-spacing: -.02em; }
+.access-who p { margin-top: 2px; color: var(--bf-muted); font-size: 13px; overflow-wrap: anywhere; }
+.access-who dl { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-right: 16px; }
+.access-who dt { color: var(--bf-muted); font-size: 11.5px; }
+.access-who dd { margin-top: 3px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.access-who .bf-btn { border-radius: 8px; }
+.access-who .bf-btn:hover { border-color: var(--dv-link); }
+
+.access-split { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; align-items: start; }
+.access-projects { position: sticky; top: 88px; display: flex; flex-direction: column; max-height: calc(100vh - 112px); padding: 16px 8px 8px; }
+.access-projects h2 { padding: 0 12px 10px; font-size: 14px; }
+.admin-access .access-projects .workdesk-search { flex: none; margin: 0 4px 8px; }
+.access-projects ul { overflow-y: auto; list-style: none; }
+.access-projects li + li { margin-top: 2px; }
+.access-projects a { display: block; padding: 10px 12px; border-radius: 8px; }
+.access-projects a:hover { background: var(--bf-bg); }
+.access-projects a.on { background: var(--bf-tint); }
+.access-projects a:focus-visible { outline-offset: -2px; }
+.access-projects b { display: block; font-size: 13px; line-height: 19px; font-weight: 500; overflow-wrap: anywhere; }
+.access-projects a.on b { color: var(--bf-blue); font-weight: 600; }
+.access-projects small { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; color: var(--bf-muted); font-size: 11.5px; line-height: 16px; }
+.access-projects em { color: var(--dv-link); font-style: normal; font-weight: 500; }
+.access-none { padding: 14px 20px; color: var(--bf-muted); font-size: 12px; }
+.admin-access .access-project { display: none; align-items: center; color: var(--bf-muted); font-size: 12px; }
+
+.access-permissions { overflow: hidden; }
+.access-permissions > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; }
+.access-permissions h2 { font-size: 16px; line-height: 22px; }
+.access-permissions > header p { margin-top: 3px; color: var(--bf-muted); font-size: 12px; line-height: 18px; }
+.bf-app .access-permissions .bf-link { flex: none; color: var(--dv-link); }
+.access-section { border-top: 1px solid var(--bf-line); }
+.access-section-head { display: flex; align-items: center; padding-right: 20px; }
+.access-section-head h3 { flex: 1; min-width: 0; font-size: 13px; }
+.access-section-head h3 button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 0 8px 20px; border: 0; background: none; font-weight: 600; text-align: left; }
+.access-section-head h3 button:focus-visible { outline-offset: -2px; }
+.access-section-head h3 button:hover { color: var(--dv-link); }
+.access-section-head svg { flex: none; width: 15px; height: 15px; color: var(--bf-muted); transform: rotate(-90deg); transition: transform .15s; }
+.access-section-head button[aria-expanded=true] svg { transform: none; }
+.access-count { margin-left: auto; color: var(--bf-muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.access-section-head > .bf-link { margin-left: 16px; }
+.access-controls { padding: 0 20px 10px 45px; }
+.access-controls label { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 44px; padding: 8px 0; border-top: 1px solid var(--bf-line); font-size: 13px; line-height: 19px; cursor: pointer; }
+.access-controls label:has(input[data-fixed]) { color: var(--bf-muted); cursor: default; }
+.access-controls small { display: block; margin-top: 2px; color: var(--bf-muted); font-size: 11.5px; line-height: 16px; }
+.access-controls label .access-dot { margin-left: 7px; vertical-align: 2px; }
+.access-controls .bf-sw[data-fixed] { opacity: .45; cursor: default; }
+@media (max-width: 1000px) {
+  .access-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .access-projects { display: none; }
+  .admin-access .access-project { display: flex; justify-content: flex-start; }
+}
+@media (max-width: 600px) {
+  .access-section-head { flex-wrap: wrap; }
+  .access-section-head h3 { flex-basis: 100%; }
+  .access-section-head > .bf-link { margin: 0 0 12px 45px; }
+}
+.admin-access .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pm-list-scroll:has(> .access-matrix) { border-radius: 11px 11px 0 0; }
+@media (max-width: 800px) { .admin-access .access-matrix { min-width: 760px; } .admin-access .access-matrix :is(thead, tbody) th:first-child { width: 150px; padding-left: 14px; } }

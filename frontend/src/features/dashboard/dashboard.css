@@ -17,6 +17,8 @@
 .pm-desk-columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 .pm-desk-projects { grid-column: 1; }
 .pm-desk .workdesk-list-footer { margin-top: -1px; justify-content: flex-start; gap: 20px; }
+.pm-desk-side { display: grid; gap: 20px; min-width: 0; }
+.pm-desk-late { color: var(--bf-red); font-weight: 500; }
 .pm-desk-note { margin: 0; padding: 32px 20px; color: var(--bf-muted); font-size: 12px; text-align: center; }
 
 /* The title link covers the row, so the whole row opens it. */

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { useBlockedTasks, type BlockedCategory, type RoadmapType } from './portfolioHealthApi';
 import { ProjectName } from './ProjectName';
@@ -37,15 +38,8 @@ export function BlockedTasksSection({ type, today }: { type: RoadmapType; today:
         <p className="ph-sub">{t('No blocked tasks.')}</p>
       ) : (
         <>
-          <div className="ph-cats" role="group" aria-label={t('Filter by category')}>
-            <button type="button" className={category === null ? 'on' : undefined} aria-pressed={category === null} onClick={() => setCategory(null)}>
-              {t('All')} <b>{all}</b>
-            </button>
-            {CATEGORIES.map((c) => (
-              <button key={c.value} type="button" className={category === c.value ? 'on' : undefined} aria-pressed={category === c.value} onClick={() => setCategory(c.value)}>
-                {t(c.label)} <b>{data.by_category[c.value] ?? 0}</b>
-              </button>
-            ))}
+          <div className="ph-cats">
+            <FilterSelect label="Filter by category" options={[['', 'All categories', all], ...CATEGORIES.map((c) => [c.value, c.label, data.by_category[c.value] ?? 0] as const)]} value={category ?? ''} onChange={(c) => setCategory(c || null)} />
           </div>
           {data.items.length === 0 ? (
             <p className="ph-sub">{t('No blocked tasks in this category.')}</p>

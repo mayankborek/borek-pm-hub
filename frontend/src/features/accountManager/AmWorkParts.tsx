@@ -1,6 +1,6 @@
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import type { WorkPriority } from '@/features/client/types';
-import { PRIORITY_COLOR, PRIORITY_LABEL, avatarColor, initialsOf, priorityPath, statusColor } from './amWork';
+import { PRIORITY_COLOR, PRIORITY_LABEL, priorityPath } from './amWork';
 
 export function PriorityMark({ priority, label = true }: { priority: WorkPriority; label?: boolean }) {
   const { t } = usePrefs();
@@ -13,19 +13,3 @@ export function PriorityMark({ priority, label = true }: { priority: WorkPriorit
     </span>
   );
 }
-
-export function Person({ name, label = true }: { name: string | null; label?: boolean }) {
-  const { t } = usePrefs();
-  if (!name) return <span className="wk-person muted">{label ? t('Unassigned') : '–'}</span>;
-  return (
-    <span className="wk-person" title={name}>
-      <span className="wk-av" style={{ background: avatarColor(name) }}>{initialsOf(name)}</span>
-      {label && name}
-    </span>
-  );
-}
-
-export const StatusText = ({ status }: { status: string }) => {
-  const { t } = usePrefs();
-  return <span style={{ color: statusColor(status) }}>{t(status)}</span>;
-};

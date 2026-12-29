@@ -214,24 +214,6 @@
 :root[data-theme=dark] .dv-rel a { color: #8FB4F5; }
 .dv-rel span { color: var(--bf-muted); flex: none; }
 
-/* --- notifications popover (notifications-panel.html) --- */
-.dv-notif { position: absolute; z-index: 60; right: -102px; top: 57px; width: 400px; max-width: calc(100vw - 32px); background: var(--bf-surface); border: 1px solid var(--bf-line); border-radius: 12px; box-shadow: 0 8px 24px var(--bf-shadow); overflow: hidden; }
-.dv-app .dv-notif h2 { font-size: 17px; line-height: 24px; font-weight: 600; padding: 21px 20px 0; }
-.dv-notif-sub { display: flex; justify-content: space-between; align-items: center; height: 50px; margin-top: 3px; padding: 3px 20px 0; border-bottom: 1px solid var(--bf-line); line-height: 16px; font-size: 12px; color: var(--bf-muted); }
-.dv-notif-sub button { background: none; border: 0; padding: 0; color: #154F91; font-size: 12px; font-weight: 500; cursor: pointer; }
-.dv-notif-sub button:disabled { color: var(--bf-muted); cursor: default; opacity: .6; }
-:root[data-theme=dark] .dv-notif-sub button:not(:disabled) { color: #8FB4F5; }
-.dv-notif ul { list-style: none; max-height: 420px; overflow: auto; }
-.dv-notif li + li { border-top: 1px solid var(--bf-line); }
-.dv-notif li a { display: flex; align-items: flex-start; gap: 12px; min-height: 78px; padding: 18px 20px 16px; }
-.dv-notif li a:hover { background: var(--bf-bg); }
-.dv-notif-av { width: 34px; height: 34px; margin-top: 1px; border-radius: 50%; background: var(--bf-bg); color: #154F91; display: grid; place-items: center; font-size: 10.5px; font-weight: 600; flex: none; }
-.dv-notif-body { flex: 1; min-width: 0; display: block; font-size: 13px; line-height: 20px; font-weight: 500; }
-.dv-notif-body small { display: block; margin-top: 5px; font-size: 11px; font-weight: 400; color: var(--bf-muted); line-height: 16px; }
-.dv-notif-dot { width: 6px; height: 6px; border-radius: 50%; background: #154F91; flex: none; margin-top: 1px; }
-:root[data-theme=dark] .dv-notif-av, :root[data-theme=dark] .dv-notif-dot { color: #8FB4F5; }
-:root[data-theme=dark] .dv-notif-dot { background: #8FB4F5; }
-.dv-notif-empty { padding: 16px 20px; font-size: 13px; font-weight: 500; }
 
 /* Pages that keep their existing markup (My Work, Projects, Profile) sit on the same grey canvas. */
 .dv-content > .page-body, .dv-content > section.page-body { padding: 24px 0 0; }
