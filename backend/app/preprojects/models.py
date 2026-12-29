@@ -117,6 +117,8 @@ class ProjectOfferVersion(IdMixin, Base):
     __table_args__ = (
         UniqueConstraint("offer_id", "number"),
         CheckConstraint(sql_in("source", OfferSource), name="source"),
+        CheckConstraint("(sent_by IS NULL) = (sent_at IS NULL)", name="sent_pair"),
+        CheckConstraint("(edited_by IS NULL) = (edited_at IS NULL)", name="edited_pair"),
     )
 
     offer_id: Mapped[uuid.UUID] = mapped_column(
@@ -131,6 +133,11 @@ class ProjectOfferVersion(IdMixin, Base):
     size_bytes: Mapped[int | None] = mapped_column(BigInteger)
     # Phases and milestones found in an uploaded file (empty = nothing found: fill in by hand).
     extraction: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Who sent the offer to the PM, and who last edited it before that.
+    sent_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    edited_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

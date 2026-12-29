@@ -6,7 +6,7 @@ from logging.config import fileConfig
 from pathlib import Path
 
 from sqlalchemy import pool
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import app.core.model_registry  # noqa: F401  (registers all models on Base.metadata)
@@ -47,7 +47,8 @@ def _do_run_migrations(connection: Connection) -> None:
 async def _run_async_migrations() -> None:
     connect_args = {}
     ca_path = Path(get_settings().db_ssl_ca_path)
-    if ca_path.is_file():
+    host = (make_url(_database_url()).host or "").lower()
+    if ca_path.is_file() and (host.endswith("supabase.co") or "pooler.supabase.com" in host):
         connect_args["ssl"] = ssl.create_default_context(cafile=str(ca_path))
     engine = create_async_engine(
         _database_url(), poolclass=pool.NullPool, connect_args=connect_args

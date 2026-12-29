@@ -57,7 +57,9 @@ jobs:
       - name: Build and push the images
         run: |
           az acr login --name "$REGISTRY"
-          docker build -t "$REGISTRY_HOST/pmhub-api:$TAG" backend
+          docker build -t pmhub-api-base:local backend
+          docker build --build-arg BASE_IMAGE=pmhub-api-base:local \
+            -f deploy/azure/api.Dockerfile -t "$REGISTRY_HOST/pmhub-api:$TAG" .
           docker build -t pmhub-web-base:local frontend
           docker build --build-arg BASE_IMAGE=pmhub-web-base:local \
             -f deploy/azure/web.Dockerfile -t "$REGISTRY_HOST/pmhub-web:$TAG" deploy/azure
@@ -67,8 +69,9 @@ jobs:
       - name: Run database migrations
         run: |
           az config set extension.use_dynamic_install=yes_without_prompt >/dev/null
-          az containerapp job update -g "$RESOURCE_GROUP" -n "$JOB_NAME" \
-            --image "$REGISTRY_HOST/pmhub-api:$TAG" -o none
+          # deploy/azure/migrate.sh: Alembic, the SQL files of supabase/migrations, the accounts.
+          az containerapp job update -g "$RESOURCE_GROUP" -n "$JOB_NAME" --container-name migrate \
+            --image "$REGISTRY_HOST/pmhub-api:$TAG" --command sh /app/migrate.sh -o none
           execution=$(az containerapp job start -g "$RESOURCE_GROUP" -n "$JOB_NAME" --query name -o tsv)
           echo "Migration run: $execution"
           for i in $(seq 1 60); do

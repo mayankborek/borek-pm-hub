@@ -1,11 +1,14 @@
 import asyncio
+from pathlib import Path
 
 import asyncpg
+import pytest
 from sqlalchemy.engine import make_url
 
 from alembic import command
 from alembic.script import ScriptDirectory
-from tests.conftest import alembic_config
+from scripts import apply_sql_migrations as sql_migrations
+from tests.conftest import alembic_config, downgrade, upgrade
 
 
 async def _run(url_text: str, *statements: str) -> list[list[tuple[object, ...]]]:
@@ -31,20 +34,20 @@ def test_a_database_at_0011_gets_the_security_migration_when_upgrading(test_db_u
     config = alembic_config(test_db_url)
     column = """SELECT count(*) FROM information_schema.columns
                 WHERE table_name = 'users' AND column_name = 'token_version'"""
-    command.downgrade(config, "base")  # 0009 is a sibling of 0011: only a rebuild leaves it out
-    command.upgrade(config, "0011")
+    downgrade(config, "base")  # 0009 is a sibling of 0011: only a rebuild leaves it out
+    upgrade(config, "0011")
     try:
         before = asyncio.run(_run(test_db_url, column))[0]
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         after = asyncio.run(_run(test_db_url, column))[0]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
     assert (before, after) == ([(0,)], [(1,)])
 
 
 def test_existing_users_join_the_internal_organisation_when_upgrading(test_db_url: str) -> None:
     config = alembic_config(test_db_url)
-    command.downgrade(config, "0014")
+    downgrade(config, "0014")
     try:
         asyncio.run(
             _run(
@@ -53,7 +56,7 @@ def test_existing_users_join_the_internal_organisation_when_upgrading(test_db_ur
                 "INSERT INTO users (name, email, global_role) VALUES ('P', 'p@x', 'pm')",
             )
         )
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         rows = asyncio.run(
             _run(
                 test_db_url,
@@ -62,7 +65,7 @@ def test_existing_users_join_the_internal_organisation_when_upgrading(test_db_ur
             )
         )[0]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, "TRUNCATE users, organisations CASCADE"))
     assert rows == [("p@x", "Borek Solutions Group", "internal")]
 
@@ -71,7 +74,7 @@ def test_project_creators_become_leads_when_upgrading(test_db_url: str) -> None:
     """Without this, a PM would lose their projects when PMs are limited to own projects."""
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE project_members, projects, users CASCADE"
-    command.downgrade(config, "0012")
+    downgrade(config, "0012")
     try:
         asyncio.run(
             _run(
@@ -92,7 +95,7 @@ def test_project_creators_become_leads_when_upgrading(test_db_url: str) -> None:
                     '00000000-0000-4000-8000-0000000000a1', 'developer')""",
             )
         )
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         rows = asyncio.run(
             _run(
                 test_db_url,
@@ -101,7 +104,7 @@ def test_project_creators_become_leads_when_upgrading(test_db_url: str) -> None:
             )
         )[0]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert rows == [("NOMEMBER", "project_lead"), ("PLAIN", "project_lead")]
 
@@ -110,7 +113,7 @@ def test_projects_with_a_client_become_external_when_upgrading(test_db_url: str)
     """0020: the new rule "external = has a client" must hold for the projects already there."""
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE projects, users, organisations CASCADE"
-    command.downgrade(config, "0019")
+    downgrade(config, "0019")
     try:
         asyncio.run(
             _run(
@@ -126,7 +129,7 @@ def test_projects_with_a_client_become_external_when_upgrading(test_db_url: str)
                    ('OWN', 'o', '00000000-0000-4000-8000-0000000000a1', NULL)""",
             )
         )
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         rows = asyncio.run(
             _run(
                 test_db_url,
@@ -134,7 +137,7 @@ def test_projects_with_a_client_become_external_when_upgrading(test_db_url: str)
             )
         )[0]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert rows == [("CLIENT", "external", "medium", None), ("OWN", "internal", "medium", None)]
 
@@ -154,7 +157,7 @@ def test_existing_offers_when_offers_become_locked(test_db_url: str) -> None:
         ("NULL", project.format(2), "draft"),
     ]
     statuses = "SELECT status FROM project_offers ORDER BY created_at"
-    command.downgrade(config, "0048")
+    downgrade(config, "0048")
     try:
         asyncio.run(
             _run(
@@ -179,7 +182,7 @@ def test_existing_offers_when_offers_become_locked(test_db_url: str) -> None:
                 ),
             )
         )
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         after, audit = asyncio.run(
             _run(
                 test_db_url,
@@ -187,10 +190,10 @@ def test_existing_offers_when_offers_become_locked(test_db_url: str) -> None:
                 "SELECT before->>'status', after->>'status' FROM audit_events ORDER BY 1, 2",
             )
         )
-        command.downgrade(config, "0048")
+        downgrade(config, "0048")
         back = asyncio.run(_run(test_db_url, statuses))[0]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert after == [("incomplete",), ("incomplete",), ("accepted",), ("locked",)]
     assert audit == [("accepted", "incomplete"), ("draft", "incomplete"), ("draft", "locked")]
@@ -198,7 +201,7 @@ def test_existing_offers_when_offers_become_locked(test_db_url: str) -> None:
 
 
 def test_models_and_migrations_are_in_sync(test_db_url: str) -> None:
-    """Fails if a model changed without a new Alembic migration."""
+    """Fails if a model changed without a new SQL migration in supabase/migrations."""
     command.check(alembic_config(test_db_url))
 
 
@@ -242,8 +245,8 @@ def test_status_board_table_keeps_one_valid_row_per_project(test_db_url: str) ->
         "blocker stamp": "INSERT INTO project_status_board (project_id, blocker_updated_at) "
         f"VALUES ('{project}', now())",
     }
-    command.downgrade(config, "0038")
-    command.upgrade(config, "head")
+    downgrade(config, "0038")
+    upgrade(config, "head")
     try:
         _status_board_setup(test_db_url, pm, project)
         failures = {}
@@ -274,12 +277,12 @@ def test_status_board_table_keeps_one_valid_row_per_project(test_db_url: str) ->
                 "FROM project_status_board",
             )
         )[0]
-        command.downgrade(config, "0038")
+        downgrade(config, "0038")
         table = asyncio.run(
             _run(test_db_url, "SELECT to_regclass('project_status_board') IS NULL")
         )[0]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, "TRUNCATE project_status_board, projects, users CASCADE"))
     assert failures == dict.fromkeys(rejected, "rejected")
     assert second == "rejected"
@@ -292,7 +295,7 @@ def test_status_board_rows_keep_their_saver_on_both_parts_when_upgrading(test_db
     puts it back and drops rows that were never saved."""
     config = alembic_config(test_db_url)
     pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
-    command.downgrade(config, "0039")
+    downgrade(config, "0039")
     try:
         _status_board_setup(test_db_url, pm, project)
         asyncio.run(
@@ -302,7 +305,7 @@ def test_status_board_rows_keep_their_saver_on_both_parts_when_upgrading(test_db
                 f"VALUES ('{project}', '{pm}', '2026-12-01T10:00:00Z')",
             )
         )
-        command.upgrade(config, "0040")
+        upgrade(config, "0040")
         stamps = asyncio.run(
             _run(
                 test_db_url,
@@ -311,12 +314,12 @@ def test_status_board_rows_keep_their_saver_on_both_parts_when_upgrading(test_db
                 "client_updated_at = '2026-12-01T10:00:00Z' FROM project_status_board",
             )
         )[0]
-        command.downgrade(config, "0039")
+        downgrade(config, "0039")
         back = asyncio.run(_run(test_db_url, "SELECT updated_by::text FROM project_status_board"))[
             0
         ]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, "TRUNCATE project_status_board, projects, users CASCADE"))
     assert stamps == [(pm, pm, True, True)]
     assert back == [(pm,)]
@@ -329,7 +332,7 @@ def test_blocked_tasks_get_the_other_category_when_upgrading(test_db_url: str) -
     wipe = "TRUNCATE tasks, project_statuses, projects, users CASCADE"
     pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
     status = "00000000-0000-4000-8000-0000000000c1"
-    command.downgrade(config, "0040")
+    downgrade(config, "0040")
     try:
         asyncio.run(
             _run(
@@ -346,7 +349,7 @@ def test_blocked_tasks_get_the_other_category_when_upgrading(test_db_url: str) -
                 f"'Waiting'), ('{project}', 'P-2', 'b', '{status}', '{pm}', '{pm}', NULL)",
             )
         )
-        command.upgrade(config, "0041")
+        upgrade(config, "0041")
         rows = asyncio.run(
             _run(test_db_url, "SELECT key, blocked_category FROM tasks ORDER BY key")
         )[0]
@@ -358,7 +361,7 @@ def test_blocked_tasks_get_the_other_category_when_upgrading(test_db_url: str) -
         except asyncpg.CheckViolationError:
             orphan = "rejected"
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert rows == [("P-1", "other"), ("P-2", None)]
     assert orphan == "rejected"
@@ -370,7 +373,7 @@ def test_attention_items_table_comes_and_goes_with_0042(test_db_url: str) -> Non
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE attention_items, projects, users CASCADE"
     pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
-    command.upgrade(config, "head")
+    upgrade(config, "head")
     try:
         asyncio.run(
             _run(
@@ -394,10 +397,10 @@ def test_attention_items_table_comes_and_goes_with_0042(test_db_url: str) -> Non
             half = "accepted"
         except asyncpg.CheckViolationError:
             half = "rejected"
-        command.downgrade(config, "0041")
+        downgrade(config, "0041")
         gone = asyncio.run(_run(test_db_url, "SELECT to_regclass('attention_items') IS NULL"))[0]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert half == "rejected"
     assert gone == [(True,)]
@@ -409,7 +412,7 @@ def test_existing_milestones_keep_their_state_with_0043(test_db_url: str) -> Non
     config = alembic_config(test_db_url)
     wipe = "TRUNCATE milestones, projects, users CASCADE"
     pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
-    command.downgrade(config, "0042")
+    downgrade(config, "0042")
     try:
         asyncio.run(
             _run(
@@ -425,7 +428,7 @@ def test_existing_milestones_keep_their_state_with_0043(test_db_url: str) -> Non
                 "NULL, NULL)",
             )
         )
-        command.upgrade(config, "0043")
+        upgrade(config, "0043")
         rows = asyncio.run(
             _run(
                 test_db_url,
@@ -441,7 +444,7 @@ def test_existing_milestones_keep_their_state_with_0043(test_db_url: str) -> Non
         except asyncpg.CheckViolationError:
             open_auto = "rejected"
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert rows == [("M-01", True, False), ("M-02", False, False)]
     assert open_auto == "rejected"
@@ -464,7 +467,7 @@ def test_the_backfill_completes_milestones_whose_tasks_are_all_done(test_db_url:
             f"{f"'{finished}'" if finished else 'NULL'}, {'now()' if archived else 'NULL'})"
         )
 
-    command.downgrade(config, "0043")
+    downgrade(config, "0043")
     try:
         asyncio.run(
             _run(
@@ -501,7 +504,7 @@ def test_the_backfill_completes_milestones_whose_tasks_are_all_done(test_db_url:
                 ),
             )
         )
-        command.upgrade(config, "0044")
+        upgrade(config, "0044")
         after = asyncio.run(
             _run(
                 test_db_url,
@@ -511,12 +514,12 @@ def test_the_backfill_completes_milestones_whose_tasks_are_all_done(test_db_url:
                 "AND after ->> 'backfill' = 'true'",
             )
         )
-        command.downgrade(config, "0043")
+        downgrade(config, "0043")
         reopened = asyncio.run(
             _run(test_db_url, "SELECT code, completed_at IS NOT NULL FROM milestones ORDER BY code")
         )[0]
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(
             _run(
                 test_db_url,
@@ -563,7 +566,7 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
         "SELECT (to_jsonb(x) - 'filters' - 'from_client' - 'ai')::text "
         "FROM project_reports x ORDER BY id",
     ]
-    command.downgrade(config, "0045")
+    downgrade(config, "0045")
     try:
         asyncio.run(
             _run(
@@ -584,7 +587,7 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
             )
         )
         before = asyncio.run(_run(test_db_url, *snapshot))
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         after = asyncio.run(_run(test_db_url, *snapshot))
         new_values = asyncio.run(
             _run(
@@ -594,10 +597,10 @@ def test_upgrading_0045_to_head_keeps_every_existing_row_and_rolling_back_too(
                 "SELECT filters::text FROM project_reports",
             )
         )
-        command.downgrade(config, "0045")
+        downgrade(config, "0045")
         rolled_back = asyncio.run(_run(test_db_url, *snapshot))
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert before == after == rolled_back
     assert new_values[0] == [(13, 1, admin)]  # seeded for the administrator, not the oldest user
@@ -617,7 +620,7 @@ def test_0053_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> 
         "FROM change_requests x ORDER BY code"
     )
     dates = "SELECT due_date::text, original_due_date::text FROM milestones"
-    command.downgrade(config, "0052")
+    downgrade(config, "0052")
     try:
         asyncio.run(
             _run(
@@ -640,7 +643,7 @@ def test_0053_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> 
             )
         )
         before = asyncio.run(_run(test_db_url, old, dates))
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         after = asyncio.run(_run(test_db_url, old, dates))
         asyncio.run(
             _run(
@@ -649,12 +652,12 @@ def test_0053_keeps_change_requests_and_can_be_rolled_back(test_db_url: str) -> 
                 "sent_to_client_at = now() WHERE code = 'CR-02'",
             )
         )
-        command.downgrade(config, "0052")
+        downgrade(config, "0052")
         rolled_back = asyncio.run(
             _run(test_db_url, "SELECT code, status FROM change_requests ORDER BY code", dates)
         )
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert before == after
     assert rolled_back[0] == [
@@ -673,7 +676,7 @@ def test_0054_leaves_what_the_client_asked_for_empty_on_old_requests(test_db_url
     pm, project = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b1"
     stone = "00000000-0000-4000-8000-0000000000c1"
     kept = "SELECT milestone_id::text, requested_date::text, version FROM change_requests"
-    command.downgrade(config, "0053")
+    downgrade(config, "0053")
     try:
         asyncio.run(
             _run(
@@ -692,7 +695,7 @@ def test_0054_leaves_what_the_client_asked_for_empty_on_old_requests(test_db_url
             )
         )
         before = asyncio.run(_run(test_db_url, kept))
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         after = asyncio.run(
             _run(
                 test_db_url,
@@ -700,10 +703,57 @@ def test_0054_leaves_what_the_client_asked_for_empty_on_old_requests(test_db_url
                 "SELECT client_milestone_id, client_requested_date FROM change_requests",
             )
         )
-        command.downgrade(config, "0053")
+        downgrade(config, "0053")
         rolled_back = asyncio.run(_run(test_db_url, kept))
     finally:
-        command.upgrade(config, "head")
+        upgrade(config, "head")
         asyncio.run(_run(test_db_url, wipe))
     assert before[0] == after[0] == rolled_back[0]
     assert after[1] == [(None, None)]
+
+
+def test_sql_migrations_are_applied_once_and_can_be_rolled_back(test_db_url: str) -> None:
+    config = alembic_config(test_db_url)
+    columns = """SELECT count(*) FROM information_schema.columns
+                 WHERE table_name = 'project_offer_versions' AND column_name = 'sent_by'"""
+    recorded = "SELECT version FROM supabase_migrations.schema_migrations"
+    try:
+        assert asyncio.run(sql_migrations.apply(test_db_url)) == []  # the fixture applied them
+        applied = asyncio.run(_run(test_db_url, columns, recorded))
+        downgrade(config, "0054")
+        rolled_back = asyncio.run(_run(test_db_url, columns, recorded))
+    finally:
+        upgrade(config, "head")
+    names = {p.name for p in sql_migrations.sql_folder("migrations").glob("*.sql")}
+    assert applied[0] == [(1,)] and {str(r[0]) for r in applied[1]} == {n[:14] for n in names}
+    assert rolled_back == [[(0,)], []]
+    # Every migration comes with its rollback.
+    assert names == {p.name for p in sql_migrations.sql_folder("rollbacks").glob("*.sql")}
+
+
+def test_a_failing_sql_migration_leaves_nothing_behind(
+    test_db_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "20990101000000_broken.sql").write_text(
+        "begin;\ncreate table half_done (id int);\nselect 1 / 0;\ncommit;\n"
+    )
+    monkeypatch.setattr(sql_migrations, "sql_folder", lambda name: tmp_path)
+    with pytest.raises(asyncpg.DivisionByZeroError):
+        asyncio.run(sql_migrations.apply(test_db_url))
+    left = asyncio.run(
+        _run(
+            test_db_url,
+            "SELECT to_regclass('half_done') IS NULL",
+            "SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20990101000000'",
+        )
+    )
+    assert left == [[(True,)], []]
+
+
+def test_the_hosted_supabase_is_never_migrated(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def no_connection(url: object) -> None:
+        raise AssertionError("connected")
+
+    monkeypatch.setattr(sql_migrations, "connect", no_connection)
+    for host in ("aws-0-eu-north-1.pooler.supabase.com", "db.abc.supabase.co"):
+        assert asyncio.run(sql_migrations.apply(f"postgresql+asyncpg://u:p@{host}/postgres")) == []

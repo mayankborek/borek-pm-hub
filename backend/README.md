@@ -171,6 +171,19 @@ copy backend\.env.example backend\.env
 docker compose up --build
 ```
 
+## Database migrations
+
+Alembic ends at `0054`. Every later schema change is a SQL file in `supabase/migrations/`
+(`<YYYYMMDDHHMMSS>_<name>.sql`), with a rollback of the same name in `supabase/rollbacks/`. A
+database is built by both, in this order (Docker and the tests do it themselves):
+
+```
+alembic upgrade head
+python -m scripts.apply_sql_migrations
+```
+
+The script skips the hosted Supabase database: apply the files there by hand, after approval.
+
 ## Sign-in modes and accounts
 
 `AUTH_MODE` in `backend/.env`:
@@ -186,7 +199,7 @@ docker compose up --build
 `backend/.env`. `docker compose up` then creates `qa.manager@borek.test`, `qa.pm@borek.test` and
 `qa.dev@borek.test` on every start if they are missing
 (`python -m scripts.bootstrap_users`; add `--reset-passwords` to overwrite). On a server run the same
-command after `alembic upgrade head`, with the variables set in that environment.
+command after the migrations (above), with the variables set in that environment.
 
 **Before releasing the client approval of change requests**, run `python -m scripts.check_account_managers`.
 It only reads: it lists clients with a live project and no active Account Manager. Their change requests

@@ -41,10 +41,11 @@ services:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - ./backend/scripts:/app/scripts
+      - ./supabase:/app/supabase:ro   # SQL migrations, run after the Alembic ones
       - pmhub_uploads:/app/uploads   # task attachment files
     # Apply database migrations, create the QA accounts (only if BOOTSTRAP_*_PASSWORD is set in
     # backend/.env; safe to repeat), then start the API with auto-reload.
-    command: sh -c "alembic upgrade head && python -m scripts.bootstrap_users && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "alembic upgrade head && python -m scripts.apply_sql_migrations && python -m scripts.bootstrap_users && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     depends_on:
       db:
         condition: service_healthy

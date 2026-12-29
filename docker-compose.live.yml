@@ -86,9 +86,11 @@ services:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
       - pmhub_live_uploads:/app/uploads   # task attachment files
+      - ./supabase:/app/supabase:ro   # SQL migrations, run after the Alembic ones
     # Migrations, then the two administrator accounts (safe to repeat), then the API.
     command: >
       sh -c "alembic upgrade head
+      && python -m scripts.apply_sql_migrations
       && python -m scripts.bootstrap_users
       && exec gunicorn app.main:app -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000"
     depends_on:

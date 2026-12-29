@@ -10,6 +10,7 @@ from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import DateTime, MetaData, Uuid, func, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -58,11 +59,13 @@ def create_engine(database_url: str | None = None) -> AsyncEngine:
     connect_args: dict[str, object] = {
         "server_settings": {"statement_timeout": str(settings.db_statement_timeout_ms)}
     }
+    effective_url = database_url or settings.database_url
     ca_path = Path(settings.db_ssl_ca_path)
-    if ca_path.is_file():
+    host = (make_url(effective_url).host or "").lower()
+    if ca_path.is_file() and (host.endswith("supabase.co") or "pooler.supabase.com" in host):
         connect_args["ssl"] = ssl.create_default_context(cafile=str(ca_path))
     return create_async_engine(
-        database_url or settings.database_url,
+        effective_url,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_pre_ping=True,

@@ -6,7 +6,7 @@ The `main` branch runs in its own resource group, separate from dev (`dev-borek-
 |---|---|---|
 | Resource group | `borek-pm-hub` | West Europe, subscription "Azure subscription 1" |
 | Container app | `borek-pm-hub` | `web` (nginx + frontend) and `api` (gunicorn) in one replica; autoscale 1-3 replicas on HTTP load |
-| Migration job | `borek-pm-hub-migrate` | `alembic upgrade head` + `scripts.bootstrap_users`, run before every rollout |
+| Migration job | `borek-pm-hub-migrate` | `migrate.sh`: `alembic upgrade head`, then the SQL files of `supabase/migrations/`, then `scripts.bootstrap_users`; run before every rollout |
 | Database | `borek-pm-hub-db` | PostgreSQL 16 Flexible Server, Burstable B1ms, 32 GB, 7-day backups |
 | Registry | `borekpmhub` | ACR Basic |
 | Secrets | `borek-pm-hub-kv` | `database-url`, `secret-key`, `postgres-password`, `breakglass-password` |

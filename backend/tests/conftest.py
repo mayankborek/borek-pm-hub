@@ -1,8 +1,9 @@
 """Test database fixtures.
 
 Tests run against a separate database (<name>_test) on the same Postgres server as DATABASE_URL.
-It is created if missing and built by running the real Alembic migrations. With pytest-xdist
-(`pytest -n 4`) every worker gets its own database, so workers never see each other's data.
+It is created if missing and built by running the real migrations: Alembic, then the SQL files of
+supabase/migrations. With pytest-xdist (`pytest -n 4`) every worker gets its own database, so
+workers never see each other's data.
 """
 
 import asyncio
@@ -28,6 +29,7 @@ from app.projects.models import Project, ProjectClientContact, ProjectMember
 from app.tasks import statuses
 from app.tasks.models import Task, WorkflowStatus
 from app.users.models import User
+from scripts import apply_sql_migrations as sql_migrations
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -35,6 +37,8 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 def _test_url() -> str:
     """<name>_test, or <name>_test_gw0, _gw1, ... with pytest-xdist: one database per worker."""
     url = make_url(get_settings().database_url)
+    if sql_migrations.is_supabase(url):  # the tests create and wipe databases
+        pytest.exit("DATABASE_URL points to the hosted Supabase. Use a local PostgreSQL.", 2)
     worker = os.environ.get("PYTEST_XDIST_WORKER")
     name = f"{url.database}_test" + (f"_{worker}" if worker else "")
     return url.set(database=name).render_as_string(hide_password=False)
@@ -65,14 +69,54 @@ def alembic_config(url_text: str) -> Config:
     return config
 
 
+def upgrade(config: Config, revision: str) -> None:
+    """Alembic, and at its head also the SQL migrations, like every start of the app."""
+    command.upgrade(config, revision)
+    if revision == "head":
+        asyncio.run(sql_migrations.apply(config.get_main_option("sqlalchemy.url") or ""))
+
+
+def downgrade(config: Config, revision: str) -> None:
+    """The SQL migrations build on Alembic's head, so they are rolled back first."""
+    asyncio.run(_roll_back_sql(config.get_main_option("sqlalchemy.url") or ""))
+    command.downgrade(config, revision)
+
+
+async def _roll_back_sql(url_text: str) -> None:
+    connection = await sql_migrations.connect(make_url(url_text))
+    try:
+        if not await connection.fetchval(
+            "SELECT to_regclass('supabase_migrations.schema_migrations') IS NOT NULL"
+        ):
+            return
+        for path in sorted(sql_migrations.sql_folder("rollbacks").glob("*.sql"), reverse=True):
+            row = "supabase_migrations.schema_migrations WHERE version = $1"
+            version = path.name.split("_")[0]
+            if await connection.fetchval(f"SELECT 1 FROM {row}", version):
+                await connection.execute(path.read_text(encoding="utf-8"))
+                await connection.execute(f"DELETE FROM {row}", version)
+    finally:
+        await connection.close()
+
+
+async def _empty_database(url_text: str) -> None:
+    connection = await sql_migrations.connect(make_url(url_text))
+    try:
+        await connection.execute(
+            "DROP SCHEMA IF EXISTS supabase_migrations CASCADE; "
+            "DROP SCHEMA public CASCADE; CREATE SCHEMA public"
+        )
+    finally:
+        await connection.close()
+
+
 @pytest.fixture(scope="session")
 def test_db_url() -> str:
     """Create the test database and bring it to the latest migration."""
     url_text = _test_url()
     asyncio.run(_create_database_if_missing(url_text))
-    config = alembic_config(url_text)
-    command.downgrade(config, "base")  # start from a clean schema every run
-    command.upgrade(config, "head")
+    asyncio.run(_empty_database(url_text))  # start from a clean schema every run
+    upgrade(alembic_config(url_text), "head")
     return url_text
 
 
