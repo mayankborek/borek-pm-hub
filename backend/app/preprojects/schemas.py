@@ -1,18 +1,35 @@
 import uuid
 from collections.abc import Callable
 from datetime import date, datetime
-from typing import Self
+from typing import Annotated, Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
-from app.common.validation import check_date, clean_optional_text, clean_text
-from app.organisations.schemas import PersonBrief
+from app.common.validation import (
+    MAX_DATE,
+    MIN_DATE,
+    check_date,
+    clean_optional_text,
+    clean_text,
+    has_control_chars,
+)
+from app.organisations.schemas import OrganisationBrief, PersonBrief
 from app.preprojects.models import OfferSource, OfferStatus
 from app.projects.schemas import clean_project_code
 
 MAX_PHASES = 30
 MAX_MILESTONES = 100
 MAX_TEAM = 100
+MAX_CONTACTS = 50
+MAX_PAGE_NUMBER = 10_000
 
 
 def _opt(max_length: int, label: str) -> Callable[[str | None], str | None]:
@@ -88,6 +105,10 @@ class PreProjectBrief(BaseModel):
         description="Nobody has added an offer yet. False with `offer_status` null: the viewer is "
         "the PM and the offer has not been sent to them."
     )
+    made_from_offer: bool = Field(
+        description="The Pre-Project began with the upload of its offer. Until AI has read it, "
+        "`client_name` is then only the name of the file."
+    )
     project_id: uuid.UUID | None
     updated_at: datetime
 
@@ -105,12 +126,41 @@ class PreProjectOut(PreProjectBrief):
     )
 
 
+class OfferCard(BaseModel):
+    """What a list shows of an offer. Reading it is not a view of the offer."""
+
+    file_name: str | None = Field(description="The uploaded file. Null: written with the form.")
+    created_by: PersonBrief | None = Field(description="Who uploaded the file (or saved the form).")
+    created_at: datetime
+    client: str | None = Field(
+        description="The client of the offer. Null: not known yet, see `made_from_offer`."
+    )
+    project_name: str | None
+    summary: str | None = Field(description="The beginning of it.")
+    start_date: date | None
+    end_date: date | None
+    phases: int = Field(description="How many.")
+    milestones: int = Field(description="How many.")
+    sent_by: PersonBrief | None
+    sent_at: datetime | None = Field(description="Null also for offers sent before this was kept.")
+
+
+class PreProjectListItem(PreProjectBrief):
+    offer: OfferCard | None = Field(
+        description="Null without an offer, and like `offer_status` for the PM until it is sent."
+    )
+
+
 class PreProjectListOut(BaseModel):
-    items: list[PreProjectBrief]
+    items: list[PreProjectListItem]
     total: int
     page: int
     page_size: int
     can_create: bool = Field(default=False, description="The user may add a Pre-Project (Manager).")
+
+
+class WaitingOffersOut(BaseModel):
+    waiting: int = Field(description="Offers sent to the viewer and not accepted yet.")
 
 
 class PreProjectOptions(BaseModel):
@@ -127,23 +177,43 @@ class PreProjectOptions(BaseModel):
 # --- Project Offer ----------------------------------------------------------------------------
 
 
-class OfferPhase(BaseModel):
+# The page of the file an item was found on.
+SourcePage = Annotated[int | None, Field(ge=1, le=MAX_PAGE_NUMBER)]
+
+
+class _PhaseFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(max_length=200)
-    start_date: date
-    end_date: date
+    start_date: date | None = None
+    end_date: date | None = None
+    description: str | None = Field(default=None, max_length=2000)
 
     @field_validator("name")
     @classmethod
     def _name(cls, value: str) -> str:
         return clean_text(value, label="Phase name")
 
+    @field_validator("description")
+    @classmethod
+    def _description(cls, value: str | None) -> str | None:
+        return clean_optional_text(value, max_length=2000, label="Description")
+
     @field_validator("start_date", "end_date")
     @classmethod
-    def _date(cls, value: date) -> date:
-        check_date(value, "The date")
-        return value
+    def _date(cls, value: date | None) -> date | None:
+        return check_date(value, "The date")
+
+
+class DraftPhase(_PhaseFields):
+    """A phase of an offer that is still checked: the offer may not state its dates."""
+
+    page: SourcePage = Field(default=None, description="The page of the file it was found on.")
+
+
+class OfferPhase(DraftPhase):
+    start_date: date
+    end_date: date
 
     @model_validator(mode="after")
     def _order(self) -> Self:
@@ -152,13 +222,15 @@ class OfferPhase(BaseModel):
         return self
 
 
-class OfferMilestone(BaseModel):
+class _MilestoneFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(max_length=200)
     phase: str | None = Field(default=None, max_length=200, description="A phase name.")
-    due_date: date
-    deliverable: str | None = Field(default=None, max_length=2000)
+    due_date: date | None = None
+    deliverable: str | None = Field(
+        default=None, max_length=2000, description="Also the acceptance criterion."
+    )
 
     @field_validator("title")
     @classmethod
@@ -177,9 +249,34 @@ class OfferMilestone(BaseModel):
 
     @field_validator("due_date")
     @classmethod
-    def _date(cls, value: date) -> date:
-        check_date(value, "The date")
-        return value
+    def _date(cls, value: date | None) -> date | None:
+        return check_date(value, "The date")
+
+
+class DraftMilestone(_MilestoneFields):
+    """A milestone of an offer that is still checked: the offer may not state its date."""
+
+    page: SourcePage = Field(default=None, description="The page of the file it was found on.")
+
+
+class OfferMilestone(DraftMilestone):
+    due_date: date
+
+
+class OfferContact(BaseModel):
+    """A person on the client's side named in the offer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=200)
+    role: str | None = Field(default=None, max_length=200)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        return clean_text(value, label="Contact name")
+
+    _role = field_validator("role")(_opt(200, "Role"))
 
 
 def _check_plan(phases: list[OfferPhase], milestones: list[OfferMilestone]) -> None:
@@ -191,17 +288,27 @@ def _check_plan(phases: list[OfferPhase], milestones: list[OfferMilestone]) -> N
             raise ValueError(f"Milestone “{m.title}”: the phase “{m.phase}” is not in the list.")
 
 
-class OfferForm(BaseModel):
-    """The content of an offer as stored. Offers saved before 0049 have no project name, code or
-    team; `OfferInput` is what a new one must bring."""
+class _OfferDetails(BaseModel):
+    """What an offer says about the project as a whole."""
 
     model_config = ConfigDict(extra="forbid")
 
-    client: str = Field(max_length=200)
     project_name: str | None = Field(default=None, max_length=200)
+    summary: str | None = Field(default=None, max_length=20_000)
+    description: str | None = Field(default=None, max_length=20_000)
+    start_date: date | None = Field(default=None, description="Start of the project.")
+    end_date: date | None = Field(default=None, description="End of the project.")
+    client_contacts: list[OfferContact] = Field(default_factory=list, max_length=MAX_CONTACTS)
+
+
+class OfferForm(_OfferDetails):
+    """The content of a complete offer as stored. Offers saved before 0049 have no project name,
+    code or team; `OfferInput` is what a new one must bring. Offers saved with the form have a
+    `scope`; those read by AI have a `description`, dates and client contacts."""
+
+    client: str = Field(max_length=200)
     project_code: str | None = Field(default=None, max_length=40)
     team: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_TEAM)
-    summary: str | None = Field(default=None, max_length=20_000)
     scope: str | None = Field(default=None, max_length=20_000)
     phases: list[OfferPhase] = Field(default_factory=list, max_length=MAX_PHASES)
     milestones: list[OfferMilestone] = Field(default_factory=list, max_length=MAX_MILESTONES)
@@ -210,6 +317,284 @@ class OfferForm(BaseModel):
     def _links(self) -> Self:
         _check_plan(self.phases, self.milestones)
         return self
+
+
+def _read_text(max_length: int, *, one_line: bool = False) -> BeforeValidator:
+    """Text as the AI returned it; anything that is not text counts as not found."""
+
+    def read(value: Any) -> str | None:
+        if not isinstance(value, str):
+            return None
+        kept = " ".join(value.split()) if one_line else value
+        kept = "".join(c for c in kept if not has_control_chars(c, multiline=True))
+        return kept.strip()[:max_length].rstrip() or None
+
+    return BeforeValidator(read)
+
+
+def _read_date(value: Any) -> date | None:
+    """Only a real YYYY-MM-DD date; nothing is guessed from “March 2027” or “week 12”."""
+    try:
+        found = date.fromisoformat(value) if isinstance(value, str) and len(value) == 10 else None
+    except ValueError:
+        return None
+    return found if found and MIN_DATE <= found <= MAX_DATE else None
+
+
+def _read_page(value: Any) -> int | None:
+    is_page = isinstance(value, int) and not isinstance(value, bool)
+    return value if is_page and 1 <= value <= MAX_PAGE_NUMBER else None
+
+
+def _read_items(limit: int, *names: str) -> BeforeValidator:
+    """The items that have a name; one without is dropped, never completed."""
+
+    def named(item: Any) -> bool:
+        return isinstance(item, dict) and any(
+            isinstance(item.get(n), str) and item[n].strip() for n in names
+        )
+
+    def read(value: Any) -> list[Any]:
+        return [i for i in value if named(i)][:limit] if isinstance(value, list) else []
+
+    return BeforeValidator(read)
+
+
+ReadName = Annotated[str | None, _read_text(200, one_line=True)]
+ReadLong = Annotated[str | None, _read_text(2000)]
+ReadText = Annotated[str | None, _read_text(20_000)]
+ReadDate = Annotated[date | None, BeforeValidator(_read_date)]
+ReadPage = Annotated[int | None, BeforeValidator(_read_page)]
+
+
+class _Read(BaseModel):
+    """What was read from a file. Never refused because of a gap or an odd value: that value is
+    null. Field names are those of the prompt in CR 1; the aliases read rows stored before."""
+
+    model_config = ConfigDict(extra="ignore")
+
+
+class ReadPhase(_Read):
+    name: ReadName = None
+    start: ReadDate = Field(None, validation_alias=AliasChoices("start", "start_date"))
+    end: ReadDate = Field(None, validation_alias=AliasChoices("end", "end_date"))
+    description: ReadLong = None
+    page: ReadPage = None
+
+
+class ReadMilestone(_Read):
+    name: ReadName = Field(None, validation_alias=AliasChoices("name", "title"))
+    due: ReadDate = Field(None, validation_alias=AliasChoices("due", "due_date"))
+    phase: ReadName = None
+    acceptance: ReadLong = Field(None, validation_alias=AliasChoices("acceptance", "deliverable"))
+    page: ReadPage = None
+
+
+class ReadContact(_Read):
+    name: ReadName = None
+    role: ReadName = None
+
+
+class OfferExtraction(_Read):
+    """The original result of reading an offer (`extraction`). Edits go to `OfferDraft`."""
+
+    project_name: ReadName = None
+    client: ReadName = None
+    summary: ReadText = None
+    description: ReadText = None
+    start_date: ReadDate = None
+    end_date: ReadDate = None
+    phases: Annotated[list[ReadPhase], _read_items(MAX_PHASES, "name")] = []
+    milestones: Annotated[list[ReadMilestone], _read_items(MAX_MILESTONES, "name", "title")] = []
+    client_contacts: Annotated[list[ReadContact], _read_items(MAX_CONTACTS, "name")] = []
+
+
+class OfferDraft(_OfferDetails):
+    """The editable content of an offer that is not sent yet (`form`). What the offer does not say
+    is null; it is completed before the offer is sent."""
+
+    client: str | None = Field(default=None, max_length=200)
+    phases: list[DraftPhase] = Field(default_factory=list, max_length=MAX_PHASES)
+    milestones: list[DraftMilestone] = Field(default_factory=list, max_length=MAX_MILESTONES)
+
+    @classmethod
+    def from_extraction(cls, found: OfferExtraction) -> Self:
+        """The first draft: exactly what was read. Only the start and end of the project come from
+        the phases when the offer does not state them (CR 1)."""
+        phases = [
+            DraftPhase(
+                name=p.name,
+                start_date=p.start,
+                end_date=p.end,
+                description=p.description,
+                page=p.page,
+            )
+            for p in found.phases
+            if p.name
+        ]
+        names = {p.name.lower(): p.name for p in phases}
+        return cls(
+            project_name=found.project_name,
+            client=found.client,
+            summary=found.summary,
+            description=found.description,
+            start_date=found.start_date
+            or min((p.start_date for p in phases if p.start_date), default=None),
+            end_date=found.end_date
+            or max((p.end_date for p in phases if p.end_date), default=None),
+            phases=phases,
+            milestones=[
+                DraftMilestone(
+                    title=m.name,
+                    due_date=m.due,
+                    # Unknown phase: no phase, rather than a link to nothing.
+                    phase=names.get(m.phase.lower()) if m.phase else None,
+                    deliverable=m.acceptance,
+                    page=m.page,
+                )
+                for m in found.milestones
+                if m.name
+            ],
+            client_contacts=[
+                OfferContact(name=c.name, role=c.role) for c in found.client_contacts if c.name
+            ],
+        )
+
+
+# --- editing the draft ------------------------------------------------------------------------
+
+SavedIndex = Annotated[
+    int | None,
+    Field(
+        ge=0,
+        description="The position (from 0) this row has in the saved `draft`; null for a row that "
+        "was added. It keeps the page of the file and, for a phase, its milestones.",
+    ),
+]
+
+
+def _row_name(value: str, label: str) -> str:
+    """Blank is allowed: a row without a name is dropped when the draft is saved."""
+    return clean_text(value, label=label) if value.strip() else ""
+
+
+class EditPhase(_PhaseFields):
+    saved_index: SavedIndex
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        return _row_name(value, "Phase name")
+
+
+class EditMilestone(_MilestoneFields):
+    saved_index: SavedIndex
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str) -> str:
+        return _row_name(value, "Milestone title")
+
+
+class EditContact(OfferContact):
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        return _row_name(value, "Contact name")
+
+
+class OfferEdit(BaseModel):
+    """Send only what changes; null clears a text or a date. A list replaces the saved one: a row
+    that is left out is removed, and one without a name is dropped. The whole draft is checked, not
+    only what is sent: project name, dates of the phases, due dates. The page of an item can not
+    be sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(ge=1, description="The offer's `version` that was edited.")
+    project_name: str | None = Field(default=None, max_length=200)
+    client: str | None = Field(default=None, max_length=200, description="Legal name.")
+    client_organisation_id: uuid.UUID | None = Field(
+        default=None,
+        description="An existing, active client (`GET /organisations?type=client`); null: none. "
+        "`client` keeps the name in the offer.",
+    )
+    account_manager_id: uuid.UUID | None = Field(
+        default=None, description="An active Account Manager. Only a Manager changes it."
+    )
+    summary: str | None = Field(default=None, max_length=20_000)
+    description: str | None = Field(default=None, max_length=20_000)
+    start_date: date | None = None
+    end_date: date | None = None
+    phases: list[EditPhase] = Field(default_factory=list, max_length=MAX_PHASES)
+    milestones: list[EditMilestone] = Field(
+        default_factory=list,
+        max_length=MAX_MILESTONES,
+        description="Saved in the order of their due dates. When only `phases` is sent, the saved "
+        "milestones follow a renamed phase; those of a removed one have no phase.",
+    )
+    client_contacts: list[EditContact] = Field(default_factory=list, max_length=MAX_CONTACTS)
+
+    _names = field_validator("project_name", "client")(_opt(200, "Name"))
+
+    @field_validator("summary", "description")
+    @classmethod
+    def _text(cls, value: str | None) -> str | None:
+        return clean_optional_text(value, max_length=20_000, label="Text")
+
+    @field_validator("start_date", "end_date")
+    @classmethod
+    def _date(cls, value: date | None) -> date | None:
+        return check_date(value, "The date")
+
+
+class OfferIssue(BaseModel):
+    field: str = Field(description="e.g. `project_name` or `phases.0.end_date` (from 0).")
+    issue: str = Field(
+        description="missing, before_start, duplicate, unknown_phase, too_long or unknown_client; "
+        "when saving also unknown_row and unknown_value. Of a warning: outside_project, "
+        "client_exists, client_archived, "
+        "no_account_manager, inactive_account_manager or not_their_client."
+    )
+    message: str
+
+
+class OfferSendCheck(BaseModel):
+    """Whether the draft is complete enough to be sent to the Project Manager."""
+
+    ready: bool = Field(description="There are no `issues`; warnings do not count.")
+    issues: list[OfferIssue]
+    warnings: list[OfferIssue] = Field(
+        default_factory=list, description="To look at again; the offer can be sent all the same."
+    )
+
+
+class OfferAssignment(BaseModel):
+    """The client organisation and the Account Manager of the offer's Pre-Project."""
+
+    client_organisation: OrganisationBrief | None = Field(
+        description="The existing client that was selected; null: none."
+    )
+    account_manager: PersonBrief | None
+    project_manager: PersonBrief | None = Field(
+        default=None, description="Who the offer goes to, or was sent to."
+    )
+    suggested_project_manager: PersonBrief | None = Field(
+        default=None,
+        description="Before sending, while nobody is assigned: who leads the most projects of the "
+        "same client. Null when nobody does, or two lead equally many.",
+    )
+    client_account_managers: list[PersonBrief] = Field(
+        default_factory=list, description="For a `draft`: who is assigned to the selected client."
+    )
+    suggested_account_manager: PersonBrief | None = Field(
+        default=None,
+        description="The selected client's only Account Manager, while nobody is assigned here. "
+        "Nothing is assigned until a Manager sends `account_manager_id`.",
+    )
+    can_assign_account_manager: bool = Field(
+        default=False, description="A `draft`, and the viewer is a Manager."
+    )
 
 
 class ProjectOfferInput(BaseModel):
@@ -310,6 +695,14 @@ class OfferStep(BaseModel):
     version: int = Field(ge=1)
 
 
+class OfferSend(OfferStep):
+    project_manager_id: uuid.UUID | None = Field(
+        default=None,
+        description="The active Project Manager who gets the offer. Left out: the one the "
+        "Pre-Project has already.",
+    )
+
+
 class OfferVersionOut(BaseModel):
     id: uuid.UUID
     number: int
@@ -318,7 +711,29 @@ class OfferVersionOut(BaseModel):
     size_bytes: int | None
     created_by: PersonBrief
     created_at: datetime
+    edited_by: PersonBrief | None = Field(
+        default=None, description="Who last edited what AI read; null: nobody has."
+    )
+    edited_at: datetime | None = None
+    sent_by: PersonBrief | None = Field(default=None, description="Who sent it to the PM.")
+    sent_at: datetime | None = None
     has_phases: bool = Field(description="The version has phases or milestones to build from.")
+
+
+class OfferReadingOut(BaseModel):
+    """How the reading of an uploaded offer went, or goes."""
+
+    page_count: int | None = None
+    pages_without_text: list[int] = Field(
+        default_factory=list, description="Only a picture: nothing on them could be read."
+    )
+    failure: str | None = Field(
+        default=None,
+        description="Why it could not be read: unreadable, too_long, not_configured, timeout, "
+        "rate_limited, unavailable, refused, incomplete, invalid, interrupted or file_missing.",
+    )
+    message: str | None = Field(default=None, description="The same for the user, in English.")
+    client: str | None = Field(default=None, description="The client as the file names it.")
 
 
 class OfferOut(BaseModel):
@@ -330,11 +745,38 @@ class OfferOut(BaseModel):
     version: int
     versions: list[OfferVersionOut] = Field(description="Newest first; older ones stay available.")
     form: OfferForm | None = Field(
-        description="The newest version's content. Null for a file uploaded to a delivery project."
+        description="The newest version's content. Null for a file uploaded to a delivery project, "
+        "and until the offer is complete: see `draft`."
+    )
+    draft: OfferDraft | None = Field(
+        default=None,
+        description="The content while the offer is read and checked (`reading`, `failed`, "
+        "`draft`); gaps are null.",
+    )
+    reading: OfferReadingOut | None = Field(
+        default=None,
+        description="For an offer that AI reads (`…/from-offer`, `…/offer/from-file`).",
+    )
+    send_check: OfferSendCheck | None = Field(
+        default=None, description="For a `draft`: what is missing before it can be sent."
+    )
+    assignment: OfferAssignment | None = Field(
+        default=None, description="Null for the offer of a project without a Pre-Project."
     )
     team: list[PersonBrief] = Field(description="The team members named in `form`.")
-    can_send: bool = Field(description="Locked, and the viewer may send it to the PM.")
-    can_accept: bool = Field(description="Sent, and the viewer is the PM.")
+    can_edit: bool = Field(
+        default=False, description="A `draft`, and the viewer may edit it (Manager, AM)."
+    )
+    can_send: bool = Field(
+        description="Complete (`draft` without `issues`, or `locked`), and the viewer may send it."
+    )
+    can_accept: bool = Field(
+        description="Sent, the viewer is the PM, and there are no `accept_issues`."
+    )
+    accept_issues: list[OfferIssue] = Field(
+        default_factory=list,
+        description="For the PM of a sent offer: why the project can't be created from it now.",
+    )
     updated_at: datetime
 
 
@@ -343,7 +785,8 @@ class OfferState(BaseModel):
 
     offer: OfferOut | None
     can_add: bool = Field(
-        description="May add the offer (none yet), or complete one from before the lock."
+        description="May add the offer: there is none yet, the one uploaded to an existing "
+        "Pre-Project could not be read, or one from before the lock has to be completed."
     )
     missing: bool = Field(
         description="Show the warning “Project Offer missing”: a Pre-Project or an external "
@@ -361,6 +804,11 @@ class ProjectFromOfferOut(BaseModel):
     phases: int
     milestones: int
     team: int = Field(description="Team members, without the PM who leads the project.")
+    stakeholders: int = Field(default=0, description="Made from the client contacts.")
+    warnings: list[OfferIssue] = Field(
+        default_factory=list,
+        description="not_their_client: the Account Manager will not see the project.",
+    )
 
 
 # --- documents on a Pre-Project ---------------------------------------------------------------

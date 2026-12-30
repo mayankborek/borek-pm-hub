@@ -7,12 +7,13 @@ import { useMyPermissions, usePreProjectsTab } from '@/features/auth/permissions
 import type { Page, Project } from '@/features/projects/types';
 import { Icon, type IconName } from '@/features/client/icons';
 import { api, describeApiError } from '@/shared/api/client';
+import { useWaitingOffers } from '@/features/preProjects/preProjectsApi';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import logo from '@/assets/borek-solutions-nav-white.svg';
 import '@/features/client/clientSidebar.css';
 import './roleSidebar.css';
 
-type Item = { to: string; label: string; icon: IconName; end?: boolean };
+type Item = { to: string; label: string; icon: IconName; end?: boolean; count?: number };
 const item = (to: string, label: string, icon: IconName, end = false): Item => ({ to, label, icon, end });
 
 /** Shared sidebar chrome; each role links only to its own existing route family. */
@@ -23,6 +24,7 @@ export function RoleSidebar() {
   const navigate = useNavigate();
   const permissions = useMyPermissions().data;
   const preProjects = usePreProjectsTab();
+  const waiting = useWaitingOffers().data;
   const [expanded, setExpanded] = useState(false);
   const [projectNavOpen, setProjectNavOpen] = useState(true);
   const [lastProject, setLastProject] = useState('');
@@ -68,7 +70,7 @@ export function RoleSidebar() {
     ...(am && permissions?.my_tasks ? [item(paths.amTasks, 'Task List', 'check')] : []),
     ...(role !== 'developer' ? [item(manager ? paths.managerPortfolioHealth : am ? paths.amPortfolioHealth : paths.portfolioHealth, 'All Projects Status', 'activity')] : []),
     ...(pm ? [item(paths.allChangeRequests, 'Change Requests', 'activity')] : manager || am ? [item(manager ? paths.managerAllChangeRequests : paths.amAllChangeRequests, 'Change Requests', 'activity')] : []),
-    ...(preProjects ? [item(manager ? paths.managerPreProjects : am ? paths.amPreProjects : paths.preProjects, 'Pre-Projects', 'layers')] : []),
+    ...(preProjects ? [{ ...item(manager ? paths.managerPreProjects : am ? paths.amPreProjects : paths.preProjects, 'Pre-Projects', 'layers'), count: pm ? waiting : 0 }] : []),
   ];
   const projectLinks: Item[] = [];
   if (selected) {
@@ -87,7 +89,7 @@ export function RoleSidebar() {
   }
   // Developers have no Projects item: the project list is part of their Dashboard and keeps that item highlighted.
   const onProjects = (link: Item) => role === 'developer' && link.label === 'Overview' && pathname === paths.projects;
-  const renderLink = (link: Item) => <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setExpanded(false)} className={({ isActive }) => `client-nav-link${isActive || onProjects(link) ? ' is-active' : ''}`}><Icon name={link.icon} className="client-nav-icon" /><span>{t(link.label)}</span></NavLink>;
+  const renderLink = (link: Item) => <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setExpanded(false)} className={({ isActive }) => `client-nav-link${isActive || onProjects(link) ? ' is-active' : ''}`}><Icon name={link.icon} className="client-nav-icon" /><span>{t(link.label)}</span>{!!link.count && <span className="client-nav-count" role="img" aria-label={t(link.count === 1 ? '1 offer waiting for you' : '{n} offers waiting for you', { n: link.count })}>{link.count > 99 ? '99+' : link.count}</span>}</NavLink>;
   const logout = async () => {
     if (leaving) return;
     setLeaving(true); setError('');

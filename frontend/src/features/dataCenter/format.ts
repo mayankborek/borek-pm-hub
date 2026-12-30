@@ -16,7 +16,8 @@ export function when(iso: string) {
 }
 
 /** The backend's limit per file (MAX_UPLOAD_MB). The backend decides; checking here only saves sending a large file for nothing. */
-const MAX_BYTES = 25 * 1024 * 1024;
+export const MAX_UPLOAD_MB = 25;
+const MAX_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 
 /** Why a chosen file can not be sent, or undefined. */
 export function refuseFile(file: File): string | undefined {

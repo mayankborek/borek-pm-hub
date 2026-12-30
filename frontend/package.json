@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "test:offer-upload": "node tests/offerUpload.mjs"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.30.0",

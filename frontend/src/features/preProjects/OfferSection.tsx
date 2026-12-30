@@ -24,7 +24,18 @@ import {
 } from './preProjectsApi';
 import './preProjects.css';
 
-const STATUS_LABEL: Record<OfferStatus, string> = { locked: 'Locked', sent: 'Sent', accepted: 'Accepted', incomplete: 'Incomplete' };
+/** `accepting` is only on screen: the Project Manager pressed the button and the server is creating the project. */
+type ShownStatus = OfferStatus | 'accepting';
+export const OFFER_STATUS_LABEL: Record<ShownStatus, string> = {
+  reading: 'Reading',
+  failed: 'Could not read',
+  draft: 'Check and send',
+  locked: 'Locked',
+  sent: 'With Project Manager',
+  accepting: 'Accepting',
+  accepted: 'Accepted · project created',
+  incomplete: 'Incomplete',
+};
 const FILE_TYPES = '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const LOCK_WARNING = 'The offer is locked once you save it. Nobody can change or replace it afterwards.';
 
@@ -45,9 +56,9 @@ function offerError(err: unknown, fallback: string): string {
   return describeApiError(err, translate(fallback));
 }
 
-export const OfferStatusBadge = ({ status }: { status: OfferStatus }) => {
+export const OfferStatusBadge = ({ status }: { status: ShownStatus }) => {
   const { t } = usePrefs();
-  return <span className={`pp-badge pp-offer-${status}`}>{t(STATUS_LABEL[status])}</span>;
+  return <span className={`pp-badge pp-offer-${status}`}>{t(OFFER_STATUS_LABEL[status])}</span>;
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(document.documentElement.lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -300,7 +311,7 @@ function OfferActions({ recordId, clientName, pmName, state }: { recordId: strin
       {state.can_add && <AddOfferButtons start={start} read={read} onDraft={setDraft} />}
       {offer?.can_send && (
         <div className="pp-actions pp-left">
-          <button type="button" className="btn" disabled={!pmName || send.isPending} onClick={() => send.mutate(offer.version, { onSuccess: () => toast.success(t('Offer sent to the Project Manager')), onError: (err) => toast.error(offerError(err, 'The offer could not be sent.')) })}>{t('Send to Project Manager')}</button>
+          <button type="button" className="btn" disabled={!pmName || send.isPending} onClick={() => send.mutate({ version: offer.version }, { onSuccess: () => toast.success(t('Offer sent to the Project Manager')), onError: (err) => toast.error(offerError(err, 'The offer could not be sent.')) })}>{t('Send to Project Manager')}</button>
           <span className="pp-muted">{pmName ? t('Not sent yet. {who} sees the offer once you send it.', { who: pmName }) : t(PROBLEMS.NO_PROJECT_MANAGER)}</span>
         </div>
       )}
@@ -330,11 +341,13 @@ interface OfferPanelProps {
   loading: boolean;
   error: boolean;
   refetch: () => void;
+  /** Off where the page shows the status already. */
+  badge?: boolean;
   children: (state: OfferState) => ReactNode;
 }
 
 /** The Project Offer section: missing, being prepared, incomplete or locked; the actions come from the caller. */
-function OfferPanel({ state, loading, error, refetch, children }: OfferPanelProps) {
+function OfferPanel({ state, loading, error, refetch, badge = true, children }: OfferPanelProps) {
   const { t } = usePrefs();
   if (error) return <ErrorState title="We couldn’t load the offer" onRetry={refetch} />;
   if (loading || !state) return <LoadingState title="Loading offer" />;
@@ -343,7 +356,7 @@ function OfferPanel({ state, loading, error, refetch, children }: OfferPanelProp
     <section className="pp-card" aria-label={t('Project Offer')}>
       <header className="pp-card-head">
         <h3>{t('Project Offer')}</h3>
-        {offer && <OfferStatusBadge status={offer.status} />}
+        {badge && offer && <OfferStatusBadge status={offer.status} />}
       </header>
       {state.missing && <OfferMissing />}
       {!offer && !state.missing && <p className="pp-muted">{t(state.not_sent ? 'The offer is being prepared. You see it once it is sent to you.' : 'There is no offer yet.')}</p>}
@@ -360,7 +373,7 @@ function OfferPanel({ state, loading, error, refetch, children }: OfferPanelProp
 export function PreProjectOffer({ recordId, clientName, pmName }: { recordId: string; clientName: string; pmName: string | null }) {
   const query = usePreProjectOffer(recordId);
   return (
-    <OfferPanel state={query.data} loading={query.isLoading} error={query.isError} refetch={() => void query.refetch()}>
+    <OfferPanel state={query.data} loading={query.isLoading} error={query.isError} refetch={() => void query.refetch()} badge={false}>
       {(state) => <OfferActions recordId={recordId} clientName={clientName} pmName={pmName} state={state} />}
     </OfferPanel>
   );

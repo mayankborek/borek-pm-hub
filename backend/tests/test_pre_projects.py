@@ -111,17 +111,17 @@ async def test_each_role_sees_exactly_its_records_and_nothing_else_by_url(
     assert await ids(world.manager) == everything
     assert await ids(world.admin) == everything  # all, for configuration
     assert await ids(world.pm) == {world.record["id"]}
-    assert await ids(world.am) == {world.record["id"]}
+    assert await ids(world.am) == everything  # the same as the Manager (CR 1)
+    assert await ids(world.other_am) == everything
     assert await ids(world.other_pm) == {other_id}
     # Developer and Client: no tab, no list, no record by direct URL.
     for user in (world.dev, world.client_user):
         assert (await client.get(f"{API}/pre-projects", headers=who(user))).status_code == 403
         assert (await client.get(url(world), headers=who(user))).status_code == 403
     # Someone else's record by direct URL: 403, never the data.
-    for user in (world.other_pm, world.other_am):
-        denied = await client.get(url(world), headers=who(user))
-        assert denied.status_code == 403
-        assert "Acme" not in denied.text
+    denied = await client.get(url(world), headers=who(world.other_pm))
+    assert denied.status_code == 403
+    assert "Acme" not in denied.text
 
 
 async def test_the_details_are_locked_and_only_the_manager_assigns_the_pm(

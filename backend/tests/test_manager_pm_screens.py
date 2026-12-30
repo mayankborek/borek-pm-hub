@@ -67,9 +67,12 @@ KNOWN_DIFFERENCES = {
     ("POST", "/pre-projects"),
     ("PATCH", "/pre-projects/{record_id}"),  # assign the PM, set the status
     # The Manager adds an offer and sends it; the PM accepts it.
+    ("POST", "/pre-projects/from-offer"),
     ("PUT", "/pre-projects/{record_id}/offer"),
+    ("PATCH", "/pre-projects/{record_id}/offer"),
     ("POST", "/pre-projects/{record_id}/offer/read-file"),
     ("POST", "/pre-projects/{record_id}/offer/upload"),
+    ("POST", "/pre-projects/{record_id}/offer/from-file"),
     ("POST", "/pre-projects/{record_id}/offer/send"),
     ("POST", "/pre-projects/{record_id}/offer/accept"),
     ("POST", "/projects/{project_id}/offer/upload"),

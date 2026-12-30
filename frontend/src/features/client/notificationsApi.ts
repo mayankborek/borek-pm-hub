@@ -35,7 +35,10 @@ export function ago(iso: string, now = Date.now()): string {
   return rtf.format(-Math.floor(secs / 86400), 'day');
 }
 
-function headline(n: ApiNotification, role: Role): string {
+/** The offer the signed-in person sent was accepted; the others who hear about it read which offer it was. */
+const isOwnOffer = (n: ApiNotification, userId?: string) => n.type === 'offer.accepted' && !!userId && n.params.sent_by === userId;
+
+function headline(n: ApiNotification, role: Role, userId?: string): string {
   switch (n.type) {
     case 'change_request.review_started':
       return 'Your change request is in review';
@@ -95,8 +98,9 @@ function headline(n: ApiNotification, role: Role): string {
         : t('{who} sent {file}', { who, file: `“${String(n.params.file ?? t('a file'))}”` });
     }
     case 'offer.sent':
-      return t('The offer for {client} is waiting for you to accept it', { client: String(n.params.client ?? n.params.code ?? '') });
+      return t('New offer from {name}', { name: n.actor?.name ?? t('Someone') });
     case 'offer.accepted':
+      if (isOwnOffer(n, userId)) return 'Your project offer was accepted';
       return t('The offer for {client} was accepted. The project {name} was created.', { client: String(n.params.client ?? n.params.code ?? ''), name: String(n.params.name ?? n.params.project ?? '') });
     case 'project.member_added':
       return t('You were added to {name}', { name: String(n.params.name ?? t('a project')) });
@@ -183,10 +187,12 @@ function target(n: ApiNotification, role: Role): string {
   }
 }
 
-function toItem(n: ApiNotification, role: Role): ClientNotification {
-  const text = headline(n, role);
+function toItem(n: ApiNotification, role: Role, userId?: string): ClientNotification {
+  const text = headline(n, role, userId);
   // The item's code or title, unless the sentence already names it.
-  const what = String(n.params.code ?? n.params.title ?? '');
+  const what = isOwnOffer(n, userId)
+    ? [n.params.name ?? n.params.project, n.params.client].filter(Boolean).join(' · ')
+    : String((n.type === 'offer.sent' && n.params.client) || (n.params.code ?? n.params.title ?? ''));
   return {
     id: n.id,
     actor: n.actor ?? null,
@@ -198,7 +204,7 @@ function toItem(n: ApiNotification, role: Role): ClientNotification {
 }
 
 /** The bell's data for a signed-in portal user: newest notifications, unread count and mark-as-read. */
-export function useNotificationFeed(role: Role | undefined) {
+export function useNotificationFeed(role: Role | undefined, userId?: string) {
   const enabled = !!role;
   const qc = useQueryClient();
   const list = useQuery({
@@ -218,14 +224,14 @@ export function useNotificationFeed(role: Role | undefined) {
     onSettled: refresh,
   });
   return {
-    items: role ? (list.data?.items.map((n) => toItem(n, role)) ?? []) : [],
+    items: role ? (list.data?.items.map((n) => toItem(n, role, userId)) ?? []) : [],
     unread: list.data?.unread_count ?? 0,
     loading: list.isLoading,
     failed: list.isError,
     markRead: (id: string) => readOne.mutate(id),
     /** Opening one: what it is about has changed, so the screen behind it reads it again. */
     refreshScreens: () => {
-      for (const key of ['client-cr', 'staff-cr', 'client-portal']) void qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ['client-cr', 'staff-cr', 'client-portal', 'pre-projects']) void qc.invalidateQueries({ queryKey: [key] });
     },
     markAllRead: () => readAll.mutate(),
   };

@@ -106,7 +106,7 @@ class ProjectCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     code: str = Field(
-        max_length=40, description="Unique short identifier, 2-20 chars (A-Z, 0-9, _ -). Immutable."
+        max_length=40, description="Unique short identifier, 2-20 chars (A-Z, 0-9, _ -)."
     )
     name: str = Field(min_length=1, max_length=200)
     description: str | None = None
@@ -160,11 +160,16 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    """PATCH body. `code` is not accepted (immutable). Send only the fields that change."""
+    """PATCH body. Send only the fields that change."""
 
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(ge=1, description="Version from the last read (optimistic locking).")
+    code: str | None = Field(
+        default=None,
+        max_length=40,
+        description="Same rules as on create. Existing task keys keep the old code.",
+    )
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
     status: ProjectStatus | None = None
@@ -180,6 +185,11 @@ class ProjectUpdate(BaseModel):
         description="The customer; null removes it. External projects must keep one, "
         "internal ones cannot have one (change `type` in the same request).",
     )
+
+    @field_validator("code")
+    @classmethod
+    def _normalise_code(cls, value: str | None) -> str | None:
+        return None if value is None else clean_project_code(value)
 
     @field_validator("name")
     @classmethod

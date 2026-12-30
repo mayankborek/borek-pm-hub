@@ -9,7 +9,9 @@ import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.models import AuditEvent
 from app.common.enums import GlobalRole
+from app.organisations.models import Organisation, OrganisationAccountManager
 from app.projects.models import Project, ProjectMember
 from tests.conftest import make_project, make_task, make_user
 from tests.test_auth import HEADER, build_app, client_for
@@ -292,17 +294,122 @@ async def test_patch_can_clear_optional_fields(
     assert response.json()["name"] == "Test project"  # untouched
 
 
-async def test_code_cannot_be_changed(client: httpx.AsyncClient, session: AsyncSession) -> None:
+async def test_a_new_code_counts_from_now_on(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
     pm = await make_user(session, GlobalRole.PM)
-    project = await make_project(session, pm.id, code="KEEP")
+    project = await make_project(session, pm.id, code="OLD")
+    task = await make_task(session, project, pm.id)
+    await session.commit()
+    await session.refresh(project)
+    url, headers = f"{URL}/{project.id}", as_user(pm.id)
+    before = (await client.get(url, headers=headers)).json()
 
-    response = await client.patch(
-        f"{URL}/{project.id}", headers=as_user(pm.id), json={"version": 1, "code": "NEW"}
+    changed = await client.patch(
+        url, headers=headers, json={"version": before["version"], "code": " new-1 "}
     )
 
-    assert response.status_code == 422
+    assert changed.status_code == 200, changed.text
+    body = changed.json()
+    assert (body["code"], body["version"]) == ("NEW-1", before["version"] + 1)
+    moved = {"code", "version", "updated_at"}
+    assert {k: v for k, v in body.items() if k not in moved} == {
+        k: v for k, v in before.items() if k not in moved
+    }
+    # The task keeps its key; the next one takes the new code and goes on counting.
+    await session.refresh(task)
+    assert (task.key, task.project_id) == ("OLD-1", project.id)
+    made = await client.post(f"{url}/tasks", headers=headers, json={"title": "Next"})
+    assert made.json()["key"] == "NEW-1-2"
+    found = await client.get(URL, headers=headers, params={"q": "new-1"})
+    assert [p["id"] for p in found.json()["items"]] == [str(project.id)]
+
+    # The same code again, with a status, is no change of the code: one audit record.
+    again = await client.patch(
+        url, headers=headers, json={"version": body["version"], "code": "new-1", "status": "active"}
+    )
+    assert (again.status_code, again.json()["status"]) == (200, "active")
+    events = await session.scalars(
+        select(AuditEvent).where(AuditEvent.action == "project.code_changed")
+    )
+    assert [(e.actor_id, e.project_id, e.before, e.after) for e in events] == [
+        (pm.id, project.id, {"code": "OLD"}, {"code": "NEW-1"})
+    ]
+
+
+async def test_invalid_or_taken_codes_are_refused(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    pm = await make_user(session, GlobalRole.PM)
+    await make_project(session, pm.id, code="TAKEN")
+    project = await make_project(session, pm.id, code="KEEP")
+    await session.commit()
+    url, headers = f"{URL}/{project.id}", as_user(pm.id)
+
+    for value in (None, "", "  ", "X", "-AB", "A B", "ÄÖ", "A" * 21):
+        refused = await client.patch(url, headers=headers, json={"version": 1, "code": value})
+        error = refused.json()["error"]
+        assert (refused.status_code, error["code"]) == (422, "VALIDATION_ERROR"), value
+        assert error["details"][0]["field"] == "code"
+    # Nothing of the request is saved.
+    taken = await client.patch(
+        url, headers=headers, json={"version": 1, "code": "taken", "status": "active"}
+    )
+    error = taken.json()["error"]
+    assert (taken.status_code, error["code"]) == (409, "DUPLICATE_CODE")
+    assert error["details"][0]["field"] == "code"
+    after = (await client.get(url, headers=headers)).json()
+    assert (after["code"], after["status"], after["version"]) == ("KEEP", "planned", 1)
+
+
+async def test_only_who_manages_the_project_changes_its_code(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    pm = await make_user(session, GlobalRole.PM)
+    project = await make_project(session, pm.id, code="KEEP")
+    organisation = Organisation(name="Acme")
+    session.add(organisation)
+    await session.flush()
+    project.project_type, project.client_organisation_id = "external", organisation.id
+    others = {
+        role: await make_user(session, role)
+        for role in (
+            GlobalRole.DEVELOPER,
+            GlobalRole.ACCOUNT_MANAGER,
+            GlobalRole.ADMIN,
+            GlobalRole.CLIENT,
+        )
+    }
+    await add_member(session, project, others[GlobalRole.DEVELOPER].id)
+    session.add(
+        OrganisationAccountManager(
+            organisation_id=organisation.id, user_id=others[GlobalRole.ACCOUNT_MANAGER].id
+        )
+    )
+    other_pm = await make_user(session, GlobalRole.PM)
+    manager = await make_user(session, GlobalRole.MANAGER)
+    await session.commit()
+    url, version = f"{URL}/{project.id}", project.version
+
+    for user in (*others.values(), other_pm):
+        for body in ({"code": "NEW"}, {"code": "NEW", "status": "active"}):
+            refused = await client.patch(
+                url, headers=as_user(user.id), json={"version": version, **body}
+            )
+            assert refused.status_code in (403, 404), user.global_role
     await session.refresh(project)
-    assert project.code == "KEEP"
+    assert (project.code, project.status) == ("KEEP", "planned")
+    # The Account Manager still changes the status alone.
+    status = await client.patch(
+        url,
+        headers=as_user(others[GlobalRole.ACCOUNT_MANAGER].id),
+        json={"version": version, "status": "active"},
+    )
+    assert status.status_code == 200
+    changed = await client.patch(
+        url, headers=as_user(manager.id), json={"version": version + 1, "code": "NEW"}
+    )
+    assert (changed.status_code, changed.json()["code"]) == (200, "NEW")
 
 
 async def test_stale_version_gives_409(client: httpx.AsyncClient, session: AsyncSession) -> None:

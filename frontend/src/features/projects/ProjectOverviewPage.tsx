@@ -5,6 +5,7 @@ import { PRIORITY_LABEL } from '@/features/accountManager/amWork';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ListPager, usePaged } from '@/features/admin/AdminUi';
 import { Icon } from '@/features/client/icons';
+import { OfferAcceptedBanner } from '@/features/preProjects/OfferAccept';
 import { nextMilestone, useRoadmap } from '@/features/milestones/milestonesApi';
 import { Due } from '@/features/tasks/MyWorkPage';
 import { useMyTasks } from '@/features/tasks/myWorkApi';
@@ -28,11 +29,12 @@ export function ProjectOverviewPage() {
   const isPm = useAuth().user?.role === 'pm';
   const { data: stats, isPending, isError, refetch } = useTaskStats(project.id);
 
-  if (isPending) return <LoadingState title="Loading overview" text="Fetching this project’s tasks." />;
-  if (isError) return <ErrorState title="We couldn’t load the overview" text="Check your connection and try again." onRetry={() => void refetch()} />;
+  const loading = isPending ? <LoadingState title="Loading overview" text="Fetching this project’s tasks." />
+    : isError ? <ErrorState title="We couldn’t load the overview" text="Check your connection and try again." onRetry={() => void refetch()} /> : null;
 
   // Another project starts again on its open tasks.
-  if (isPm) return <PmOverview key={project.id} projectId={project.id} stats={stats} />;
+  if (isPm) return <><OfferAcceptedBanner projectId={project.id} />{loading ?? (stats && <PmOverview key={project.id} projectId={project.id} stats={stats} />)}</>;
+  if (loading || !stats) return loading;
   return (
     <div className="dov">
       <WorkTiles stats={stats} />
@@ -215,7 +217,9 @@ function Details() {
         {isPm && <Link className="dov-link" to={paths.projectMilestones(project.id)}>{t('View milestones')}</Link>}
       </div>
       <dl className="dov-details">
+        <div><dt>{t('Project code')}</dt><dd>{project.code}</dd></div>
         {next && <div><dt>{t('Next milestone')}</dt><dd>{next.name}<small>{fmtDate(next.due_date)}</small></dd></div>}
+        {project.start_date && <div><dt>{t('Start date')}</dt><dd>{fmtDate(project.start_date)}</dd></div>}
         <div><dt>{t('Target end date')}</dt><dd>{project.target_end_date ? fmtDate(project.target_end_date) : t('Not set')}</dd></div>
         {project.client_organisation && <div><dt>{t('Client')}</dt><dd>{project.client_organisation.name}</dd></div>}
         <div><dt>{t('Team members')}</dt><dd>{members ? members.map((m) => m.name).join(', ') || '–' : '–'}</dd></div>

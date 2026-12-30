@@ -203,8 +203,8 @@ _ACCOUNT_MANAGER_ANYWHERE = frozenset(
         Action.ORGANISATION_VIEW,
         Action.DASHBOARD_VIEW,
         Action.MY_TASKS,
-        Action.PREPROJECT_VIEW,  # only the ones they are the AM of, never to edit
-        Action.OFFER_ADD,  # on the Pre-Projects they are the AM of, and their clients' projects
+        Action.PREPROJECT_VIEW,  # all of them, never to edit
+        Action.OFFER_ADD,  # on every Pre-Project, and on their clients' projects
     }
 )
 _ACCOUNT_MANAGER_ON_PROJECT = frozenset(

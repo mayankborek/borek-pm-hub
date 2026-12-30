@@ -1,17 +1,17 @@
-import { useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useRef, useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '@/app/routes';
 import { useAuth } from '@/features/auth/AuthContext';
 import { initialsOf } from '@/features/projects/MemberPicker';
 import { useMemberCandidates, useProjectMembers } from '@/features/tasks/tasksApi';
-import { api, describeApiError } from '@/shared/api/client';
+import { ApiError, api, describeApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { ErrorState, LoadingState } from '@/shared/ui/States';
 import { useToast } from '@/shared/ui/Toast';
 import { useProjectContext } from './ProjectLayout';
 import { STATUS_LABEL } from './projectUi';
-import { parseApiError, useAddMember, useRemoveMember, useUpdateProject } from './projectsApi';
+import { parseApiError, projectKeys, useAddMember, useRemoveMember, useUpdateProject } from './projectsApi';
 import { PROJECT_STATUSES, type Project, type ProjectStatus } from './types';
 import { LockIcon } from '@/features/preProjects/OfferNotes';
 import '@/features/tasks/taskDetail.css';
@@ -30,23 +30,54 @@ function SettingsTabs({ project, className = 'set-tabs' }: { project: Project; c
   );
 }
 
-/** Settings → Project details: read-only once the project exists, except its status. */
+/** Mirrors the backend rule (`clean_project_code`). */
+const CODE = /^[A-Za-z0-9][A-Za-z0-9_-]{1,19}$/;
+const CODE_RULE = '2 to 20 characters: letters, digits, “_” or “-”.';
+const errorCode = (err: unknown) => (err instanceof ApiError ? (err.body as { error?: { code?: string } } | undefined)?.error?.code : undefined);
+
+/** Settings → Project details: read-only once the project exists, except its code and status. */
 export function ProjectSettingsPage() {
   const project = useProjectContext();
   const { user } = useAuth();
   const { t } = usePrefs();
   const navigate = useNavigate();
   const update = useUpdateProject(project.id);
-  const [status, setStatus] = useState<ProjectStatus>(project.status);
+  const qc = useQueryClient();
+  // Only what was changed here: the rest follows the project when it loads again.
+  const [edit, setEdit] = useState<{ code?: string; status?: ProjectStatus }>({});
   const [error, setError] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const codeInput = useRef<HTMLInputElement>(null);
+  const saving = useRef(false);
   if (user?.role !== 'pm') return <Navigate to={paths.project(project.id)} replace />;
+
+  const typed = edit.code?.trim().toUpperCase() ?? project.code;
+  const status = edit.status ?? project.status;
+  const input = { ...(typed !== project.code && { code: typed }), ...(status !== project.status && { status }) };
+  const refuseCode = (message: string) => { setCodeError(message); codeInput.current?.focus(); };
 
   const onSubmit = (ev: FormEvent) => {
     ev.preventDefault();
+    if (saving.current) return;
     setError('');
+    setCodeError('');
+    if (!typed) return refuseCode('Project code is required.');
+    if (input.code && !CODE.test(input.code)) return refuseCode(CODE_RULE);
+    saving.current = true;
     update.mutate(
-      { input: { status }, version: project.version },
-      { onSuccess: () => navigate(paths.project(project.id)), onError: (err) => setError(parseApiError(err).message) },
+      { input, version: project.version },
+      {
+        onSuccess: () => navigate(paths.project(project.id)),
+        onError: (err) => {
+          const { message, fields } = parseApiError(err);
+          if (errorCode(err) === 'DUPLICATE_CODE') return refuseCode('This project code is already used by a project or another offer.');
+          if (errorCode(err) === 'VALIDATION_ERROR' && fields.code) return refuseCode(CODE_RULE);
+          if (errorCode(err) !== 'VERSION_CONFLICT') return setError(message);
+          void qc.invalidateQueries({ queryKey: projectKeys.detail(project.id) });
+          setError('The project was changed in the meantime and has been loaded again. Check your changes, then save.');
+        },
+        onSettled: () => { saving.current = false; },
+      },
     );
   };
 
@@ -54,18 +85,26 @@ export function ProjectSettingsPage() {
     <div className="ps">
       <div className="pm-tab-head"><h2>{t('Settings')}</h2></div>
       <SettingsTabs project={project} className="pa-subtabs" />
-      <p className="pp-lock ps-locked" role="note"><LockIcon /><span><strong>{t('Details are locked')}.</strong> {t('Changes to scope or dates go through a change request. You can still change the project status.')}</span></p>
+      <p className="pp-lock ps-locked" role="note"><LockIcon /><span><strong>{t('Details are locked')}.</strong> {t('Changes to scope or dates go through a change request. You can still change the project code and the status.')}</span></p>
       {error && <div className="form-alert" role="alert">{t(error)}</div>}
-      <form onSubmit={onSubmit} onReset={() => { setStatus(project.status); setError(''); }}>
+      <form onSubmit={onSubmit} noValidate onReset={() => { setEdit({}); setError(''); setCodeError(''); }}>
         <div className="ps-grid">
           <section className="ps-card">
             <h3>{t('General information')}</h3>
             <label className="ps-f">{t('Project name')}<input value={project.name} disabled /></label>
+            <div className="ps-f">
+              <label htmlFor="ps-code">{t('Project code')}</label>
+              <input ref={codeInput} id="ps-code" className="ps-code" value={edit.code ?? project.code} readOnly={update.isPending} maxLength={20} autoComplete="off" spellCheck={false}
+                aria-invalid={!!codeError} aria-describedby="ps-code-hint" onChange={(e) => { setEdit({ ...edit, code: e.target.value }); setCodeError(''); }} />
+              <small id="ps-code-hint" role={codeError ? 'alert' : undefined} className={codeError ? 'field-error' : undefined}>
+                {codeError ? t(codeError) : <>{t(CODE_RULE)} {t('Existing tasks keep their numbers; new tasks start with the new code.')}</>}
+              </small>
+            </div>
             <div className="ps-two">
               <label className="ps-f">{t('Project type')}<input value={t(project.type === 'external' ? 'External project' : 'Internal project')} disabled /></label>
               <label className="ps-f">
                 {t('Project status')}
-                <select value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)}>
+                <select value={status} disabled={update.isPending} onChange={(e) => setEdit({ ...edit, status: e.target.value as ProjectStatus })}>
                   {PROJECT_STATUSES.map((s) => <option key={s} value={s}>{t(STATUS_LABEL[s])}</option>)}
                 </select>
               </label>
@@ -87,7 +126,7 @@ export function ProjectSettingsPage() {
             </section>
             <div className="ps-actions">
               <button type="reset" className="ps-btn">{t('Cancel')}</button>
-              <button type="submit" className="ps-btn primary" disabled={update.isPending || status === project.status}>{t(update.isPending ? 'Saving…' : 'Save changes')}</button>
+              <button type="submit" className="ps-btn primary" disabled={update.isPending || !Object.keys(input).length}>{t(update.isPending ? 'Saving…' : 'Save changes')}</button>
             </div>
           </div>
         </div>
@@ -253,7 +292,7 @@ function ClientContactsPanel({ projectId }: { projectId: string }) {
           <li key={c.id}>
             <div className="pa-who">
               <span className="ca-sq" style={{ background: SQUARE[i % SQUARE.length] }} aria-hidden="true">{initialsOf(c.name)}</span>
-              <div><strong>{c.name}</strong><small>{t('Client contact')}</small></div>
+              <div><strong>{c.name}</strong><small>{c.role_title ?? t('Client contact')}</small></div>
             </div>
             <div>
               <small className="ca-k">{t('EMAIL')}</small>

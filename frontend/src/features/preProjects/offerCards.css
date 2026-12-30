@@ -1,0 +1,37 @@
+/* The offers waiting for the Project Manager (CR 1), above their Pre-Projects. */
+.offer-cards { margin-bottom: 22px; }
+.offer-cards ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.offer-item, .offer-cards-note { box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 3%); }
+.offer-item { display: flex; flex-direction: column; min-width: 0; padding: 18px 20px; }
+.offer-cards p { margin: 0; color: var(--muted); font-size: 12px; line-height: 18px; }
+.offer-item > * { overflow-wrap: anywhere; }
+.pm-desk .offer-item h3 { margin-top: 6px; font-size: 16px; line-height: 22px; }
+.offer-cards .offer-item-project { color: var(--ink); font-size: 13px; line-height: 20px; font-weight: 500; }
+.offer-cards .offer-item-summary { display: -webkit-box; margin-top: 8px; overflow: hidden; font-size: 13px; line-height: 20px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.offer-item footer { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; }
+.offer-item footer p { font-variant-numeric: tabular-nums; }
+.offer-item .btn { flex: none; margin-left: auto; }
+.offer-item .btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.offer-cards-note { display: grid; justify-items: start; gap: 4px; padding: 18px 20px; }
+.offer-cards-note button { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.offer-cards .workdesk-list-footer { margin-top: 10px; }
+
+/* File and upload in the list of the Manager and the Account Manager. */
+.pm-pre-list .offer-file-cell { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.pm-pre-list td small { display: block; font-size: 11px; line-height: 16px; }
+
+/* All offers on a phone: every row a small card with its status next to the client, instead of a table to scroll. */
+@media (max-width: 700px) {
+  .pm-pre-list.pm-pre-list table.offer-list { min-width: 0; }
+  .offer-list, .offer-list tbody { display: block; }
+  .offer-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pm-pre-list .offer-list tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; height: auto; padding: 14px 16px; }
+  .pm-pre-list .offer-list tbody :is(th, td) { grid-column: 1 / -1; width: auto; min-width: 0; padding: 0; overflow-wrap: anywhere; white-space: normal; }
+  .pm-pre-list .offer-list tbody th { grid-column: 1; }
+  .pm-pre-list .offer-list .offer-status-cell { grid-column: 2; grid-row: 1; }
+  .pm-pre-list .offer-list .offer-file-cell { max-width: none; }
+  .offer-list td[data-label] { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 0 12px; }
+  .offer-list td[data-label]::before { content: attr(data-label); grid-row: 1 / span 2; }
+  .offer-list td[data-label] small { grid-column: 2; }
+  .offer-list .go { display: none; }
+}

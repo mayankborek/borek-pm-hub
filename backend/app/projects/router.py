@@ -264,7 +264,7 @@ async def update_project(
     only_status = body.model_fields_set - {"version"} == {"status"}
     action = Action.PROJECT_STATUS if only_status else Action.PROJECT_UPDATE
     await _require_manage(session, user, project_id, action)
-    project = await service.update_project(session, project_id, body)
+    project = await service.update_project(session, user, project_id, body)
     return await _detail(session, project)
 
 

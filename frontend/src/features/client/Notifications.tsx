@@ -22,9 +22,10 @@ const EDGE = 12;
 export function Notifications() {
   const { t } = usePrefs();
   const inPlace = useInPlaceLink();
-  const role = useAuth().user?.role;
+  const user = useAuth().user;
+  const role = user?.role;
   // Admins get no project notifications.
-  const feed = useNotificationFeed(role === 'admin' ? undefined : role);
+  const feed = useNotificationFeed(role === 'admin' ? undefined : role, user?.id);
   const [open, setOpen] = useState(false);
   const [shift, setShift] = useState(0);
   const wrap = useRef<HTMLSpanElement>(null);

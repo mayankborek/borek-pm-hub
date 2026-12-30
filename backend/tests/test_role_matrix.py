@@ -93,10 +93,12 @@ LIST_USERS = PROJECT_PEOPLE | ACCOUNT_MANAGERS
 
 # Pre-Projects (CR 1): the record of the matrix has `pm_lead` as its PM and `am_own` as its AM.
 PRE_PROJECT_TAB = {"admin", "manager"} | PMS | ACCOUNT_MANAGERS
-PRE_PROJECT_READERS = {"admin", "manager", "pm_lead", "am_own"}
+PRE_PROJECT_READERS = {"admin", "manager", "pm_lead"} | ACCOUNT_MANAGERS
+PRE_PROJECT_DOCUMENT_READERS = PRE_PROJECT_READERS - {"am_other"}
 PRE_PROJECT_EDITORS = {"manager", "pm_lead"}  # documents
-OFFER_ADDERS = {"manager", "am_own"}  # add an offer and send it; the PM accepts it
+OFFER_ADDERS = {"manager"} | ACCOUNT_MANAGERS  # add an offer and send it; the PM accepts it
 OFFER_ON_PROJECT = {"manager", "pm_lead", "am_own"}  # view
+PROJECT_OFFER_ADDERS = {"manager", "am_own"}
 
 # No role rule to test: open to everyone, or to anyone signed in.
 NO_ROLE_RULE = {
@@ -178,6 +180,7 @@ def cases(w: World) -> list[Case]:
     }
     project_plan = {k: plan[k] for k in ("phases", "milestones")}
     docx = {"file": ("offer.docx", _docx(), "application/octet-stream")}
+    offer_pdf = {"file": ("offer.pdf", b"%PDF-1.7 not read here", "application/pdf")}
     step = {"version": 999}
     return [
         # projects
@@ -840,6 +843,8 @@ def cases(w: World) -> list[Case]:
         Case("DELETE", f"{p}/finance/entries/{{entry_id}}", inside_project(MONEY)),
         # Pre-Projects and the Project Offer: 403 for everything outside the user's access
         Case("GET", pp, everywhere(PRE_PROJECT_TAB)),
+        Case("POST", f"{pp}/from-offer", everywhere(OFFER_ADDERS), files=offer_pdf),
+        Case("GET", f"{pp}/waiting-offers", everywhere(PRE_PROJECT_TAB)),
         Case("GET", f"{pp}/options", everywhere(PRE_PROJECT_TAB)),
         Case("POST", pp, everywhere({"manager"}), {"client_name": "Another"}),
         Case("GET", record, everywhere(PRE_PROJECT_READERS)),
@@ -849,7 +854,7 @@ def cases(w: World) -> list[Case]:
             everywhere({"manager"}),
             {"version": 999, "project_manager_id": None},
         ),
-        Case("GET", f"{record}/documents", everywhere(PRE_PROJECT_READERS)),
+        Case("GET", f"{record}/documents", everywhere(PRE_PROJECT_DOCUMENT_READERS)),
         Case(
             "POST",
             f"{record}/documents",
@@ -857,10 +862,16 @@ def cases(w: World) -> list[Case]:
             files={"file": ("a.txt", b"hello", "text/plain")},
         ),
         # the stored file is not on disk in the matrix (FILE_MISSING counts as passed)
-        Case("GET", f"{record}/documents/{{document_id}}/file", everywhere(PRE_PROJECT_READERS)),
+        Case(
+            "GET",
+            f"{record}/documents/{{document_id}}/file",
+            everywhere(PRE_PROJECT_DOCUMENT_READERS),
+        ),
         Case("GET", f"{record}/offer", everywhere(PRE_PROJECT_READERS)),
         Case("PUT", f"{record}/offer", everywhere(OFFER_ADDERS), {"form": plan}),
+        Case("PATCH", f"{record}/offer", everywhere(OFFER_ADDERS), step),
         Case("POST", f"{record}/offer/read-file", everywhere(OFFER_ADDERS), files=docx),
+        Case("POST", f"{record}/offer/from-file", everywhere(OFFER_ADDERS), files=offer_pdf),
         Case(
             "POST",
             f"{record}/offer/upload",
@@ -881,12 +892,12 @@ def cases(w: World) -> list[Case]:
             everywhere(PRE_PROJECT_READERS),
         ),
         Case("GET", f"{p}/offer", everywhere(OFFER_ON_PROJECT)),
-        Case("PUT", f"{p}/offer", everywhere(OFFER_ADDERS), {"form": project_plan}),
-        Case("POST", f"{p}/offer/read-file", everywhere(OFFER_ADDERS), files=docx),
+        Case("PUT", f"{p}/offer", everywhere(PROJECT_OFFER_ADDERS), {"form": project_plan}),
+        Case("POST", f"{p}/offer/read-file", everywhere(PROJECT_OFFER_ADDERS), files=docx),
         Case(
             "POST",
             f"{p}/offer/upload",
-            everywhere(OFFER_ADDERS),
+            everywhere(PROJECT_OFFER_ADDERS),
             files=docx,
             data={"form": json.dumps(project_plan)},
         ),
@@ -896,6 +907,11 @@ def cases(w: World) -> list[Case]:
 @pytest.fixture(autouse=True)
 def upload_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
+
+    async def not_read(*_: Any) -> None:
+        """The matrix is about who may upload an offer, not about reading it."""
+
+    monkeypatch.setattr("app.preprojects.offer_reading.read_in_background", not_read)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

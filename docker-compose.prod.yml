@@ -43,7 +43,10 @@ services:
       ENTRA_API_SCOPE: ${ENTRA_API_SCOPE:-}
       BOOTSTRAP_BREAKGLASS_EMAIL: ${BOOTSTRAP_BREAKGLASS_EMAIL:-}
       BOOTSTRAP_BREAKGLASS_PASSWORD: ${BOOTSTRAP_BREAKGLASS_PASSWORD:-}
-      DATABASE_URL: postgresql+asyncpg://pmhub:${POSTGRES_PASSWORD}@db:5432/pmhub
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env.prod}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-}
       SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY (32+ chars) in .env.prod}
       CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS (frontend address) in .env.prod}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:?set SEED_USER_PASSWORD (12+ chars) in .env.prod}
@@ -75,6 +78,9 @@ services:
       AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-3}
       # Reports of the type "Other (AI)"; empty = off.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Reading Project Offers with OpenAI; empty key = off.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OFFER_EXTRACTION_MODEL: ${OFFER_EXTRACTION_MODEL:-}
       AI_REPORTS_PER_DAY: ${AI_REPORTS_PER_DAY:-30}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Read the visitor's IP from X-Forwarded-For (set by nginx / the host proxy), so the

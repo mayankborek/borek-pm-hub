@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import asyncpg
+import httpx
 import pytest
 import pytest_asyncio
 from sqlalchemy import select, text
@@ -25,6 +26,7 @@ from alembic import command
 from alembic.config import Config
 from app.common.enums import GlobalRole, ProjectRole
 from app.core.config import get_settings
+from app.preprojects import ai_extract
 from app.projects.models import Project, ProjectClientContact, ProjectMember
 from app.tasks import statuses
 from app.tasks.models import Task, WorkflowStatus
@@ -108,6 +110,16 @@ async def _empty_database(url_text: str) -> None:
         )
     finally:
         await connection.close()
+
+
+@pytest.fixture(autouse=True)
+def no_openai(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test reaches OpenAI, whatever key is configured. Tests of the call bring their own."""
+
+    def refuse() -> httpx.AsyncClient:
+        raise AssertionError("A test tried to call OpenAI.")
+
+    monkeypatch.setattr(ai_extract, "_http_client", refuse)
 
 
 @pytest.fixture(scope="session")

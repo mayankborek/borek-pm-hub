@@ -87,6 +87,12 @@ class Settings(BaseSettings):
     # AI reports one person can generate in 24 hours (each one costs money).
     ai_reports_per_day: int = 30
 
+    # Project Offers of Pre-Projects are read by OpenAI (app/preprojects/ai_extract.py). Empty key =
+    # off, and nothing is sent. The key is secret: server env file only. Not related to AI_* above
+    # and below, which are for the reports.
+    openai_api_key: str = ""
+    offer_extraction_model: str = "gpt-6-luna"
+
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
     log_level: str = "INFO"

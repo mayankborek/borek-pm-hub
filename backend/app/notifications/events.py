@@ -8,8 +8,10 @@ own changes (`notify` drops the actor).
 
 Types (the frontend builds the text from type + params):
 - project.member_added  (params: code, name, project_role) to the person added
-- offer.sent (to the PM) / .accepted (to the Account Manager and every Manager)
-  (params: code, client; project, name), written in app/preprojects/service.py
+- offer.sent (to the PM) / .accepted (to who sent it, the Account Manager and every Manager)
+  (params: code, client; project, name, sent_by = the user id for whom it is "your" offer; entity:
+  the Pre-Project), written in
+  app/preprojects/service.py
 - task.assigned / task.unassigned / task.updated / task.blocked / task.commented /
   task.mentioned / task.attachment_added  (params: key, title, ...)
 - change_request.submitted / .review_started / .decided / .commented  (params: code, title, ...)

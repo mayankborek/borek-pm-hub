@@ -13,6 +13,8 @@
 :root body .role-sidebar-shell .client-sidebar-head { min-height: 70px; margin-bottom: 4px; }
 :root body .role-sidebar-shell .client-sidebar .client-nav-link { text-decoration: none; }
 
+:root body .role-sidebar-shell .client-nav-count { flex: none; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: #a9c5ff; color: #101638; font-size: 11px; line-height: 20px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+
 :root body .role-sidebar-shell .client-project-nav { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.12); }
 :root body .role-sidebar-shell .client-project-nav-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; background: transparent; color: #f5f7ff; padding: 9px 12px; border-radius: 8px; cursor: pointer; font: inherit; text-align: left; }
 :root body .role-sidebar-shell .client-project-nav-toggle:hover { background: rgba(255,255,255,.08); }

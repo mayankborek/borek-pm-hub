@@ -1,5 +1,7 @@
 """Project business rules. Routers check permissions; this module checks data and uses the DB."""
 
+import re
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -83,7 +85,7 @@ async def client_organisations(
     return {row.id: OrganisationBrief(id=row.id, name=row.name) for row in rows.all()}
 
 
-async def _check_client_organisation(session: AsyncSession, organisation_id: uuid.UUID) -> None:
+async def check_client_organisation(session: AsyncSession, organisation_id: uuid.UUID) -> None:
     organisation = await session.get(Organisation, organisation_id)
     if (
         organisation is None
@@ -311,7 +313,7 @@ async def list_projects(
     return list(rows), total
 
 
-async def _check_member_users(session: AsyncSession, members: list[MemberIn]) -> None:
+async def check_member_users(session: AsyncSession, members: list[MemberIn]) -> None:
     ids = [m.user_id for m in members]
     if len(set(ids)) != len(ids):
         raise AppError(
@@ -384,9 +386,15 @@ class NewContact:
     expires_at: datetime
 
 
-async def code_taken(session: AsyncSession, code: str, *, offer_id: uuid.UUID | None) -> bool:
-    """Whether a project has the code, or an offer on its way to a project (other than `offer_id`)
-    holds it: a locked offer could never get another one."""
+async def code_taken(
+    session: AsyncSession,
+    code: str,
+    *,
+    offer_id: uuid.UUID | None = None,
+    project_id: uuid.UUID | None = None,
+) -> bool:
+    """Whether a project has the code, or an offer on its way to a project (other than `offer_id`,
+    or the one `project_id` has itself) holds it: a locked offer could never get another one."""
     if await session.scalar(select(Project.id).where(Project.code == code)) is not None:
         return True
     query = (
@@ -404,7 +412,33 @@ async def code_taken(session: AsyncSession, code: str, *, offer_id: uuid.UUID | 
     )
     if offer_id is not None:
         query = query.where(ProjectOffer.id != offer_id)
+    if project_id is not None:
+        query = query.where(ProjectOffer.project_id.is_distinct_from(project_id))
     return await session.scalar(query) is not None
+
+
+def code_from_name(name: str) -> str:
+    """The first letters of the words, at most 4 (CR 1): “Thomas Philipps AI Offer” is TPAO. A
+    single word gives its own first letters, because a code has at least 2 characters."""
+    plain = unicodedata.normalize("NFKD", name.replace("ß", "ss"))
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    words = re.findall(r"[A-Za-z0-9]+", plain)
+    code = "".join(w[0] for w in words) if len(words) > 1 else "".join(words)
+    # Nothing to take from a name in another script: a neutral code.
+    return code[:4].upper() if len(code) >= 2 else "PRJ"
+
+
+async def free_code(session: AsyncSession, name: str, *, offer_id: uuid.UUID | None) -> str:
+    """The code for a project called `name`; when it is taken a number takes the place of the last
+    letters (TPAO, TPA2, … TP10). Somebody can still take it before the project is saved."""
+    base = code_from_name(name)
+    if not await code_taken(session, base, offer_id=offer_id):
+        return base
+    for number in range(2, 1000):
+        code = f"{base[: 4 - len(str(number))]}{number}"
+        if not await code_taken(session, code, offer_id=offer_id):
+            return code
+    raise _duplicate_code(base)
 
 
 async def create_project(
@@ -420,9 +454,9 @@ async def create_project(
     contact, all in one transaction (nothing is saved if any part fails). Commits, unless the
     caller passes `commit=False` to add more to the same transaction (a project made from an
     offer)."""
-    await _check_member_users(session, data.members)
+    await check_member_users(session, data.members)
     if data.client_organisation_id:
-        await _check_client_organisation(session, data.client_organisation_id)
+        await check_client_organisation(session, data.client_organisation_id)
     if await code_taken(session, data.code, offer_id=offer_id):
         raise _duplicate_code(data.code)
 
@@ -499,7 +533,7 @@ async def create_project(
 
 
 # Fixed when the project is created. Scope and dates then change through a change request; the
-# project's status and its people stay editable.
+# project's code, its status and its people stay editable.
 LOCKED_FIELDS = (
     "name",
     "type",
@@ -528,8 +562,10 @@ def _refuse_locked_fields(project: Project, changes: dict[str, Any]) -> None:
 
 
 async def update_project(
-    session: AsyncSession, project_id: uuid.UUID, data: ProjectUpdate
+    session: AsyncSession, user: User, project_id: uuid.UUID, data: ProjectUpdate
 ) -> Project:
+    """Change what is not locked. A new code counts from now on: the keys of existing tasks, the
+    offer and sent notifications keep the one they were made with."""
     project = await get_active_project(session, project_id)
     if data.version != project.version:
         raise version_conflict()
@@ -550,12 +586,41 @@ async def update_project(
             "The request is not valid.",
             [{"field": "priority", "issue": "required", "message": "Priority cannot be empty."}],
         )
+    if "code" in changes and changes["code"] is None:
+        raise AppError(
+            422,
+            "VALIDATION_ERROR",
+            "The request is not valid.",
+            [{"field": "code", "issue": "required", "message": "Code cannot be empty."}],
+        )
+    code = changes.get("code", project.code)
+    if code != project.code:
+        # Locked before the audit record refers to it: two changes at once would block each other.
+        await session.refresh(project, with_for_update=True)
+        if data.version != project.version:
+            raise version_conflict()
+        if await code_taken(session, code, project_id=project.id):
+            raise _duplicate_code(code)
+        record_audit(
+            session,
+            user,
+            "project.code_changed",
+            "project",
+            project.id,
+            project_id=project.id,
+            before={"code": project.code},
+            after={"code": code},
+        )
+        project.code = code
     for field in ("status", "category", "priority"):
         if field in changes:
             value = changes[field]
             setattr(project, field, value if value is None or field == "category" else value.value)
     try:
         await session.commit()
+    except IntegrityError:  # another project took the code at the same moment
+        await session.rollback()
+        raise _duplicate_code(code) from None
     except StaleDataError:
         await session.rollback()
         raise version_conflict() from None
@@ -579,7 +644,7 @@ async def archive_project(session: AsyncSession, project_id: uuid.UUID, actor: U
 async def add_member(
     session: AsyncSession, project: Project, granted_by: User, data: MemberIn
 ) -> tuple[ProjectMember, User]:
-    await _check_member_users(session, [data])
+    await check_member_users(session, [data])
     existing = await session.scalar(
         select(ProjectMember.id).where(
             ProjectMember.project_id == project.id, ProjectMember.user_id == data.user_id

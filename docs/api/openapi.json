@@ -1450,6 +1450,21 @@
         "title": "BoardOut",
         "type": "object"
       },
+      "Body_create_from_offer_api_v1_pre_projects_from_offer_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The offer as a PDF.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_create_from_offer_api_v1_pre_projects_from_offer_post",
+        "type": "object"
+      },
       "Body_import_project_tasks_api_v1_projects__project_id__tasks_import_post": {
         "properties": {
           "file": {
@@ -1730,6 +1745,21 @@
           "form"
         ],
         "title": "Body_upload_offer_api_v1_pre_projects__record_id__offer_upload_post",
+        "type": "object"
+      },
+      "Body_upload_offer_file_api_v1_pre_projects__record_id__offer_from_file_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The offer as a PDF.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_offer_file_api_v1_pre_projects__record_id__offer_from_file_post",
         "type": "object"
       },
       "Body_upload_project_offer_api_v1_projects__project_id__offer_upload_post": {
@@ -5547,6 +5577,299 @@
         "title": "DocumentListOut",
         "type": "object"
       },
+      "DraftMilestone": {
+        "additionalProperties": false,
+        "description": "A milestone of an offer that is still checked: the offer may not state its date.",
+        "properties": {
+          "deliverable": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Also the acceptance criterion.",
+            "title": "Deliverable"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page of the file it was found on.",
+            "title": "Page"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A phase name.",
+            "title": "Phase"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "DraftMilestone",
+        "type": "object"
+      },
+      "DraftPhase": {
+        "additionalProperties": false,
+        "description": "A phase of an offer that is still checked: the offer may not state its dates.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page of the file it was found on.",
+            "title": "Page"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DraftPhase",
+        "type": "object"
+      },
+      "EditContact": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EditContact",
+        "type": "object"
+      },
+      "EditMilestone": {
+        "additionalProperties": false,
+        "properties": {
+          "deliverable": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Also the acceptance criterion.",
+            "title": "Deliverable"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A phase name.",
+            "title": "Phase"
+          },
+          "saved_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The position (from 0) this row has in the saved `draft`; null for a row that was added. It keeps the page of the file and, for a phase, its milestones.",
+            "title": "Saved Index"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "saved_index"
+        ],
+        "title": "EditMilestone",
+        "type": "object"
+      },
+      "EditPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "saved_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The position (from 0) this row has in the saved `draft`; null for a row that was added. It keeps the page of the file and, for a phase, its milestones.",
+            "title": "Saved Index"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          }
+        },
+        "required": [
+          "name",
+          "saved_index"
+        ],
+        "title": "EditPhase",
+        "type": "object"
+      },
       "EstimateUnit": {
         "enum": [
           "minutes",
@@ -8351,7 +8674,7 @@
             "type": "string"
           },
           "entity_type": {
-            "description": "task, change_request, status_report, milestone or requirement: the link.",
+            "description": "task, change_request, status_report, milestone, requirement or pre_project: the link.",
             "title": "Entity Type",
             "type": "string"
           },
@@ -8437,14 +8760,542 @@
         "title": "NotificationProject",
         "type": "object"
       },
+      "OfferAssignment": {
+        "description": "The client organisation and the Account Manager of the offer's Pre-Project.",
+        "properties": {
+          "account_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_assign_account_manager": {
+            "default": false,
+            "description": "A `draft`, and the viewer is a Manager.",
+            "title": "Can Assign Account Manager",
+            "type": "boolean"
+          },
+          "client_account_managers": {
+            "description": "For a `draft`: who is assigned to the selected client.",
+            "items": {
+              "$ref": "#/components/schemas/PersonBrief"
+            },
+            "title": "Client Account Managers",
+            "type": "array"
+          },
+          "client_organisation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganisationBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The existing client that was selected; null: none."
+          },
+          "project_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the offer goes to, or was sent to."
+          },
+          "suggested_account_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The selected client's only Account Manager, while nobody is assigned here. Nothing is assigned until a Manager sends `account_manager_id`."
+          },
+          "suggested_project_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Before sending, while nobody is assigned: who leads the most projects of the same client. Null when nobody does, or two lead equally many."
+          }
+        },
+        "required": [
+          "client_organisation",
+          "account_manager"
+        ],
+        "title": "OfferAssignment",
+        "type": "object"
+      },
+      "OfferCard": {
+        "description": "What a list shows of an offer. Reading it is not a view of the offer.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client of the offer. Null: not known yet, see `made_from_offer`.",
+            "title": "Client"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who uploaded the file (or saved the form)."
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The uploaded file. Null: written with the form.",
+            "title": "File Name"
+          },
+          "milestones": {
+            "description": "How many.",
+            "title": "Milestones",
+            "type": "integer"
+          },
+          "phases": {
+            "description": "How many.",
+            "title": "Phases",
+            "type": "integer"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null also for offers sent before this was kept.",
+            "title": "Sent At"
+          },
+          "sent_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The beginning of it.",
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "file_name",
+          "created_by",
+          "created_at",
+          "client",
+          "project_name",
+          "summary",
+          "start_date",
+          "end_date",
+          "phases",
+          "milestones",
+          "sent_by",
+          "sent_at"
+        ],
+        "title": "OfferCard",
+        "type": "object"
+      },
+      "OfferContact": {
+        "additionalProperties": false,
+        "description": "A person on the client's side named in the offer.",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "OfferContact",
+        "type": "object"
+      },
+      "OfferDraft": {
+        "additionalProperties": false,
+        "description": "The editable content of an offer that is not sent yet (`form`). What the offer does not say\nis null; it is completed before the offer is sent.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "client_contacts": {
+            "items": {
+              "$ref": "#/components/schemas/OfferContact"
+            },
+            "maxItems": 50,
+            "title": "Client Contacts",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "End of the project.",
+            "title": "End Date"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/DraftMilestone"
+            },
+            "maxItems": 100,
+            "title": "Milestones",
+            "type": "array"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/DraftPhase"
+            },
+            "maxItems": 30,
+            "title": "Phases",
+            "type": "array"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start of the project.",
+            "title": "Start Date"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "title": "OfferDraft",
+        "type": "object"
+      },
+      "OfferEdit": {
+        "additionalProperties": false,
+        "description": "Send only what changes; null clears a text or a date. A list replaces the saved one: a row\nthat is left out is removed, and one without a name is dropped. The whole draft is checked, not\nonly what is sent: project name, dates of the phases, due dates. The page of an item can not\nbe sent.",
+        "properties": {
+          "account_manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An active Account Manager. Only a Manager changes it.",
+            "title": "Account Manager Id"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legal name.",
+            "title": "Client"
+          },
+          "client_contacts": {
+            "items": {
+              "$ref": "#/components/schemas/EditContact"
+            },
+            "maxItems": 50,
+            "title": "Client Contacts",
+            "type": "array"
+          },
+          "client_organisation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An existing, active client (`GET /organisations?type=client`); null: none. `client` keeps the name in the offer.",
+            "title": "Client Organisation Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "milestones": {
+            "description": "Saved in the order of their due dates. When only `phases` is sent, the saved milestones follow a renamed phase; those of a removed one have no phase.",
+            "items": {
+              "$ref": "#/components/schemas/EditMilestone"
+            },
+            "maxItems": 100,
+            "title": "Milestones",
+            "type": "array"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/EditPhase"
+            },
+            "maxItems": 30,
+            "title": "Phases",
+            "type": "array"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "version": {
+            "description": "The offer's `version` that was edited.",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "OfferEdit",
+        "type": "object"
+      },
       "OfferForm": {
         "additionalProperties": false,
-        "description": "The content of an offer as stored. Offers saved before 0049 have no project name, code or\nteam; `OfferInput` is what a new one must bring.",
+        "description": "The content of a complete offer as stored. Offers saved before 0049 have no project name,\ncode or team; `OfferInput` is what a new one must bring. Offers saved with the form have a\n`scope`; those read by AI have a `description`, dates and client contacts.",
         "properties": {
           "client": {
             "maxLength": 200,
             "title": "Client",
             "type": "string"
+          },
+          "client_contacts": {
+            "items": {
+              "$ref": "#/components/schemas/OfferContact"
+            },
+            "maxItems": 50,
+            "title": "Client Contacts",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "End of the project.",
+            "title": "End Date"
           },
           "milestones": {
             "items": {
@@ -8497,6 +9348,19 @@
               }
             ],
             "title": "Scope"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start of the project.",
+            "title": "Start Date"
           },
           "summary": {
             "anyOf": [
@@ -8604,6 +9468,31 @@
         "title": "OfferInput",
         "type": "object"
       },
+      "OfferIssue": {
+        "properties": {
+          "field": {
+            "description": "e.g. `project_name` or `phases.0.end_date` (from 0).",
+            "title": "Field",
+            "type": "string"
+          },
+          "issue": {
+            "description": "missing, before_start, duplicate, unknown_phase, too_long or unknown_client; when saving also unknown_row and unknown_value. Of a warning: outside_project, client_exists, client_archived, no_account_manager, inactive_account_manager or not_their_client.",
+            "title": "Issue",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "issue",
+          "message"
+        ],
+        "title": "OfferIssue",
+        "type": "object"
+      },
       "OfferMilestone": {
         "additionalProperties": false,
         "properties": {
@@ -8617,12 +9506,27 @@
                 "type": "null"
               }
             ],
+            "description": "Also the acceptance criterion.",
             "title": "Deliverable"
           },
           "due_date": {
             "format": "date",
             "title": "Due Date",
             "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page of the file it was found on.",
+            "title": "Page"
           },
           "phase": {
             "anyOf": [
@@ -8652,19 +9556,55 @@
       },
       "OfferOut": {
         "properties": {
+          "accept_issues": {
+            "description": "For the PM of a sent offer: why the project can't be created from it now.",
+            "items": {
+              "$ref": "#/components/schemas/OfferIssue"
+            },
+            "title": "Accept Issues",
+            "type": "array"
+          },
+          "assignment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferAssignment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for the offer of a project without a Pre-Project."
+          },
           "can_accept": {
-            "description": "Sent, and the viewer is the PM.",
+            "description": "Sent, the viewer is the PM, and there are no `accept_issues`.",
             "title": "Can Accept",
             "type": "boolean"
           },
+          "can_edit": {
+            "default": false,
+            "description": "A `draft`, and the viewer may edit it (Manager, AM).",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
           "can_send": {
-            "description": "Locked, and the viewer may send it to the PM.",
+            "description": "Complete (`draft` without `issues`, or `locked`), and the viewer may send it.",
             "title": "Can Send",
             "type": "boolean"
           },
           "current_version": {
             "title": "Current Version",
             "type": "integer"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferDraft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The content while the offer is read and checked (`reading`, `failed`, `draft`); gaps are null."
           },
           "form": {
             "anyOf": [
@@ -8675,7 +9615,7 @@
                 "type": "null"
               }
             ],
-            "description": "The newest version's content. Null for a file uploaded to a delivery project."
+            "description": "The newest version's content. Null for a file uploaded to a delivery project, and until the offer is complete: see `draft`."
           },
           "id": {
             "format": "uuid",
@@ -8705,6 +9645,28 @@
               }
             ],
             "title": "Project Id"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an offer that AI reads (`\u2026/from-offer`, `\u2026/offer/from-file`)."
+          },
+          "send_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferSendCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a `draft`: what is missing before it can be sent."
           },
           "status": {
             "$ref": "#/components/schemas/OfferStatus"
@@ -8755,6 +9717,18 @@
       "OfferPhase": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "end_date": {
             "format": "date",
             "title": "End Date",
@@ -8764,6 +9738,20 @@
             "maxLength": 200,
             "title": "Name",
             "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page of the file it was found on.",
+            "title": "Page"
           },
           "start_date": {
             "format": "date",
@@ -8804,6 +9792,68 @@
         "title": "OfferPlan",
         "type": "object"
       },
+      "OfferReadingOut": {
+        "description": "How the reading of an uploaded offer went, or goes.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client as the file names it.",
+            "title": "Client"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it could not be read: unreadable, too_long, not_configured, timeout, rate_limited, unavailable, refused, incomplete, invalid, interrupted or file_missing.",
+            "title": "Failure"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the user, in English.",
+            "title": "Message"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "pages_without_text": {
+            "description": "Only a picture: nothing on them could be read.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages Without Text",
+            "type": "array"
+          }
+        },
+        "title": "OfferReadingOut",
+        "type": "object"
+      },
       "OfferSave": {
         "additionalProperties": false,
         "description": "Save and lock. Only while there is no offer, or to complete one from before the lock.",
@@ -8831,6 +9881,65 @@
         "title": "OfferSave",
         "type": "object"
       },
+      "OfferSend": {
+        "additionalProperties": false,
+        "properties": {
+          "project_manager_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The active Project Manager who gets the offer. Left out: the one the Pre-Project has already.",
+            "title": "Project Manager Id"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "OfferSend",
+        "type": "object"
+      },
+      "OfferSendCheck": {
+        "description": "Whether the draft is complete enough to be sent to the Project Manager.",
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/OfferIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "ready": {
+            "description": "There are no `issues`; warnings do not count.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "warnings": {
+            "description": "To look at again; the offer can be sent all the same.",
+            "items": {
+              "$ref": "#/components/schemas/OfferIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ready",
+          "issues"
+        ],
+        "title": "OfferSendCheck",
+        "type": "object"
+      },
       "OfferSource": {
         "enum": [
           "created",
@@ -8843,7 +9952,7 @@
         "description": "The Project Offer section of a Pre-Project or a delivery project: none yet, or the offer.",
         "properties": {
           "can_add": {
-            "description": "May add the offer (none yet), or complete one from before the lock.",
+            "description": "May add the offer: there is none yet, the one uploaded to an existing Pre-Project could not be read, or one from before the lock has to be completed.",
             "title": "Can Add",
             "type": "boolean"
           },
@@ -8878,7 +9987,11 @@
         "type": "object"
       },
       "OfferStatus": {
+        "description": "Where the offer is in its workflow. Not the status of the Pre-Project (`PreProject.status`),\nwhich is a value of the administrator's picklist.",
         "enum": [
+          "reading",
+          "failed",
+          "draft",
           "locked",
           "sent",
           "accepted",
@@ -8913,6 +10026,29 @@
           "created_by": {
             "$ref": "#/components/schemas/PersonBrief"
           },
+          "edited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "edited_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who last edited what AI read; null: nobody has."
+          },
           "file_name": {
             "anyOf": [
               {
@@ -8937,6 +10073,29 @@
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "sent_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who sent it to the PM."
           },
           "size_bytes": {
             "anyOf": [
@@ -11149,142 +12308,6 @@
         "title": "PortfolioRoadmapOut",
         "type": "object"
       },
-      "PreProjectBrief": {
-        "properties": {
-          "account_manager": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonBrief"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "client_name": {
-            "title": "Client Name",
-            "type": "string"
-          },
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "contact_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Name"
-          },
-          "decision_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision Date"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "offer_missing": {
-            "description": "Nobody has added an offer yet. False with `offer_status` null: the viewer is the PM and the offer has not been sent to them.",
-            "title": "Offer Missing",
-            "type": "boolean"
-          },
-          "offer_status": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OfferStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "project_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Project Id"
-          },
-          "project_manager": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonBrief"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "project_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Project Type"
-          },
-          "size_tier": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Size Tier"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "client_name",
-          "contact_name",
-          "account_manager",
-          "project_manager",
-          "project_type",
-          "size_tier",
-          "status",
-          "decision_date",
-          "offer_status",
-          "offer_missing",
-          "project_id",
-          "updated_at"
-        ],
-        "title": "PreProjectBrief",
-        "type": "object"
-      },
       "PreProjectCreate": {
         "additionalProperties": false,
         "description": "A new Pre-Project (the Manager; later Pitch fills the same fields).",
@@ -11452,6 +12475,160 @@
         "title": "PreProjectCreate",
         "type": "object"
       },
+      "PreProjectListItem": {
+        "properties": {
+          "account_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "decision_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "made_from_offer": {
+            "description": "The Pre-Project began with the upload of its offer. Until AI has read it, `client_name` is then only the name of the file.",
+            "title": "Made From Offer",
+            "type": "boolean"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without an offer, and like `offer_status` for the PM until it is sent."
+          },
+          "offer_missing": {
+            "description": "Nobody has added an offer yet. False with `offer_status` null: the viewer is the PM and the offer has not been sent to them.",
+            "title": "Offer Missing",
+            "type": "boolean"
+          },
+          "offer_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Type"
+          },
+          "size_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Tier"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "client_name",
+          "contact_name",
+          "account_manager",
+          "project_manager",
+          "project_type",
+          "size_tier",
+          "status",
+          "decision_date",
+          "offer_status",
+          "offer_missing",
+          "made_from_offer",
+          "project_id",
+          "updated_at",
+          "offer"
+        ],
+        "title": "PreProjectListItem",
+        "type": "object"
+      },
       "PreProjectListOut": {
         "properties": {
           "can_create": {
@@ -11462,7 +12639,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/PreProjectBrief"
+              "$ref": "#/components/schemas/PreProjectListItem"
             },
             "title": "Items",
             "type": "array"
@@ -11628,6 +12805,11 @@
             "title": "Id",
             "type": "string"
           },
+          "made_from_offer": {
+            "description": "The Pre-Project began with the upload of its offer. Until AI has read it, `client_name` is then only the name of the file.",
+            "title": "Made From Offer",
+            "type": "boolean"
+          },
           "offer_missing": {
             "description": "Nobody has added an offer yet. False with `offer_status` null: the viewer is the PM and the offer has not been sent to them.",
             "title": "Offer Missing",
@@ -11748,6 +12930,7 @@
           "decision_date",
           "offer_status",
           "offer_missing",
+          "made_from_offer",
           "project_id",
           "updated_at",
           "client_organisation_id",
@@ -12053,7 +13236,7 @@
             "title": "Client Organisation Id"
           },
           "code": {
-            "description": "Unique short identifier, 2-20 chars (A-Z, 0-9, _ -). Immutable.",
+            "description": "Unique short identifier, 2-20 chars (A-Z, 0-9, _ -).",
             "maxLength": 40,
             "title": "Code",
             "type": "string"
@@ -12552,10 +13735,24 @@
             "title": "Project Id",
             "type": "string"
           },
+          "stakeholders": {
+            "default": 0,
+            "description": "Made from the client contacts.",
+            "title": "Stakeholders",
+            "type": "integer"
+          },
           "team": {
             "description": "Team members, without the PM who leads the project.",
             "title": "Team",
             "type": "integer"
+          },
+          "warnings": {
+            "description": "not_their_client: the Account Manager will not see the project.",
+            "items": {
+              "$ref": "#/components/schemas/OfferIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -13479,7 +14676,7 @@
       },
       "ProjectUpdate": {
         "additionalProperties": false,
-        "description": "PATCH body. `code` is not accepted (immutable). Send only the fields that change.",
+        "description": "PATCH body. Send only the fields that change.",
         "properties": {
           "category": {
             "anyOf": [
@@ -13506,6 +14703,19 @@
             ],
             "description": "The customer; null removes it. External projects must keep one, internal ones cannot have one (change `type` in the same request).",
             "title": "Client Organisation Id"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Same rules as on create. Existing task keys keep the old code.",
+            "title": "Code"
           },
           "description": {
             "anyOf": [
@@ -20177,6 +21387,20 @@
           "version"
         ],
         "title": "VersionBody",
+        "type": "object"
+      },
+      "WaitingOffersOut": {
+        "properties": {
+          "waiting": {
+            "description": "Offers sent to the viewer and not accepted yet.",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting"
+        ],
+        "title": "WaitingOffersOut",
         "type": "object"
       },
       "WeekOut": {
@@ -27081,7 +28305,7 @@
     },
     "/api/v1/pre-projects": {
       "get": {
-        "description": "The Pre-Projects the user sees: the Manager and the Administrator all, a PM the ones they\nare the PM of, an Account Manager the ones they are the AM of. 403 for the other roles.",
+        "description": "The Pre-Projects the user sees: the Manager, the Account Manager and the Administrator all,\na PM the ones they are the PM of. 403 for the other roles. Newest first; with `offer_status`\n`sent` or `accepted` the last one sent first. `offer` in each item is enough for a card or a\nrow, without asking for the offer itself.",
         "operationId": "list_pre_projects_api_v1_pre_projects_get",
         "parameters": [
           {
@@ -27104,6 +28328,7 @@
             }
           },
           {
+            "description": "Status of the Pre-Project (picklist).",
             "in": "query",
             "name": "status",
             "required": false,
@@ -27117,7 +28342,38 @@
                   "type": "null"
                 }
               ],
+              "description": "Status of the Pre-Project (picklist).",
               "title": "Status"
+            }
+          },
+          {
+            "description": "Where the offer is. `sent` for a PM: the offers waiting for them.",
+            "in": "query",
+            "name": "offer_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OfferStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the offer is. `sent` for a PM: the offers waiting for them.",
+              "title": "Offer Status"
+            }
+          },
+          {
+            "description": "Only records without an offer the user sees. With `status`: the records whose own status is the one that counts, as an offer has its own.",
+            "in": "query",
+            "name": "without_offer",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only records without an offer the user sees. With `status`: the records whose own status is the one that counts, as an offer has its own.",
+              "title": "Without Offer",
+              "type": "boolean"
             }
           },
           {
@@ -27213,6 +28469,58 @@
         ]
       }
     },
+    "/api/v1/pre-projects/from-offer": {
+      "post": {
+        "description": "Upload an offer; the Pre-Project is created from it (Manager, Account Manager). Answers at\nonce with `offer_status` `reading`; AI reads the file afterwards. Poll\n`GET \u2026/{id}/offer?poll=true` until the status is `draft` (see `draft`) or `failed` (see\n`reading.message`).",
+        "operationId": "create_from_offer_api_v1_pre_projects_from_offer_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_from_offer_api_v1_pre_projects_from_offer_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectOut"
+                }
+              }
+            },
+            "description": "The same file again while its offer is not sent: the existing record. A failed offer is read again."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create From Offer",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
     "/api/v1/pre-projects/options": {
       "get": {
         "description": "The picklists (type, size tier, status) and who can be PM or AM.",
@@ -27230,6 +28538,28 @@
           }
         },
         "summary": "Pre Project Options",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/waiting-offers": {
+      "get": {
+        "description": "For the badge on Pre-Projects in the sidebar: how many offers wait for the signed-in PM to\naccept them. 0 for the other roles with the tab. Cheap and not in the audit log: poll it.",
+        "operationId": "waiting_offers_api_v1_pre_projects_waiting_offers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingOffersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Waiting Offers",
         "tags": [
           "pre-projects"
         ]
@@ -27279,7 +28609,7 @@
         ]
       },
       "patch": {
-        "description": "The Manager assigns the PM (who is notified, like the AM). The other details are locked: 422\nfor any of them, 403 for every other role.",
+        "description": "The Manager assigns the PM (who is notified, like the AM). 409 OFFER_SENT while an offer\nwaits for the PM it was sent to. The other details are locked: 422\nfor any of them, 403 for every other role.",
         "operationId": "update_pre_project_api_v1_pre_projects__record_id__patch",
         "parameters": [
           {
@@ -27333,7 +28663,7 @@
     },
     "/api/v1/pre-projects/{record_id}/documents": {
       "get": {
-        "description": "The documents of a Pre-Project: whoever may view it (logged).",
+        "description": "The documents of a Pre-Project: the Manager, the Administrator, the record's PM and Account\nManager (logged).",
         "operationId": "list_documents_api_v1_pre_projects__record_id__documents_get",
         "parameters": [
           {
@@ -27429,7 +28759,7 @@
     },
     "/api/v1/pre-projects/{record_id}/documents/{document_id}/file": {
       "get": {
-        "description": "Download a document: whoever may view the Pre-Project (logged as a download).",
+        "description": "Download a document: whoever may list them (logged as a download).",
         "operationId": "download_document_api_v1_pre_projects__record_id__documents__document_id__file_get",
         "parameters": [
           {
@@ -27481,7 +28811,7 @@
     },
     "/api/v1/pre-projects/{record_id}/offer": {
       "get": {
-        "description": "The Project Offer section: the offer with every version, newest first.",
+        "description": "The Project Offer section: the offer with every version, newest first. Views are logged.",
         "operationId": "get_offer_api_v1_pre_projects__record_id__offer_get",
         "parameters": [
           {
@@ -27492,6 +28822,18 @@
               "format": "uuid",
               "title": "Record Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Set when the page asks by itself whether AI has finished. Same answer and access; not logged as a view while the offer is `reading` or `failed`.",
+            "in": "query",
+            "name": "poll",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Set when the page asks by itself whether AI has finished. Same answer and access; not logged as a view while the offer is `reading` or `failed`.",
+              "title": "Poll",
+              "type": "boolean"
             }
           }
         ],
@@ -27522,8 +28864,60 @@
           "pre-projects"
         ]
       },
+      "patch": {
+        "description": "Edit what AI read, until the offer is sent (Manager, Account Manager). 422 with one entry per\nfield, and nothing saved, while the draft would have no project name, a phase without its dates\nor a milestone without its due date, also when AI left the gap and the edit is about something\nelse. `send_check` lists what else the sending needs. An existing client can be selected, and\na Manager chooses the Account Manager; see `assignment`. 409 VERSION_CONFLICT when somebody\nelse saved in the meantime, OFFER_NOT_READ while it is read or could not be\nread, OFFER_LOCKED afterwards.",
+        "operationId": "edit_offer_api_v1_pre_projects__record_id__offer_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Offer",
+        "tags": [
+          "pre-projects"
+        ]
+      },
       "put": {
-        "description": "Create offer, save and lock (Manager, the record's Account Manager). 409 OFFER_LOCKED when\nthere is one already.",
+        "description": "Create offer, save and lock (Manager, Account Manager). 409 OFFER_LOCKED when there is one\nalready.",
         "operationId": "save_offer_api_v1_pre_projects__record_id__offer_put",
         "parameters": [
           {
@@ -27577,7 +28971,7 @@
     },
     "/api/v1/pre-projects/{record_id}/offer/accept": {
       "post": {
-        "description": "Accept offer (the record's PM): creates the project with its client, dates, phases,\nmilestones and team in one transaction. 409 ALREADY_CREATED the second time.",
+        "description": "Accept offer (the record's PM): creates the project with its client, dates, phases,\nmilestones, team and stakeholders in one transaction. The code of an offer read by AI is made\nfrom the project name. 409 ALREADY_CREATED the second time, OFFER_OUTDATED when the client or\na team member is not active any more (see `accept_issues`).",
         "operationId": "accept_offer_api_v1_pre_projects__record_id__offer_accept_post",
         "parameters": [
           {
@@ -27624,6 +29018,70 @@
           }
         },
         "summary": "Accept Offer",
+        "tags": [
+          "pre-projects"
+        ]
+      }
+    },
+    "/api/v1/pre-projects/{record_id}/offer/from-file": {
+      "post": {
+        "description": "Upload the offer of a Pre-Project that has none (Manager, Account Manager). AI reads it as\nafter `POST /pre-projects/from-offer`; the record stays the same, with its client, people,\ndetails and documents. When the offer could not be read, the same file is read again and\nanother one becomes the next version. 409 OFFER_EXISTS when there is an offer already,\nOFFER_LOCKED when nobody can change it any more.",
+        "operationId": "upload_offer_file_api_v1_pre_projects__record_id__offer_from_file_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_offer_file_api_v1_pre_projects__record_id__offer_from_file_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectOut"
+                }
+              }
+            },
+            "description": "The same file again while the offer is not sent, or another one after a failure: nothing is added twice, and a failed offer is read again."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Offer File",
         "tags": [
           "pre-projects"
         ]
@@ -27685,7 +29143,7 @@
     },
     "/api/v1/pre-projects/{record_id}/offer/send": {
       "post": {
-        "description": "Send to Project Manager (Manager, the record's Account Manager). The PM is notified and sees\nthe offer from now on. 409 NO_PROJECT_MANAGER while nobody is assigned.",
+        "description": "Send to Project Manager (Manager, Account Manager), who is chosen here. The PM is notified\nand sees the offer from now on; nobody edits it any more. 422 OFFER_NOT_READY with everything\nthat is missing (warnings do not count), 409 NO_PROJECT_MANAGER when nobody was chosen,\nVERSION_CONFLICT when it was edited in the meantime, OFFER_STATUS when it was sent already.",
         "operationId": "send_offer_api_v1_pre_projects__record_id__offer_send_post",
         "parameters": [
           {
@@ -27703,7 +29161,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OfferStep"
+                "$ref": "#/components/schemas/OfferSend"
               }
             }
           },

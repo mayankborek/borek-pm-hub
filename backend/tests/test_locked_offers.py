@@ -130,7 +130,6 @@ async def test_the_account_manager_and_the_manager_add_offers_nobody_else(
     for user in (
         world.pm,
         world.other_pm,
-        world.other_am,
         world.admin,
         world.dev,
         world.client_user,
@@ -263,7 +262,7 @@ async def test_no_role_changes_or_replaces_a_saved_offer_at_any_stage(
     client: httpx.AsyncClient, world: World
 ) -> None:
     async def refused_for_all() -> None:
-        for user in (world.manager, world.am):
+        for user in (world.manager, world.am, world.other_am):
             again = await put(client, world, user, plan(world.dev, code="OTHER"))
             assert (again.status_code, again.json()["error"]["code"]) == (409, "OFFER_LOCKED")
             assert WARNING in again.json()["error"]["message"]
@@ -282,6 +281,99 @@ async def test_no_role_changes_or_replaces_a_saved_offer_at_any_stage(
     assert done.status_code == 201, done.text
     await refused_for_all()
     assert len((await state(client, world, world.am))["offer"]["versions"]) == 1
+
+
+# --- the Account Manager and the Manager have the same rights (CR 1) -----------------------------
+
+
+async def test_every_account_manager_handles_every_offer_like_the_manager(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    """`other_am` is not the Account Manager of the record."""
+
+    async def same_for_both() -> dict[str, Any]:
+        seen = await state(client, world, world.manager)
+        assert await state(client, world, world.other_am) == seen
+        return seen
+
+    assert (await same_for_both())["can_add"] is True
+    read = await client.post(
+        url(world, "/offer/read-file"),
+        headers=who(world.other_am),
+        files={"file": ("o.pdf", _pdf(["x"]), "application/pdf")},
+    )
+    assert read.status_code == 200, read.text
+    saved = await upload(client, world, world.other_am, "o.pdf", _pdf(["x"]), plan(world.dev))
+    assert saved.status_code == 201, saved.text
+    offer = (await same_for_both())["offer"]
+    assert (offer["can_send"], offer["can_accept"]) == (True, False)
+    out = await step(client, world, world.other_am, "send", offer["version"])
+    assert out.status_code == 200, out.text
+    offer = (await same_for_both())["offer"]
+    assert (offer["status"], offer["can_send"], offer["can_accept"]) == ("sent", False, False)
+    again = await step(client, world, world.other_am, "send", offer["version"])
+    assert (again.status_code, again.json()["error"]["code"]) == (409, "OFFER_STATUS")
+
+
+async def test_seeing_every_offer_opens_no_project_and_no_documents(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    stored = await client.post(
+        url(world, "/documents"),
+        headers=who(world.manager),
+        files={"file": ("brief.pdf", b"%PDF-brief", "application/pdf")},
+    )
+    assert stored.status_code == 201, stored.text
+    project = (await accepted(client, world))["project_id"]
+    offer = (await state(client, world, world.other_am))["offer"]
+    assert (offer["status"], offer["project_id"]) == ("accepted", project)
+    pdf = f"{API}/offers/{offer['id']}/versions/1/pdf"
+    assert (await client.get(pdf, headers=who(world.other_am))).status_code == 200
+    for closed in (
+        f"{API}/projects/{project}/offer",
+        url(world, "/documents"),
+        url(world, f"/documents/{stored.json()['id']}/file"),
+    ):
+        assert (await client.get(closed, headers=who(world.other_am))).status_code == 403, closed
+        assert (await client.get(closed, headers=who(world.am))).status_code in (200, 404), closed
+    for closed in (f"{API}/projects/{project}", f"{API}/projects/{project}/milestones"):
+        assert (await client.get(closed, headers=who(world.other_am))).status_code in (403, 404)
+    listed = await client.get(f"{API}/projects", headers=who(world.other_am))
+    assert project not in listed.text
+
+
+async def test_only_the_assigned_pm_reaches_a_sent_offer(
+    client: httpx.AsyncClient, world: World
+) -> None:
+    version = await sent(client, world)
+    offer = (await state(client, world, world.am))["offer"]
+    pdf = f"{API}/offers/{offer['id']}/versions/1/pdf"
+
+    async def reach(user: User) -> set[int]:
+        calls = [await client.get(u, headers=who(user)) for u in (url(world, "/offer"), pdf)]
+        return {c.status_code for c in calls}
+
+    assert (await reach(world.pm), await reach(world.other_pm)) == ({200}, {403})
+    for tail in ("read-file", "upload"):
+        response = await client.post(
+            url(world, f"/offer/{tail}"),
+            headers=who(world.pm),
+            files={"file": ("o.pdf", _pdf(["x"]), "application/pdf")},
+            data={"form": json.dumps(plan(world.dev))},
+        )
+        assert response.status_code == 403, tail
+    # It stays with the PM it was sent to: the record can not be given to another one meanwhile.
+    record = (await client.get(url(world), headers=who(world.manager))).json()
+    moved = await client.patch(
+        url(world),
+        headers=who(world.manager),
+        json={"version": record["version"], "project_manager_id": str(world.other_pm.id)},
+    )
+    assert (moved.status_code, moved.json()["error"]["code"]) == (409, "OFFER_SENT")
+    assert (await reach(world.pm), await reach(world.other_pm)) == ({200}, {403})
+    assert (await step(client, world, world.other_pm, "accept", version)).status_code == 403
+    done = await step(client, world, world.pm, "accept", version)
+    assert done.status_code == 201, done.text
 
 
 # --- sending ------------------------------------------------------------------------------------
@@ -344,7 +436,7 @@ async def test_accepting_creates_the_project_with_exactly_the_offer(
 ) -> None:
     second = await make_user(session, GlobalRole.DEVELOPER)
     version = await sent(client, world, plan(world.dev, second))
-    for user in (world.manager, world.am, world.other_pm):
+    for user in (world.manager, world.am, world.other_am, world.other_pm, world.admin):
         assert (await step(client, world, user, "accept", version)).status_code == 403
 
     created = await step(client, world, world.pm, "accept", version)
@@ -465,7 +557,9 @@ async def test_a_failed_acceptance_leaves_nothing_behind(
     assert (failed.status_code, failed.json()["error"]["code"]) == (409, reason)
     assert await counts() == before
     offer = (await client.get(url(world, "/offer"), headers=as_pm)).json()["offer"]
-    assert (offer["status"], offer["project_id"], offer["can_accept"]) == ("sent", None, True)
+    assert (offer["status"], offer["project_id"], offer["can_accept"]) == ("sent", None, False)
+    why = "project_code" if problem == "code" else "team"
+    assert [i["field"] for i in offer["accept_issues"]] == [why]
 
 
 async def test_an_existing_client_is_reused_and_its_account_managers_stay(
@@ -794,7 +888,9 @@ async def test_a_file_on_a_delivery_project_is_locked_at_once(
     assert (seen["offer"]["status"], seen["can_add"]) == ("locked", False)
     saved = seen["offer"]["form"]
     assert (saved["client"], saved["project_code"]) == ("Initech", "DEL")
-    assert (saved["phases"], saved["milestones"]) == (form["phases"], form["milestones"])
+    # What was typed, and the fields only a file read by AI fills.
+    assert saved["phases"] == [p | {"description": None, "page": None} for p in form["phases"]]
+    assert saved["milestones"] == [m | {"page": None} for m in form["milestones"]]
     details = (await client.get(f"{API}/projects/{project.id}", headers=who(world.pm))).json()
     assert details["made_from_offer"] is False  # the project was not made from this file
 
@@ -837,6 +933,11 @@ async def test_an_offer_from_before_the_lock_is_completed_once(
         )
     )
     await session.commit()
+    # Never sent, so the PM does not see it.
+    hidden = await state(client, world, world.pm)
+    assert (hidden["offer"], hidden["not_sent"]) == (None, True)
+    unsent = f"{API}/offers/{old.id}/versions/1/pdf"
+    assert (await client.get(unsent, headers=who(world.pm))).status_code == 403
     seen = await state(client, world, world.am)
     assert seen["can_add"] is True
     assert seen["offer"]["form"]["project_code"] is None

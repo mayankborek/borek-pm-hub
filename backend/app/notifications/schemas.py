@@ -22,7 +22,8 @@ class NotificationOut(BaseModel):
     setting: str = Field(description="The setting it falls under (why you got it).")
     project: NotificationProject | None
     entity_type: str = Field(
-        description="task, change_request, status_report, milestone or requirement: the link."
+        description="task, change_request, status_report, milestone, requirement or pre_project: "
+        "the link."
     )
     entity_id: uuid.UUID
     actor: NotificationActor | None = Field(description="Who did it.")

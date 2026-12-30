@@ -1,0 +1,151 @@
+/* Step 2 of an offer: what was read, on the left the project and its plan, on the right what to check, contacts and the file (CR 1). */
+.offer-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); grid-template-areas: 'main check' 'main side'; grid-template-rows: auto 1fr; gap: 18px; align-items: start; }
+.offer-main { grid-area: main; }
+.offer-check { grid-area: check; }
+.offer-side { grid-area: side; }
+.offer-main, .offer-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.pm-pre .offer-banner { border: 1px solid var(--line); background: var(--surface); font-size: 13px; line-height: 20px; }
+.offer-kicker.is-quiet { color: var(--muted); }
+.offer-review :is(h2, h3, p) { margin: 0; }
+.offer-review h2 { font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.offer-review h3 { font-size: 14px; line-height: 20px; font-weight: 600; }
+.offer-check h2 { font-size: 16px; line-height: 24px; }
+.offer-text { margin-top: 4px !important; max-width: 75ch; color: var(--muted); font-size: 13px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; }
+.offer-review .pp-dl > div { grid-template-columns: 150px minmax(0, 1fr); line-height: 20px; }
+.offer-review .pp-dl dd { max-width: 75ch; }
+.offer-review .pp-dl small { color: var(--muted); font-size: 12px; }
+.offer-absent { color: var(--muted); font-size: 12px; font-style: italic; }
+.offer-review [tabindex='-1']:focus { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 4px; }
+
+/* What is wrong, where it is: red keeps the offer from being sent, amber does not. */
+.offer-flag, .ms-gname .offer-flag { display: inline-block; width: fit-content; margin: 2px 6px 2px 0; padding: 1px 7px; border-radius: 5px; background: var(--err-bg); color: var(--err); font-size: 11px; line-height: 17px; font-weight: 500; letter-spacing: 0; }
+.offer-flag.is-warning, .ms-gname .offer-flag.is-warning { background: var(--warn-bg); color: var(--ink); }
+.offer-issues { display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px; background: var(--err-bg); color: var(--ink); font-size: 13px; line-height: 19px; }
+.offer-issues.is-warning { background: var(--warn-bg); }
+.offer-issues h3 { font-size: 13px; }
+.offer-issues p { font-size: 12px; }
+.offer-issues ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.offer-issues li { overflow-wrap: anywhere; }
+.offer-issues li > span { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.offer-issues .pp-link { font-size: 12px; line-height: 20px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+
+/* The timeline: rows, axis and diamonds of the roadmap (milestones.css); it scrolls sideways when the time is long. */
+.offer-gantt { container-type: inline-size; overflow-x: auto; }
+.offer-gantt:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 4px; }
+.offer-gantt .ms-chart { --ms-label: 220px; container-type: normal; min-width: calc(var(--offer-track) + 246px); margin: 0; }
+.offer-gantt .ms-dates { height: 24px; font-size: 11px; }
+.offer-gantt .ms-dates .tick { transform: none; }
+.offer-gantt .ms-phase { min-height: 0; padding: 0; align-items: stretch; }
+.offer-gantt .ms-gname { position: sticky; left: 0; z-index: 3; padding: 10px 8px 10px 0; background: var(--surface); }
+.offer-gantt .ms-gname span { display: block; }
+.offer-gantt .ms-gname .offer-absent { display: inline; }
+/* Room for half a diamond on the last day of the timeline (on a small screen also on the first). */
+.offer-gantt :is(.ms-dates, .ms-gtrack) { margin-right: 10px; }
+.offer-gantt .ms-bar { top: 10px; height: 14px; min-width: 4px; transform: none; background: color-mix(in srgb, var(--link) 34%, var(--surface)); }
+.offer-gantt .ms-diamond { top: 17px; width: 9px; height: 9px; margin: -6px 0 0 -6px; border: 2px solid var(--ink); background: var(--surface); }
+.offer-mark { position: absolute; max-width: 180px; padding-left: 0; transform: translateX(-5px); overflow: hidden; color: var(--ink); font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.offer-mark.is-left { transform: translateX(calc(-100% + 5px)); }
+.offer-gap, .offer-mark { background: var(--surface); }
+.offer-gap { position: absolute; top: 9px; left: 8px; color: var(--muted); font-size: 11px; line-height: 16px; font-style: italic; }
+.offer-page { font-size: 12px; white-space: nowrap; }
+@container (max-width: 560px) {
+  .offer-gantt .ms-chart { min-width: calc(var(--offer-track) + 20px); }
+  .offer-gantt :is(.ms-dates, .ms-gtrack) { margin-left: 10px; }
+  .offer-gantt .ms-gname { justify-self: start; box-sizing: border-box; max-width: 100cqi; padding-bottom: 2px; }
+}
+
+.offer-table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px; line-height: 19px; text-align: left; }
+.offer-table thead th { padding: 0 14px 8px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; }
+.offer-table tbody :is(th, td) { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.offer-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.offer-table tbody th { width: 30%; font-weight: 600; }
+.offer-table th small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.offer-table .offer-due { width: 104px; }
+.offer-table :is(th, td):last-child { width: 56px; padding-right: 0; }
+
+.offer-people { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.offer-people li { display: flex; align-items: center; gap: 10px; }
+.offer-people i { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-2); color: var(--link); font-size: 11px; font-style: normal; font-weight: 600; }
+.offer-people span { min-width: 0; overflow-wrap: anywhere; }
+.offer-people :is(strong, small) { display: block; font-size: 13px; line-height: 18px; font-weight: 600; }
+.offer-people small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.offer-source { font-size: 13px; line-height: 19px; }
+.offer-source strong { font-weight: 600; overflow-wrap: anywhere; }
+.offer-source p { color: var(--muted); font-size: 12px; line-height: 18px; }
+.offer-source .pp-link { justify-self: start; font-weight: 600; }
+
+/* Editing: the left column as one form. A row names its columns once; on a small screen every field has its name. */
+.offer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.offer-head > div { min-width: 0; }
+.offer-edit > fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.offer-edit [tabindex='-1']:is(h2):focus { outline: 0; }
+.offer-edit .input { width: 100%; min-width: 0; }
+.offer-edit label { position: relative; min-width: 0; }
+.offer-edit .offer-flag { margin-top: 4px; }
+.offer-edit textarea.input { height: auto; padding: 8px 12px; line-height: 20px; resize: vertical; }
+.offer-edit .input[aria-invalid] { border-color: var(--err); }
+.offer-edit .pp-muted { margin-top: 4px; font-size: 12px; line-height: 18px; }
+.offer-fixed { font-size: 13px; line-height: 20px; }
+.offer-fixed > span { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+.offer-fixed small { color: var(--muted); font-size: 12px; }
+.offer-rows { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.offer-row { display: grid; grid-template-columns: minmax(0, 1fr) 146px 146px 32px; gap: 6px 10px; align-items: start; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.offer-row.is-milestone { grid-template-columns: minmax(0, 1fr) 146px minmax(130px, 200px) 32px; }
+.offer-row.is-contact { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; }
+.offer-row > div { min-width: 0; }
+.offer-row .is-wide { grid-column: 1 / 4; }
+/* The sentence about the dates of a row, right under them. */
+.offer-row > .is-error { grid-column: 1 / -1; margin: 0; }
+.offer-row .is-page { grid-column: 1 / -1; font-size: 12px; line-height: 16px; }
+.offer-drop-row { align-self: start; width: 32px; height: 38px; margin-top: 21px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.offer-row:not(:first-child) .offer-drop-row { margin-top: 0; }
+.offer-drop-row:hover { background: var(--surface-2); color: var(--err); }
+.offer-drop-row:focus-visible { outline: 2px solid var(--link); }
+.offer-add { justify-self: start; font-weight: 600; }
+.offer-savebar { position: sticky; bottom: 0; z-index: 4; }
+.offer-savebar .offer-problem .pp-link { justify-self: start; }
+.offer-send { display: grid; gap: 10px; }
+.offer-send .input { width: 100%; margin-top: 4px; }
+.offer-send .btn { width: 100%; height: auto; min-height: 40px; padding: 8px 12px; white-space: normal; }
+.offer-send .pp-muted { font-size: 12px; line-height: 18px; }
+.offer-check .pp-dl > div { grid-template-columns: 90px minmax(0, 1fr); }
+@media (min-width: 721px) { .offer-row:not(:first-child) label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 1100px) { .offer-review { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'check' 'main' 'side'; grid-template-rows: none; } }
+@media (max-width: 720px) {
+  .offer-review .pp-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .pp .offer-table, .offer-table tbody { display: block; }
+  .offer-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .offer-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .offer-table tr:last-child { border-bottom: 0; }
+  .offer-table tbody :is(th, td), .offer-table :is(.offer-due, td:last-child) { width: auto; padding: 0; border: 0; }
+  .offer-table :is(.offer-due, td:last-child) { text-align: right; }
+  .offer-row, .offer-row.is-milestone, .offer-row.is-contact { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; }
+  .offer-row > :is(.is-name, .is-title, .is-role) { grid-column: 1 / 3; }
+  .offer-row .offer-drop-row { grid-column: 3; grid-row: 1; margin-top: 21px !important; }
+  .offer-row .is-wide { grid-column: 1 / 3; }
+}
+
+/* Accepting, and the new project right after it. */
+.offer-check [role=status]:empty { display: none; }
+.offer-send .btn:has(.rep-spin) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.offer-progress { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
+.offer-progress li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; color: var(--muted); }
+.offer-progress i { box-sizing: border-box; width: 18px; height: 18px; margin-top: 1px; border: 1px solid var(--muted); border-radius: 50%; font-size: 11px; line-height: 16px; font-style: normal; font-weight: 600; text-align: center; }
+.offer-progress small { display: block; font-size: 12px; line-height: 16px; }
+.offer-progress .is-done { color: var(--ink); }
+.offer-progress .is-done i { border-color: var(--ok); color: var(--ok); }
+.offer-progress .is-skipped i { border-color: transparent; }
+.offer-send .pp-error { margin: 0; font-size: 12px; line-height: 18px; }
+.offer-check > .btn { width: 100%; box-sizing: border-box; text-decoration: none; }
+.offer-tab { gap: 18px !important; }
+.offer-tab .pm-tab-head { margin: 0; }
+.offer-done { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 16px; align-items: center; margin: 22px 0 18px; padding: 16px 20px; border: 1px solid var(--line); border-left: 3px solid var(--ok); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.offer-done .offer-kicker { color: var(--ok); }
+.offer-done h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.offer-done p:not(.offer-kicker) { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 20px; }
+.offer-done p.offer-done-warning { width: fit-content; margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--ink); }
+.offer-done .btn { text-decoration: none; white-space: nowrap; }
+.offer-done-close { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.offer-done-close:hover { background: var(--surface-2); }
+.offer-done-close:focus-visible { outline: 2px solid var(--link); }
+@media (max-width: 720px) { .offer-done { grid-template-columns: minmax(0, 1fr) auto; } .offer-done .btn { grid-column: 1 / -1; grid-row: 2; } }

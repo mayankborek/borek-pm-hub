@@ -124,7 +124,7 @@ ROLE_PERMISSIONS: tuple[RolePermission, ...] = (
         _cells("on", "on", "none", "none", "none", "none"),
     ),
     # Pre-Projects (CR 1): the Administrator decides which roles have the tab and who edits.
-    # Which records each role sees is fixed (Manager all, PM and AM their own).
+    # Which records each role sees is fixed (Manager and AM all, PM their own).
     RolePermission(
         "pre_projects",
         "Pre-Projects tab",

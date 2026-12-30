@@ -86,7 +86,7 @@ erDiagram
     }
     projects {
         uuid id PK
-        varchar_20 code UK "immutable"
+        varchar_20 code UK "task keys keep the code they were made with"
         varchar_200 name
         varchar_20 status
         integer task_counter "last task number"
@@ -216,6 +216,64 @@ WHERE email = 'name@example.com';
 ```
 
 `global_role` is `pm` or `developer`. To switch someone off: `UPDATE users SET is_active = false ...`.
+
+## Reading Project Offers with AI
+
+`app/preprojects/ai_extract.py` reads the PDF of an offer on a Pre-Project: `read_offer(data)` sends
+its text, page by page, to the OpenAI Responses API and returns an `OfferExtraction`. Off until
+`OPENAI_API_KEY` is set; `OFFER_EXTRACTION_MODEL` picks the model (default `gpt-6-luna`). These
+settings are separate from the ones of the reports below.
+
+`POST /pre-projects/from-offer` (Account Manager, Manager) saves the PDF, a Pre-Project and its
+offer, answers with the status `reading`, and reads the file in the background
+(`app/preprojects/offer_reading.py`). The offer then becomes `draft` or `failed`; the record and the
+file stay either way. Uploading the same file again gives the same record, and after a failure it is
+read again. A reading that was interrupted, e.g. by a restart, becomes `failed` after 5 minutes.
+
+`POST /pre-projects/{id}/offer/from-file` does the same for a Pre-Project that is there already, made by
+hand or by Borek Pitch. Only the offer is added: the client, the people, the details and the documents
+stay, and a different client name in the offer is a warning (`client_differs`). A failed offer is read
+again from the same file, or gets another file as its next version; any other offer is never replaced.
+`…/offer/read-file` and `…/offer/upload` with the form stay for offers with the status `incomplete`, and
+unchanged for delivery projects.
+
+`PATCH /pre-projects/{id}/offer` edits the draft (`app/preprojects/offer_editing.py`). What AI
+read may have gaps, but an edit is only saved when the whole draft has a project name, both dates of
+every phase and the due date of every milestone: otherwise 422 with one entry per field, and nothing
+is saved. `send_check` in the answer lists what is missing before it can be sent, and warnings that
+do not stop it. The same request selects an existing client (`client_organisation_id`) and, for a Manager,
+the Account Manager. It never creates a client and never changes who follows one.
+
+`POST /pre-projects/{id}/offer/send` sends a complete draft, or an offer locked with the form, to the
+Project Manager in `project_manager_id`. While it waits for that PM, the record's PM can't be changed.
+
+`POST /pre-projects/{id}/offer/accept` makes the project from the edited offer in one transaction, with
+its client, phases, milestones and, from the client contacts, stakeholders. The code of an offer read
+by AI is the first letters of the project name, with a number when it is taken.
+
+What the frontend uses for the Project Manager:
+
+- Sidebar badge: `GET /pre-projects/waiting-offers` → `{"waiting": 2}`, the offers sent to the
+  signed-in PM and not accepted yet (0 for other roles with the tab, 403 without it). It does not
+  depend on read notifications. Load it with the page, every 30-60 seconds, and again after
+  `offer/accept` answers 201 or 409 `ALREADY_CREATED`. Sending changes the count of the PM, not of the
+  sender, so the PM sees it with the next poll.
+- Offer cards: `GET /pre-projects?offer_status=sent` (for a PM only the offers sent to them, the last
+  one first, `total` counts all of them). Each item has `offer` with what a card shows: client, project
+  name, the beginning of the summary, dates, number of phases and milestones, sender and sending date,
+  and for the lists of the Manager and the Account Manager the file, who uploaded it and when. One
+  audit entry per request (`pre_project.listed`) and no `offer.viewed`; that one is for opening
+  `GET /pre-projects/{id}/offer`, which also has `can_accept` and `accept_issues` for the button.
+  While AI reads, the page asks with `?poll=true`: the same answer and access, but no `offer.viewed` as
+  long as the offer is `reading` or `failed`. The answer that brings the content is logged as a view.
+- One status per record: `offer_status`, and `status` (the picklist) only when that is null. The filter
+  follows it: `offer_status=…` for records with an offer, `without_offer=true` for the others, with
+  `status=…` for one of the picklist. For a PM an offer that was not sent yet counts as none.
+- Notifications: `offer.sent` (the PM; `actor` is who sent it) and `offer.accepted` (who sent it, the
+  Account Manager, the Managers) have `entity_type` `pre_project` and `entity_id`, the Pre-Project to
+  open. After accepting, its `project_id` is the delivery project; `params` has its `project` (code)
+  and `name`, and `sent_by`, the id of who sent the offer: that person reads "Your project offer was
+  accepted", the others which offer it was.
 
 ## AI-written reports
 

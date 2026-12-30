@@ -290,8 +290,14 @@ async def list_stakeholders(session: AsyncSession, project_id: uuid.UUID) -> lis
 
 
 async def create_stakeholder(
-    session: AsyncSession, actor: User, project_id: uuid.UUID, data: StakeholderCreate
+    session: AsyncSession,
+    actor: User,
+    project_id: uuid.UUID,
+    data: StakeholderCreate,
+    *,
+    commit: bool = True,
 ) -> Stakeholder:
+    """`commit=False`: part of a larger transaction (a project made from an offer)."""
     values = data.model_dump()
     influence = values.pop("influence")
     stakeholder = Stakeholder(
@@ -311,8 +317,9 @@ async def create_stakeholder(
         project_id=project_id,
         after={"name": stakeholder.name},
     )
-    await session.commit()
-    await session.refresh(stakeholder)
+    if commit:
+        await session.commit()
+        await session.refresh(stakeholder)
     return stakeholder
 
 

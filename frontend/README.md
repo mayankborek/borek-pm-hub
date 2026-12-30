@@ -7,6 +7,7 @@ npm install
 npm run dev         # http://localhost:3000, /api proxied to the backend on :8000
 npm run typecheck   # the check CI runs
 npm run build       # typecheck + production bundle in dist/
+npm run test:offer-upload  # uploading, checking, editing and sending an offer, in headless Edge/Chrome with a mocked API
 ```
 
 The backend must be running (see the root [README](../README.md)). `VITE_API_BASE_URL` points the

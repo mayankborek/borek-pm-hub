@@ -39,13 +39,13 @@ export const useCreateProject = () => {
   });
 };
 
-/** `code` is immutable after creation, so it is not sent. */
+/** PATCH /projects/{id}: only the fields that change. A new code shows up on many pages, so everything loads again. */
 export const useUpdateProject = (id: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ input, version }: { input: Partial<Omit<ProjectInput, 'code'>>; version: number }) =>
+    mutationFn: ({ input, version }: { input: Partial<ProjectInput>; version: number }) =>
       api<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify({ ...input, version }) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: projectKeys.all }),
+    onSuccess: (_, { input }) => qc.invalidateQueries(input.code ? undefined : { queryKey: projectKeys.all }),
   });
 };
 

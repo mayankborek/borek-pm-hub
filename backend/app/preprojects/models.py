@@ -35,12 +35,24 @@ from app.core.database import Base, IdMixin, TimestampMixin
 
 
 class OfferStatus(StrEnum):
-    LOCKED = "locked"  # saved: nobody changes it any more; not with the PM yet
+    """Where the offer is in its workflow. Not the status of the Pre-Project (`PreProject.status`),
+    which is a value of the administrator's picklist."""
+
+    READING = "reading"  # uploaded, AI is reading it
+    FAILED = "failed"  # it could not be read
+    DRAFT = "draft"  # read: checked and edited until it is sent
+    LOCKED = "locked"  # saved with the form: nobody changes it any more; not with the PM yet
     SENT = "sent"  # with the Project Manager
     ACCEPTED = "accepted"  # the project was created from it
     # Saved before offers held the project name, code and team (migration 0049): the only state in
     # which a version is added to an existing offer, because no project could be made from it.
     INCOMPLETE = "incomplete"
+
+
+# The PM sees an offer only once it was sent to them; every other status is hidden from them.
+SENT_TO_PM = frozenset({OfferStatus.SENT, OfferStatus.ACCEPTED})
+# Their content may still have gaps: it is an `OfferDraft`, not an `OfferForm`.
+UNFINISHED = frozenset({OfferStatus.READING, OfferStatus.FAILED, OfferStatus.DRAFT})
 
 
 class OfferSource(StrEnum):
@@ -111,7 +123,8 @@ class ProjectOffer(IdMixin, TimestampMixin, Base):
 
 
 class ProjectOfferVersion(IdMixin, Base):
-    """One save of the offer: the form as written, or an uploaded file. Never changed after."""
+    """One save of the offer: the form as written, or an uploaded file. Never changed after it was
+    sent or locked; until then the `form` of a draft holds the edits."""
 
     __tablename__ = "project_offer_versions"
     __table_args__ = (
@@ -126,12 +139,13 @@ class ProjectOfferVersion(IdMixin, Base):
     )
     number: Mapped[int] = mapped_column(Integer, nullable=False)
     source: Mapped[str] = mapped_column(String(10), nullable=False)
+    # What the project is made from: `OfferForm`, or `OfferDraft` while the offer is unfinished.
     form: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     file_name: Mapped[str | None] = mapped_column(String(255))
     storage_key: Mapped[str | None] = mapped_column(String(64))
     content_type: Mapped[str | None] = mapped_column(String(100))
     size_bytes: Mapped[int | None] = mapped_column(BigInteger)
-    # Phases and milestones found in an uploaded file (empty = nothing found: fill in by hand).
+    # What was read from the uploaded file, never edited: `OfferExtraction` reads every row.
     extraction: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # Who sent the offer to the PM, and who last edited it before that.
     sent_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))

@@ -1,0 +1,50 @@
+/* Step 1 of an offer: the steps, the drop zone, and the page while it is read (CR 1). */
+.offer-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; overflow: hidden; list-style: none; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 3%); }
+.offer-steps li { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 14px 18px; border-bottom: 3px solid transparent; }
+.offer-steps li + li { border-left: 1px solid var(--line); }
+.offer-steps li > span { color: var(--muted); font-size: 11px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.offer-steps strong { color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.offer-steps small { color: var(--muted); font-size: 12px; line-height: 16px; }
+.offer-steps .is-current { border-bottom-color: var(--link); }
+.offer-steps .is-current > span { color: var(--link); }
+.offer-steps :is(.is-current, .is-done) strong { color: var(--ink); }
+.offer-steps .is-done > span { color: var(--ok); }
+.offer-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.offer-kicker { margin: 0; color: var(--link); font-size: 12px; line-height: 16px; font-weight: 600; }
+
+.offer-lead { max-width: 720px; }
+.offer-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-bottom: 22px; }
+.offer-upload { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.offer-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 176px; padding: 24px 20px; box-sizing: border-box; border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 13px; line-height: 20px; text-align: center; }
+label.offer-drop { cursor: pointer; }
+label.offer-drop:hover, .offer-drop.over { border-color: var(--link); background: color-mix(in srgb, var(--link) 6%, var(--surface)); }
+label.offer-drop:focus-within { outline: 2px solid var(--link); outline-offset: 2px; }
+.offer-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.offer-drop small { font-size: 12px; }
+.offer-title { color: var(--ink); font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.02em; }
+.offer-file { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; max-width: 100%; margin: 4px 0 10px; color: var(--ink); font-size: 14px; }
+.offer-file svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.offer-file strong { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.offer-file small { color: var(--muted); }
+.offer-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.offer-actions .btn, .pm-pre-list .workdesk-controls .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-width: 0; height: 38px; padding: 0 16px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pm-pre-list .workdesk-controls .btn { height: 34px; padding: 0 12px; font-size: 12px; }
+.am .offer-actions .btn:not(.secondary) { border-color: var(--btn-primary); background: var(--btn-primary); color: #fff; }
+.offer-actions .btn:not(.secondary):disabled { opacity: .7; }
+.offer-actions .btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.pm-pre-list .workdesk-controls h3 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; }
+.pm-pre-list tbody th .offer-unnamed { font-weight: 500; font-style: italic; }
+
+.offer-card { max-width: 760px; box-sizing: border-box; }
+.offer-card h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.offer-card p { margin: 0; font-size: 13px; line-height: 20px; }
+.offer-card .offer-kicker { font-size: 12px; }
+.offer-wait { display: flex; align-items: center; gap: 10px; }
+.offer-card a.btn { text-decoration: none; }
+
+@media (max-width: 900px) {
+  .offer-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .offer-steps li:nth-child(3) { border-left: 0; }
+  .offer-steps li:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 480px) { .offer-steps li { padding: 12px 14px; } .offer-actions { width: 100%; } .offer-actions .btn { flex: 1 1 100%; } }

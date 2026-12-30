@@ -1,10 +1,11 @@
 """Documents on a Pre-Project (BF-AT-06): upload, list, download.
 
-Same rules as the record: whoever may view it lists and downloads (Manager, Administrator, the
-record's PM and AM); whoever may edit it uploads (Manager, the record's PM). Developers and clients
-never get here (403). Files use the shared upload checks and storage of tasks and change requests
-(`store_upload`: allowed types, MAX_UPLOAD_MB, not empty; random storage key). Upload, list and
-download are in the audit log. Nothing here touches the Project Offer or its versions.
+The Manager, the Administrator and the record's PM and AM list and download (other Account Managers
+see the record and its offer, not these files); whoever may edit it uploads (Manager, the record's
+PM). Developers and clients never get here (403). Files use the shared upload checks and storage of
+tasks and change requests (`store_upload`: allowed types, MAX_UPLOAD_MB, not empty; random storage
+key). Upload, list and download are in the audit log. Nothing here touches the Project Offer or its
+versions.
 """
 
 import uuid
@@ -58,7 +59,7 @@ async def _out(session: AsyncSession, docs: list[PreProjectDocument]) -> list[Do
 
 async def list_documents(session: AsyncSession, user: User, record_id: uuid.UUID) -> DocumentList:
     record = await _record(session, record_id)
-    access.require_view(user, record)
+    access.require_view_documents(user, record)
     docs = (
         await session.scalars(
             select(PreProjectDocument)
@@ -105,9 +106,9 @@ async def upload_document(
 async def get_for_download(
     session: AsyncSession, user: User, record_id: uuid.UUID, document_id: uuid.UUID
 ) -> PreProjectDocument:
-    """Same access as viewing the record; the download is logged with user and time."""
+    """Same access as listing the documents; the download is logged with user and time."""
     record = await _record(session, record_id)
-    access.require_view(user, record)
+    access.require_view_documents(user, record)
     doc = await session.get(PreProjectDocument, document_id)
     if doc is None or doc.pre_project_id != record.id:
         raise AppError(404, "NOT_FOUND", "This document does not exist.")

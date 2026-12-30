@@ -26,6 +26,8 @@ export function PreProjectDocuments({ recordId }: { recordId: string }) {
     if (input.current) input.current.value = '';
   };
 
+  // Not for this person: no panel instead of an error.
+  if ((query.error as { status?: number } | null)?.status === 403) return null;
   return (
     <section className="pp-card pp-docs" aria-label={t('Documents')}>
       <header className="pp-card-head">

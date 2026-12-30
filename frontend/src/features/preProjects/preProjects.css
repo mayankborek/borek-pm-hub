@@ -8,9 +8,11 @@
 .pp-back { font-size: var(--fs-13); color: var(--link); text-decoration: none; }
 .pp-badge { display: inline-block; padding: 3px 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: var(--fs-12); font-weight: 600; white-space: nowrap; }
 .pp-offer-locked { color: var(--ink); }
-.pp-offer-sent { color: var(--link); }
+.pp-offer-sent, .pp-offer-accepting { color: var(--link); }
 .pp-offer-accepted { color: var(--ok); }
-.pp-offer-returned { color: var(--err); }
+.pp-offer-failed { color: var(--err); }
+.pp-offer-reading { color: var(--muted); }
+.pp-offer-draft { color: var(--ink); }
 .pp-readonly, .pp-note { margin: 0; padding: 10px 14px; background: var(--surface-2); border-left: 3px solid var(--muted); font-size: var(--fs-13); }
 .pp-missing { margin: 0; padding: 10px 14px; background: var(--warn-bg); border-left: 3px solid #c27a0a; color: var(--ink); font-size: var(--fs-13); }
 .pp-project { margin-top: 20px; }
