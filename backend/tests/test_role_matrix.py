@@ -759,6 +759,21 @@ def cases(w: World) -> list[Case]:
         # Portfolio overview (BE-01): Managers, PMs and Account Managers; rows follow their
         # overview projects (Manager all, Account Manager their clients', PM the ones they lead)
         Case("GET", "/portfolio-health/roadmap", everywhere(OVERVIEW)),
+        # one row of it, opened (Phase 5): only the projects of their own roadmap
+        Case(
+            "GET",
+            "/portfolio-health/roadmap/{project_id}",
+            {
+                actor: "ok"
+                if actor in {"manager", "pm_lead", "am_own"}
+                else "404"
+                if actor in OVERVIEW
+                else "403"
+                for actor in ACTORS
+            },
+        ),
+        # the tasks drawn on the roadmap when a week or own dates are chosen: same access and rows
+        Case("GET", "/weekly-view", everywhere(OVERVIEW)),
         Case("GET", "/portfolio-health", everywhere(OVERVIEW)),  # BE-06 overview + health
         Case("GET", "/portfolio-health/blocked-tasks", everywhere(OVERVIEW)),
         Case("GET", "/portfolio-health/pdf", everywhere(OVERVIEW)),  # BE-08

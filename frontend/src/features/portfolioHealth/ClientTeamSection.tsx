@@ -12,6 +12,7 @@ import {
   type ClientStatus,
   type HealthRow,
 } from './portfolioHealthApi';
+import { Fold } from './Fold';
 import { EditDialog } from './PortfolioHealthPage';
 import { ProjectName } from './ProjectName';
 
@@ -56,15 +57,16 @@ function Stamp({ at, by, stale }: { at: string | null; by: { name: string } | nu
 export function ClientTeamSection({ rows, showClient = true }: { rows: HealthRow[]; showClient?: boolean }) {
   const { t } = usePrefs();
   if (rows.length === 0) return null;
+  // Internal projects have no client.
+  const clients = rows.filter((r) => r.project_type === 'external');
 
   return (
     <>
-      {showClient && (
-        <section className="ph-card" aria-labelledby="ph-client-title">
-          <h2 id="ph-client-title">{t('Client management')}</h2>
+      {showClient && clients.length > 0 && (
+        <Fold title={t('Client management')} count={t(clients.length === 1 ? '{n} project' : '{n} projects', { n: clients.length })}>
           <p className="ph-card-sub">{t('How happy each client is right now: Happy, Neutral or At risk, with the reason.')}</p>
           <ul className="ph-clients">
-            {rows.map((row) => (
+            {clients.map((row) => (
               <li key={row.project_id} className="ph-client" title={row.name}>
                 <strong className="ph-name">{row.client_organisation?.name ?? row.name}</strong>
                 <span className="ph-sub"><ProjectName id={row.project_id} name={row.name} /></span>
@@ -75,11 +77,10 @@ export function ClientTeamSection({ rows, showClient = true }: { rows: HealthRow
               </li>
             ))}
           </ul>
-        </section>
+        </Fold>
       )}
 
-      <section className="ph-card" aria-labelledby="ph-team-title">
-        <h2 id="ph-team-title">{t('Team management')}</h2>
+      <Fold title={t('Team management')} count={t(rows.length === 1 ? '{n} project' : '{n} projects', { n: rows.length })}>
         <p className="ph-card-sub">{t('Who is on each project, and any blocker the team raised or anything to discuss with management.')}</p>
         <ul className="ph-teams">
           {rows.map((row) => {
@@ -110,7 +111,7 @@ export function ClientTeamSection({ rows, showClient = true }: { rows: HealthRow
             );
           })}
         </ul>
-      </section>
+      </Fold>
     </>
   );
 }

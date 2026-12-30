@@ -1,11 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, applyAuth } from '@/shared/api/client';
 import { env } from '@/shared/config/env';
+import type { CrStatus } from '@/features/client/changeRequestsApi';
 import { qs } from '@/features/projects/projectsApi';
 
 export type ClientStatus = 'happy' | 'neutral' | 'at_risk' | 'unknown';
 export type BlockerStatus = 'no_blockers' | 'to_discuss' | 'blocker' | 'resolved';
 export type RoadmapType = 'internal' | 'external';
+/** The project type picked on the page: `all` sends no filter. */
+export type TypeFilter = RoadmapType | 'all';
+const typeParam = (type: TypeFilter | undefined) => (type === 'all' ? undefined : type);
 
 /** What the attention cards need of a project. */
 export interface ProjectRef {
@@ -70,7 +74,7 @@ export interface HealthRow {
   leads: Person[];
   rag: 'green' | 'amber' | 'red' | null;
   rag_date: string | null;
-  /** Actual progress 0-100 (null = no milestones). */
+  /** Actual progress 0-100 (null = no tasks). */
   progress: number | null;
   /** Where it should be today, 0-100 (null = no dates). */
   planned_progress: number | null;
@@ -125,10 +129,10 @@ export interface PortfolioHealth {
 const healthKey = ['portfolio-health', 'overview'] as const;
 
 /** One call for the whole page: rows, verdicts, status board parts, task counts and the summary. */
-export const usePortfolioHealth = (type: RoadmapType) =>
+export const usePortfolioHealth = (type: TypeFilter) =>
   useQuery({
     queryKey: [...healthKey, type] as const,
-    queryFn: () => api<PortfolioHealth>(`/portfolio-health${qs({ type })}`),
+    queryFn: () => api<PortfolioHealth>(`/portfolio-health${qs({ type: typeParam(type) })}`),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
   });
@@ -197,10 +201,10 @@ export interface BlockedTasks {
 }
 
 /** Longest blocked first, across the visible projects of this tab. */
-export const useBlockedTasks = (type: RoadmapType, category: BlockedCategory | null) =>
+export const useBlockedTasks = (type: TypeFilter, category: BlockedCategory | null) =>
   useQuery({
     queryKey: ['portfolio-health', 'blocked-tasks', type, category] as const,
-    queryFn: () => api<BlockedTasks>(`/portfolio-health/blocked-tasks${qs({ type, category: category ?? undefined, page_size: 100 })}`),
+    queryFn: () => api<BlockedTasks>(`/portfolio-health/blocked-tasks${qs({ type: typeParam(type), category: category ?? undefined, page_size: 100 })}`),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
   });
@@ -208,10 +212,10 @@ export const useBlockedTasks = (type: RoadmapType, category: BlockedCategory | n
 // --- GET /portfolio-health/pdf (BE-08) --------------------------------------------------------------
 
 /** Downloads need the auth header, so the PDF is fetched as a blob; the file name comes from the server. */
-export async function downloadPortfolioPdf(type: RoadmapType) {
+export async function downloadPortfolioPdf(type: TypeFilter) {
   const headers = new Headers();
   applyAuth(headers);
-  const res = await fetch(`${env.apiBaseUrl}/portfolio-health/pdf${qs({ type })}`, { headers });
+  const res = await fetch(`${env.apiBaseUrl}/portfolio-health/pdf${qs({ type: typeParam(type) })}`, { headers });
   if (!res.ok) throw new ApiError(res.status, res.statusText, await res.json().catch(() => undefined));
   const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'portfolio-overview.pdf';
   const url = URL.createObjectURL(await res.blob());
@@ -256,8 +260,10 @@ export interface RoadmapLane {
   status: string;
   project_type: RoadmapType;
   client_organisation: { id: string; name: string } | null;
-  /** Actual progress 0-100; null = no milestones. */
+  /** Done / all tasks of the project, 0-100, from the server's one shared rule; null = no tasks. */
   progress: number | null;
+  tasks_total: number;
+  tasks_done: number;
   /** Share of the timeline already passed, 0-100; null without dates. */
   planned_progress: number | null;
   timeline_start: string | null;
@@ -266,7 +272,93 @@ export interface RoadmapLane {
   has_dates: boolean;
   phases: LanePhase[];
   milestones: LaneMilestone[];
+  /** From here on independent of the shown period. Every phase in progress: several when they run in parallel. */
+  current_phases: LanePhase[];
+  next_phase: LanePhase | null;
+  phases_total: number;
+  phases_completed: number;
+  /** The first open milestone due today or later. */
+  next_milestone: LaneMilestone | null;
+  late_milestones: number;
+  signals: RoadmapSignals;
 }
+
+/** What is in the way, each kind on its own. Null: this person may not see that kind in the project. */
+export interface RoadmapSignals {
+  /** blocked_tasks + team_issues; change requests are never part of it. */
+  blockers: number | null;
+  blocked_tasks: number | null;
+  team_issues: number | null;
+  changes_in_review: number | null;
+  changes_declined: number | null;
+  team_status: BlockerStatus;
+}
+
+export interface RoadmapMilestone extends LaneMilestone {
+  deliverable: string | null;
+  original_due_date: string | null;
+  phase_name: string | null;
+  overdue: boolean;
+  tasks_total: number;
+  tasks_done: number;
+  blocked_tasks: number | null;
+  owner: Person | null;
+}
+
+export interface RoadmapPhaseDetail extends LanePhase {
+  tasks_total: number;
+  tasks_done: number;
+  milestones: RoadmapMilestone[];
+}
+
+export interface RoadmapIssue {
+  id: string;
+  code: string;
+  title: string;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  priority: string | null;
+  owner: Person | null;
+  due_date: string | null;
+  overdue: boolean;
+  created_at: string;
+}
+
+export interface RoadmapChange {
+  id: string;
+  code: string;
+  title: string;
+  status: CrStatus;
+  /** When it got this status. */
+  since: string;
+  submitted_by: Person;
+  decided_by: Person | null;
+  decision_note: string | null;
+}
+
+/** GET /portfolio-health/roadmap/{project_id}: one row, opened. Null lists: not visible to this person. */
+export interface RoadmapDetail {
+  project_id: string;
+  progress: number | null;
+  tasks_total: number;
+  tasks_done: number;
+  signals: RoadmapSignals;
+  phases: RoadmapPhaseDetail[];
+  unphased_milestones: RoadmapMilestone[];
+  upcoming: RoadmapMilestone[];
+  blocked_tasks: BlockedTask[] | null;
+  team_issues: RoadmapIssue[] | null;
+  team_status: { status: BlockerStatus; note: string | null; updated_at: string | null; updated_by: Person | null };
+  changes_in_review: RoadmapChange[] | null;
+  changes_declined: RoadmapChange[] | null;
+}
+
+/** Loaded when a row is opened. */
+export const useRoadmapDetail = (projectId: string) =>
+  useQuery({
+    queryKey: ['portfolio-health', 'roadmap', 'detail', projectId] as const,
+    queryFn: () => api<RoadmapDetail>(`/portfolio-health/roadmap/${projectId}`),
+    staleTime: 15_000,
+  });
 
 /** GET /portfolio-health/roadmap */
 export interface PortfolioRoadmap {
@@ -279,7 +371,7 @@ export interface PortfolioRoadmap {
 
 export interface RoadmapQuery {
   months?: 3 | 6 | 12;
-  type?: RoadmapType;
+  type?: TypeFilter;
   from?: string;
   to?: string;
 }
@@ -288,7 +380,31 @@ export interface RoadmapQuery {
 export const useRoadmap = (query: RoadmapQuery = {}) =>
   useQuery({
     queryKey: ['portfolio-health', 'roadmap', query] as const,
-    queryFn: () => api<PortfolioRoadmap>(`/portfolio-health/roadmap${qs({ months: query.months, type: query.type, from: query.from, to: query.to })}`),
+    queryFn: () => api<PortfolioRoadmap>(`/portfolio-health/roadmap${qs({ months: query.months, type: typeParam(query.type), from: query.from, to: query.to })}`),
     placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
+
+export interface RoadmapTask {
+  id: string;
+  kind: 'task' | 'milestone';
+  title: string;
+  project_id: string;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  status: string | null;
+  status_category: string | null;
+  start_date: string | null;
+  due_date: string | null;
+  overdue: boolean;
+}
+
+/** The tasks behind the roadmap when a week or own dates are shown: those running in these dates, and those without dates. */
+export const useRoadmapTasks = (dates: { from: string; to: string }, enabled: boolean) =>
+  useQuery({
+    queryKey: ['portfolio-health', 'tasks', dates.from, dates.to] as const,
+    queryFn: () => api<{ activities: RoadmapTask[] }>(`/weekly-view${qs({ start: dates.from, end: dates.to })}`),
+    select: (d) => d.activities.filter((a) => a.kind === 'task'),
+    enabled,
     staleTime: 15_000,
   });

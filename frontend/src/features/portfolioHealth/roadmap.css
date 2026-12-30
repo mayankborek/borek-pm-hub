@@ -1,0 +1,177 @@
+/* The roadmap card, the progress strip under it and the health signs they share (All Projects Status). */
+.rm { --rm-late: var(--err); --rm-plan: color-mix(in srgb, var(--muted) 20%, var(--surface)); container-type: inline-size; }
+.rm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 20px; }
+.rm-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); list-style: none; font-size: var(--fs-12); color: var(--muted); }
+.rm-legend li { display: flex; align-items: center; gap: 8px; }
+.rm-legend .rm-diamond { position: static; transform: rotate(45deg); }
+.rm-key { width: 22px; height: 12px; border-radius: 3px; }
+.rm-key.done { background: var(--link); }
+.rm-key.active { background: linear-gradient(var(--link), var(--link)) left bottom / 60% 4px no-repeat var(--tint); }
+.rm-key.plan { background: var(--rm-plan); }
+
+/* One grid row per project: the project, where it stands, its track, the button that opens it */
+.rm-row { display: grid; grid-template: "name now track more" auto "open open open open" auto / minmax(0, 210px) minmax(0, 200px) minmax(0, 1fr) 32px; column-gap: 24px; }
+.rm-name { grid-area: name; }
+.rm-now { grid-area: now; }
+.rm-track { grid-area: track; position: relative; min-width: 0; }
+.rm-axis { font-size: var(--fs-12); color: var(--muted); }
+.rm-axis > .rm-name, .rm-axis > .rm-now { padding: 0; display: block; }
+.rm-axis .rm-track { height: 50px; }
+.rm-axis .rm-track.day { height: 66px; }
+.rm-axis .rm-track > span { position: absolute; top: 0; white-space: nowrap; }
+.rm-axis b { display: block; font-size: var(--fs-13); font-weight: 600; color: var(--ink); }
+.rm-axis small { font-size: var(--fs-12); }
+.rm-today { position: absolute; bottom: 0; transform: translateX(-50%); padding: 1px 7px; border-radius: 4px 4px 0 0; background: var(--rm-late); color: var(--surface); font-size: var(--fs-11); font-style: normal; font-weight: 600; white-space: nowrap; }
+.rm-today.begin { transform: translateX(-1px); }
+.rm-today.end { transform: translateX(calc(-100% + 1px)); }
+.rm-lane { border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+.rm-lane.highlight { background: color-mix(in srgb, var(--tint) 45%, var(--surface)); }
+.rm-lane > .rm-name, .rm-lane > .rm-now { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 0; min-width: 0; font-size: var(--fs-12); line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.rm-name strong { font-size: var(--fs-15); font-weight: 600; line-height: 1.3; color: var(--ink); }
+.rm-lane .rm-status { align-items: flex-start; color: var(--ink); }
+.rm-lane .rm-status svg { margin-top: 1px; }
+.rm-now b { font-weight: 500; color: var(--ink); }
+.rm-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-height: 20px; }
+.rm-wrong { font-weight: 600; color: var(--err); }
+.rm-lane > .rm-track { padding: 18px 0 14px; }
+/* The lines run through the whole row, so they are unbroken from the months to the last project. */
+.rm-line { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--line) 60%, var(--surface)); pointer-events: none; }
+.rm-line.today { width: 2px; margin-left: -1px; background: var(--rm-late); }
+
+/* Phases */
+.rm-bar { position: absolute; box-sizing: border-box; border-radius: 5px; overflow: hidden; font-size: var(--fs-12); font-weight: 500; line-height: 24px; }
+.rm-bar > span { display: block; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-bar.done { background: var(--link); color: var(--surface); }
+.rm-bar.active { background: var(--tint); color: var(--ink); }
+.rm-bar.active > i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--link); }
+.rm-bar.plan { background: var(--rm-plan); }
+.rm-bar.cut-start { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.rm-bar.cut-end { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+/* Milestones */
+.rm-diamond { position: absolute; z-index: 1; flex: none; width: 12px; height: 12px; box-sizing: border-box; transform: translateX(-50%) rotate(45deg); border: 2px solid var(--link); border-radius: 2px; background: var(--surface); }
+.rm-diamond.reached { background: var(--link); }
+.rm-diamond.late { border-color: var(--rm-late); background: var(--rm-late); }
+.rm-plan { position: relative; }
+.rm-plan > ul, .rm-tasks > ul { margin: 0; padding: 0; list-style: none; }
+.rm-mlabel { position: absolute; text-align: center; font-size: var(--fs-12); line-height: 1.35; }
+.rm-mlabel > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-mlabel > span { font-weight: 500; }
+.rm-mlabel small { font-size: var(--fs-11); color: var(--muted); }
+.rm .late small { color: var(--rm-late); }
+
+/* A project without anything to draw */
+.rm-none { position: relative; width: fit-content; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 2px 10px 2px 0; background: var(--surface); font-size: var(--fs-13); color: var(--muted); }
+.rm-lane.highlight .rm-none { background: none; }
+.rm-none a { color: var(--link); font-weight: 500; }
+
+/* Search, filters and counts */
+.rm-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; }
+.rm-tools .input { width: 200px; height: 36px; font-size: var(--fs-13); }
+.rm-tools select.filter-select.filter-select { height: 36px; font-size: var(--fs-13); }
+.rm-tools .btn { height: 36px; padding: 0 14px; }
+
+/* The button that opens a row */
+.rm-toggle { grid-area: more; align-self: start; display: grid; place-items: center; width: 32px; height: 32px; margin-top: 12px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--link); cursor: pointer; }
+.rm-toggle:hover { background: var(--tint); }
+.rm-toggle:focus-visible, .rm-details a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.rm-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; }
+.rm-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+
+/* Tasks, drawn when a week or own dates are shown */
+.rm-counts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; font-size: var(--fs-13); color: var(--muted); }
+.rm-counts b { color: var(--ink); font-weight: 600; }
+.rm-counts span { margin-left: 12px; }
+.rm-key.blocked { border: 1.5px solid var(--err); background: var(--err-bg); }
+.rm-task { position: absolute; height: 24px; box-sizing: border-box; border-radius: 5px; }
+.rm-task.done { background: var(--link); }
+.rm-task.active { background: var(--tint); }
+.rm-task.plan { background: var(--rm-plan); }
+.rm-task.blocked { border: 1.5px solid var(--err); background: var(--err-bg); }
+.rm-tasks { position: relative; }
+.rm-plan + .rm-tasks { margin-top: 10px; }
+.rm-tasks > ul > li > .rm-tlabel { position: absolute; z-index: 1; box-sizing: border-box; height: 24px; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); line-height: 24px; }
+.rm-tasks > ul > li > .rm-tlabel.left { text-align: right; }
+.rm-tlabel a { color: var(--ink); font-weight: 500; text-decoration: none; }
+.rm-tlabel:not(.in) > * { background: var(--surface); }
+.rm-tlabel a:hover { text-decoration: underline; }
+.rm-tlabel a:focus-visible, .rm-undated a:focus-visible, .rm-undated summary:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.rm-tlabel small { margin-left: 6px; font-size: var(--fs-11); color: var(--muted); }
+.rm-tlabel.in.done a, .rm-tlabel.in.done small { color: var(--surface); }
+.rm-undated { position: relative; width: fit-content; padding: 6px 10px 0 0; background: var(--surface); font-size: var(--fs-12); }
+.rm-undated summary { width: fit-content; color: var(--muted); cursor: pointer; }
+.rm-undated ul { display: grid; gap: 6px; margin: 8px 0 0; padding: 0 0 0 14px; list-style: none; }
+.rm-undated a { color: var(--link); font-weight: 500; }
+.rm-undated small { color: var(--muted); }
+
+/* The opened row */
+.rm-open { grid-area: open; padding: 4px 0 24px; }
+.rm-open[hidden] { display: none; }
+.rm-details { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; padding-top: 18px; border-top: 1px dashed var(--line); font-size: var(--fs-13); }
+.rm-details .wide { grid-column: 1 / -1; }
+.rm-report { position: absolute; top: 18px; right: 0; margin: 0; }
+.rm-details h3 { margin: 0 0 8px; font-size: var(--fs-14); font-weight: 600; }
+.rm-details h4 { margin: 14px 0 6px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
+.rm-details h3 + h4 { margin-top: 0; }
+.rm-details ul, .rm-details ol { margin: 0; padding: 0; list-style: none; }
+.rm-details a { color: var(--link); font-weight: 500; overflow-wrap: anywhere; }
+.rm-details .late { color: var(--rm-late); }
+.rm-details b { font-weight: 600; }
+/* The shared `.progress` bar rule also matches `.pill.progress` and would stretch it. */
+.rm-details .pill { display: inline-flex; min-width: 0; }
+.rm-empty { margin: 0; color: var(--muted); }
+.rm-prow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.7fr); align-items: center; gap: 4px 16px; padding: 7px 0; }
+.rm-prow > :last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.rm-prow.head { padding-top: 10px; border-top: 1px solid var(--line); }
+.rm-phases > li:first-child > .head { border-top: 0; padding-top: 0; }
+.rm-phases > li > .rm-empty { padding: 4px 0 10px 24px; }
+.rm-mname { display: flex; align-items: baseline; gap: 12px; padding-left: 2px; }
+.rm-mname .rm-diamond { position: static; transform: rotate(45deg); width: 10px; height: 10px; }
+.rm-share { display: inline-flex; align-items: center; gap: 8px; }
+.rm-minibar { flex: none; width: 64px; height: 5px; border-radius: 3px; background: var(--tint); overflow: hidden; }
+.rm-minibar i { display: block; height: 100%; background: var(--link); }
+.rm-items li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 0 7px 12px; border-left: 3px solid var(--line); }
+.rm-items li + li { margin-top: 6px; }
+.rm-items.task li { border-left-color: var(--err); }
+.rm-items.issue li { border-left: 3px dotted var(--err); }
+.rm-items.change li { border-left-color: var(--link); }
+.rm-items small { flex-basis: 100%; font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; }
+.rm-when { flex: none; font-weight: 500; }
+.rm-note { display: block; margin-top: 2px; }
+.rm-board { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0 0 12px; overflow-wrap: anywhere; }
+
+/* Verdict signs */
+.rm-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-12); font-weight: 500; color: var(--ink); }
+.rm-status svg { flex: none; width: 14px; height: 14px; }
+.rm-status .body { fill: var(--ok); }
+.rm-status .sign { fill: none; stroke: var(--surface); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.rm-status.needs_attention .body { fill: #b36b00; }
+.rm-status.needs_intervention .body { fill: var(--err); }
+:root[data-theme=dark] .rm-status.needs_attention .body { fill: #f0b050; }
+
+/* Progress strip: the clip hides the divider in front of the first project of each row */
+.rm-strip-clip { overflow: hidden; }
+.rm-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(230px, 25% - 1px)), 1fr)); gap: 24px 0; margin: 0 0 0 -23px; padding: 0; list-style: none; }
+.rm-strip li { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 0 22px; border-left: 1px solid var(--line); font-size: var(--fs-12); }
+.rm-strip strong { font-size: var(--fs-15); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.rm-meter { position: relative; align-self: stretch; height: 6px; margin: 12px 0 8px; border-radius: 3px; background: var(--tint); }
+.rm-meter i { display: block; height: 100%; border-radius: 3px; background: var(--link); }
+.rm-meter b { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; background: var(--ink); }
+.rm-why { color: var(--muted); }
+
+/* Narrower cards: where it stands moves under the project, then the track under both */
+@container (max-width: 1000px) {
+  .rm-row { grid-template: "name track more" auto "now track more" 1fr "open open open" auto / minmax(0, 210px) minmax(0, 1fr) 32px; }
+  .rm-lane > .rm-name { padding-bottom: 0; }
+  .rm-lane > .rm-now { padding-top: 8px; }
+  .rm-axis > .rm-now { display: none; }
+}
+@container (max-width: 700px) {
+  .rm-row { grid-template: "name more" auto "now now" auto "track track" auto "open open" auto / minmax(0, 1fr) 32px; column-gap: 12px; }
+  .rm-axis > .rm-name { display: none; }
+  .rm-lane > .rm-now { padding-bottom: 4px; }
+  .rm-tools { flex-basis: 100%; justify-content: flex-start; margin-left: 0; }
+  .rm-details { grid-template-columns: minmax(0, 1fr); }
+  .rm-prow { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container (max-width: 420px) { .rm-tools .input { width: 100%; } .rm-prow { grid-template-columns: minmax(0, 1fr); } }

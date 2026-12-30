@@ -92,7 +92,7 @@ export function TopbarCrumbs() {
   if (area === 'tasks' && id) return id === 'new' ? <Trail page="Create task" /> : <TaskTrail id={id} />;
   if (area === 'projects' && id === 'new') return <Trail page="Create Project" />;
   if (id && (area === 'projects' || area === 'portfolio-health')) {
-    const page = area === 'projects' ? PROJECT_PAGES[section] ?? 'Overview' : 'Project Health';
+    const page = area === 'projects' ? PROJECT_PAGES[section] ?? 'Overview' : 'All Projects Status';
     const portal = user?.role === 'client' || user?.role === 'manager' || user?.role === 'account_manager';
     return portal ? <PortalProjectTrail id={id} page={page} /> : <StaffProjectTrail id={id} page={page} />;
   }

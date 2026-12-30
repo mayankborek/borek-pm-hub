@@ -14,6 +14,7 @@ import {
   type AttentionState,
   type AttentionType,
 } from './attentionApi';
+import { Fold } from './Fold';
 import { EditDialog } from './PortfolioHealthPage';
 import { ProjectName } from './ProjectName';
 
@@ -27,19 +28,18 @@ const STATE: Record<AttentionState, { label: string; tone: Tone }> = {
 type Editing = { item: AttentionItem } | 'new' | null;
 
 /** Attention items for management, one card per project. */
-export function AttentionSection({ projects }: { projects: ProjectRef[] }) {
+export function AttentionSection({ projects, open }: { projects: ProjectRef[]; open: number }) {
   const { t } = usePrefs();
   if (projects.length === 0) return null;
   return (
-    <section className="ph-card" aria-labelledby="ph-att-title">
-      <h2 id="ph-att-title">{t('Attention items')}</h2>
+    <Fold title={t('Attention items')} count={t('{n} open', { n: open })}>
       <p className="ph-card-sub">{t('Decisions, nudges and client answers management needs to act on (up to 5 open per project).')}</p>
       <div className="ph-atts">
         {projects.map((p) => (
           <AttentionCard key={p.id} project={p} />
         ))}
       </div>
-    </section>
+    </Fold>
   );
 }
 

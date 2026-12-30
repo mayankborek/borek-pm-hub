@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
 import { parseApiError } from '@/features/projects/projectsApi';
 import { useProjectContext } from '@/features/projects/ProjectLayout';
@@ -26,7 +27,9 @@ export function MilestonesPage() {
   const roadmap = useRoadmap(project.id);
   const [creating, setCreating] = useState(false);
   const [phases, setPhases] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  // ?milestone=<id> (Project Roadmap) opens that one.
+  const [params] = useSearchParams();
+  const [editing, setEditing] = useState(params.get('milestone'));
   // Mirrors the backend: everyone on the project reads the roadmap; only project leads change it.
   const isPm = user?.role === 'pm';
 
@@ -58,7 +61,7 @@ export function MilestonesPage() {
       </div>
       {phases && <ManagePhases projectId={project.id} onClose={() => setPhases(false)} />}
       {creating && <MilestoneDialog projectId={project.id} r={r} onClose={() => setCreating(false)} />}
-      {editing && allMilestones(r).some((m) => m.id === editing) && (
+      {isPm && editing && allMilestones(r).some((m) => m.id === editing) && (
         <MilestoneDialog key={editing} projectId={project.id} r={r} milestone={allMilestones(r).find((m) => m.id === editing)} onClose={() => setEditing(null)} />
       )}
     </section>
@@ -89,7 +92,6 @@ export function RoadmapChart({ r, onOpen, openLabel, note }: { r: Roadmap; onOpe
 
 /** A milestone is complete when marked done or when all its linked tasks are done (progress 100). */
 const isDone = (m: Milestone) => m.done || m.progress === 100;
-const milestoneProgress = (m: Milestone) => (isDone(m) ? 100 : m.progress ?? 0);
 
 /** Actual progress (from milestone progress) against the share of the project timeline that has elapsed. */
 export function ProjectProgress({ r }: { r: Roadmap }) {
@@ -100,17 +102,17 @@ export function ProjectProgress({ r }: { r: Roadmap }) {
   const length = Math.max(day(r.range_end) - day(r.range_start), 1);
   const planned = Math.round(100 * Math.min(Math.max((day(r.today) - day(r.range_start)) / length, 0), 1));
   // Actual: the server's overall progress, one rule for every screen (the same number the client sees).
-  const actual = r.overall_progress ?? Math.round(ms.reduce((sum, m) => sum + milestoneProgress(m), 0) / ms.length);
-  const gap = actual - planned;
-  const verdict = gap >= 0 ? t('On track') : t('Behind plan');
+  const actual = r.overall_progress;
+  const gap = actual == null ? null : actual - planned;
+  const verdict = gap == null ? '' : gap >= 0 ? t('On track') : t('Behind plan');
   return (
     <div className="ms-progress">
       <div className="ms-progress-top">
-        <strong>{t('Project progress')} {actual}%</strong>
-        <span className={gap < 0 ? 'late' : undefined}>{t('Planned by today')} {planned}%{verdict ? ` · ${verdict}` : ''}</span>
+      <strong>{t('Project progress')} {actual == null ? '—' : `${actual}%`}</strong>
+        <span className={gap != null && gap < 0 ? 'late' : undefined}>{t('Planned by today')} {planned}%{verdict ? ` · ${verdict}` : ''}</span>
       </div>
-      <div className="ms-progress-bar" role="img" aria-label={`${t('Project progress')} ${actual}%, ${t('Planned by today')} ${planned}%`}>
-        <i style={{ width: `${actual}%` }} />
+      <div className="ms-progress-bar" role="img" aria-label={`${t('Project progress')} ${actual == null ? '—' : `${actual}%`}, ${t('Planned by today')} ${planned}%`}>
+        <i style={{ width: `${actual ?? 0}%` }} />
         <b style={{ left: `${planned}%` }} />
       </div>
     </div>

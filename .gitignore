@@ -10,6 +10,10 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+backend/.venv-phase43/
+output/roadmap-redesign/
+tmp/pdfs/
+output/pdf/borek_pre_project_offer_breco.pdf
 env/
 .pytest_cache/
 .mypy_cache/

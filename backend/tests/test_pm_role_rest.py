@@ -753,4 +753,4 @@ async def test_milestone_report_filters_by_reached_ahead_late_with_task_completi
     assert names(reached_or_ahead) == ["Reached", "Ahead one"]
     columns = every["content"]["tables"][0]["columns"]
     assert columns[-2:] == ["Linked tasks", "Completion"]
-    assert every["content"]["tables"][0]["rows"][0][-1] == "100%"  # reached = 100%
+    assert every["content"]["tables"][0]["rows"][0][-1] == "-"  # reached, but no tasks to measure

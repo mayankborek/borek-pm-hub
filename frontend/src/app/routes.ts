@@ -138,4 +138,9 @@ export const homeFor = (role: Role) =>
 
 /** After signing in: the page asked for, unless it belongs to the person signed in before (clients and staff never share one). */
 export const landingFor = (role: Role, from?: string) =>
-  from && /^\/client(\/|$)/.test(from) === (role === 'client') ? from : homeFor(role);
+  from &&
+  from !== paths.forbidden &&
+  from !== paths.login &&
+  /^\/client(\/|$)/.test(from) === (role === 'client')
+    ? from
+    : homeFor(role);

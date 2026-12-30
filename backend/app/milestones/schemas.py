@@ -276,7 +276,7 @@ class RoadmapOut(BaseModel):
         description="Latest of project target end, phase ends and milestone dates."
     )
     overall_progress: int | None = Field(
-        description="Overall project progress: the one number the PM's Overview, the portfolio "
+        description="Overall project progress: completed eligible tasks divided by all eligible "
         "and the client show. Null = no milestones."
     )
     phases: list[RoadmapPhaseOut] = Field(description="In roadmap order.")

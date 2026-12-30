@@ -137,10 +137,10 @@ async def test_roadmap_matches_the_design(
         for p in roadmap["phases"]
     }
     assert rows == {
-        "Design": ("completed", 100, [("Design approved", "done")]),
+        "Design": ("completed", None, [("Design approved", "done")]),
         "Development": ("in_progress", 50, [("Delivery review", "late")]),
-        "Testing": ("not_started", 0, [("Testing completed", "planned")]),
-        "Launch & handover": ("not_started", 0, [("Client handover", "planned")]),
+        "Testing": ("not_started", None, [("Testing completed", "planned")]),
+        "Launch & handover": ("not_started", None, [("Client handover", "planned")]),
     }
     assert [p["name"] for p in roadmap["phases"]] == [
         "Design",
@@ -200,7 +200,8 @@ async def test_done_and_reopen(client: httpx.AsyncClient, world: World) -> None:
     path = f"/projects/{world.project.id}/milestones/{m['id']}"
 
     done = await ok(client, world.pm, "PATCH", path, {"version": m["version"], "done": True})
-    assert (done["state"], done["progress"], done["done"]) == ("done", 100, True)
+    # Reaching a milestone completes no tasks: without any there is no progress to show.
+    assert (done["state"], done["progress"], done["done"]) == ("done", None, True)
     assert done["completed_at"] is not None
 
     reopened = await ok(
@@ -213,7 +214,7 @@ async def test_done_and_reopen(client: httpx.AsyncClient, world: World) -> None:
     )
 
 
-async def test_phase_progress_without_tasks_counts_milestones(
+async def test_phase_without_tasks_has_no_progress_but_counts_milestones(
     client: httpx.AsyncClient, world: World
 ) -> None:
     p = await phase(client, world, "Build", 1, 10)
@@ -229,7 +230,7 @@ async def test_phase_progress_without_tasks_counts_milestones(
 
     out = await ok(client, world.pm, "GET", f"/projects/{world.project.id}/phases/{p['id']}")
 
-    assert (out["status"], out["progress"]) == ("in_progress", 50)
+    assert (out["status"], out["progress"]) == ("in_progress", None)
     assert (out["milestones_total"], out["milestones_done"]) == (2, 1)
 
 
@@ -620,4 +621,4 @@ async def test_client_roadmap_uses_the_same_numbers_as_the_pm(
     client_m = shown["unphased_milestones"][0]
     assert (client_m["state"], client_m["progress"]) == ("in_progress", 50)
     assert "tasks" not in str(shown) and "Done" not in str(shown)
-    assert shown["phases"][0]["progress"] == 0  # nothing reached yet, as the PM sees it
+    assert shown["phases"][0]["progress"] is None  # no tasks to measure, as the PM sees it

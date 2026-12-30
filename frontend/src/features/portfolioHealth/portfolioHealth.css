@@ -3,15 +3,6 @@
 
 .ph-search { width: 280px; max-width: 100%; }
 
-/* Clickable counts that filter the list */
-.ph-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
-.ph-kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-13); text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-.ph-kpi strong { font-size: 24px; font-weight: 600; line-height: 1.1; }
-.ph-kpi:hover { border-color: var(--btn-primary); }
-.ph-kpi.on { border-color: var(--btn-primary); box-shadow: inset 0 0 0 1px var(--btn-primary); }
-.ph-kpi:focus-visible, .ph-row-head:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-.ph-kpi-warn { color: var(--danger, #c0392b); }
-
 /* Project list: a row opens to its details */
 .ph-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .ph-row { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
@@ -82,7 +73,7 @@
 .ph-ava { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--btn-primary); color: #fff; font-size: 9px; font-weight: 600; }
 .ph-team-note { margin: 0; font-size: var(--fs-12); line-height: 1.45; overflow-wrap: anywhere; }
 
-/* Tabs, week and summary line */
+/* Tabs, headline and summary line */
 .ph-tabrow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
 .ph-tabrow .ph-tabs { display: flex; gap: 24px; }
 .ph-tabrow .ph-tabs button { margin-bottom: -1px; padding: 10px 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--fs-14); cursor: pointer; }
@@ -90,62 +81,43 @@
 .ph-tabrow .ph-tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .ph-week { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; font-size: var(--fs-13); color: var(--muted); }
 .ph-week .input { width: auto; min-width: 190px; max-width: 100%; }
+.ph-headline { margin: 0 0 4px; font-size: 24px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
 .ph-summary { margin: 0; font-size: var(--fs-14); line-height: 1.6; color: var(--muted); }
 .ph-summary b { color: var(--ink); font-weight: 600; }
-
-/* Roadmap card (rows and chart come from milestones.css) */
-.ph-rm .ms-chart { margin-top: 4px; }
-.ph-rm .ms-dates .wk { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
-@container (max-width: 1300px) { .ph-rm .ms-dates .wk:not(.k2) { display: none; } }
-@container (max-width: 800px) { .ph-rm .ms-dates .wk:not(.k4) { display: none; } }
-.ph-rm .ms-grid { opacity: .55; }
-.ph-rm .ms-bar { background: color-mix(in srgb, var(--muted) 28%, var(--surface)); }
-.ms-diamond.reached.onbar { background: var(--surface); border-color: var(--link); }
-.ms-ptoggle { display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.ms-ptoggle:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 3px; }
-.ms-ptoggle > span:last-child { min-width: 0; }
-.ms-chev { color: var(--muted); width: 12px; flex: none; line-height: 1.35; }
-.ms-nodates { position: absolute; top: 50%; left: 0; transform: translateY(-50%); font-size: var(--fs-12); color: var(--muted); }
-.ms-group.open { background: var(--surface-2); }
-.ms-legend .key.soft { background: color-mix(in srgb, var(--muted) 28%, var(--surface)); }
 
 /* The top bar already shows "Project Health"; keep a heading for screen readers only. */
 .ph-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* PM shell: same spacing, full width and corner scale as the Account Manager shell (12px panels, 8px controls). */
-.shell.pm .content:has(.ph) { padding: 32px; }
-.shell.pm .content:has(.ph) .fit { max-width: none; }
-.shell.pm .ph :is(.ph-card, .ph-row) { border-radius: 12px; }
-.shell.pm .ph :is(.ph-kpi, .ph-client, .ph-team, .ph-panel) { border-radius: 10px; }
-.shell.pm .ph :is(.input, .btn, .pill, .ph-chip) { border-radius: 8px; }
-@media (max-width: 700px) { .shell.pm .content:has(.ph) { padding: 16px; } }
+/* One look for every role. The PM, Manager and Account Manager shells each bring their own text size, colours and controls,
+   so this page sets its own: the app's standard colours, 13px text and 8px controls. */
+.ph.ph { --ink: #0d1240; --muted: #5c6178; --line: #e2e4ec; --surface: #fff; --surface-2: #f3f4f8; --link: #124f94; --accent: #124f94; --ok: #17735e; --ok-bg: #dff3e8; font: 400 var(--fs-13)/1.4 Inter, system-ui, sans-serif; }
+:root[data-theme=dark] .ph.ph { --ink: #f3f4f8; --muted: #aab3c5; --line: #2d3a55; --surface: #172033; --surface-2: #121826; --link: #8fb4f5; --accent: #8fb4f5; --ok: #8ce7b9; --ok-bg: #16382f; }
+.role-sidebar-shell main.content:has(.ph) { padding: 32px; overflow-x: hidden; }
+.role-sidebar-shell main.content:has(.ph) .fit { max-width: none; }
+.role-sidebar-shell .ph.ph :is(.ph-card, .ph-row) { border-radius: 12px; }
+.role-sidebar-shell .ph.ph :is(.ph-client, .ph-team, .ph-panel) { border-radius: 10px; }
+.role-sidebar-shell .ph.ph :is(.input, .btn, .pill, .ph-chip) { border-radius: 8px; }
+.role-sidebar-shell .ph.ph .pill.track { background: var(--ok-bg); }
+.role-sidebar-shell .ph.ph .rm-toggle { font: inherit; }
+.role-sidebar-shell .ph.ph a { text-decoration: none; }
+.role-sidebar-shell .ph.ph a:is(:hover, :focus-visible) { text-decoration: underline; }
+.role-sidebar-shell .ph.ph option { padding: 0; }
+.role-sidebar-shell .ph.ph .btn.secondary { height: 36px; padding: 0 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 500 var(--fs-13)/1 Inter, system-ui, sans-serif; }
+.role-sidebar-shell .ph.ph .btn.secondary:hover:not(:disabled) { border-color: var(--link); }
+.role-sidebar-shell .ph.ph select.input { appearance: none; height: 36px; padding: 0 32px 0 12px; border: 1px solid var(--line); color: var(--ink); font: 400 var(--fs-13)/1.4 Inter, system-ui, sans-serif;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2365708A' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center; }
+@media (max-width: 700px) { .role-sidebar-shell main.content:has(.ph) { padding: 16px; } }
 
-/* Tools next to the tabs: roadmap week + PDF */
+/* Tools in the top row: project type and filter, roadmap period, PDF */
 .ph-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-bottom: 6px; }
 .ph-tools .ph-week { padding-bottom: 0; }
+.ph-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--fs-13); color: var(--muted); }
+.ph-dates label { display: inline-flex; align-items: center; gap: 6px; }
+.ph-dates .input { width: 150px; height: 36px; font-size: var(--fs-13); }
+.ph-dates small { flex-basis: 100%; color: var(--err); }
 .ph-pdf { height: 36px; padding: 0 16px; }
-
-/* Project health: one row per project, worst first, coloured edge = verdict */
-.ph-health { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
-.ph-hrow { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 14px 14px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 10px; }
-.ph-hrow.ph-needs_intervention { border-left-color: var(--err); }
-.ph-hrow.ph-needs_attention { border-left-color: #c27a0a; }
-.ph-hrow.ph-on_track { border-left-color: var(--ok); }
-.ph-hmain { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.ph-hhead { min-width: 0; }
-.ph-hmain .pill { flex: none; }
-.ph-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.ph-act { height: 32px; padding: 0 12px; font-size: var(--fs-13); }
-.ph-reasons { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-.ph-rchip { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--fs-12); background: var(--surface-2); }
-.ph-rchip.ph-r-needs_intervention { border-color: var(--err); color: var(--err); background: var(--err-bg); }
-.ph-rchip.ph-r-needs_attention { border-color: #c27a0a; color: var(--ink); background: var(--warn-bg); }
-.ph-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 20px; }
-.ph-facts > div { min-width: 0; }
-.ph-facts dt { font-size: var(--fs-11); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.ph-facts dd { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-13); }
-.ph-facts .progress { max-width: 220px; }
-.ph-sub.ph-behind { color: var(--err); font-weight: 500; }
+.ph-tabrow .ph-tools { margin-left: auto; }
+.ph-tools select.filter-select.filter-select { height: 36px; font-size: var(--fs-13); }
 
 /* Blocked tasks */
 .ph-cats { display: flex; justify-content: flex-end; margin-bottom: 14px; }
@@ -156,7 +128,6 @@
 .ph-table tr:last-child td { border-bottom: 0; }
 .ph-table .ph-wrap { min-width: 200px; overflow-wrap: anywhere; }
 .ph-key { color: var(--muted); font-size: var(--fs-12); white-space: nowrap; }
-.shell.pm .ph .ph-hrow { border-radius: 10px; }
 /* Project names link to the project (Mayank, 11.12.2026). */
 .ph-plink { color: inherit; text-decoration: none; }
 .ph-plink:hover, .ph-plink:focus-visible { color: var(--accent, inherit); text-decoration: underline; }
@@ -174,3 +145,17 @@
 .ph-bar select.input { width: auto; min-width: 140px; }
 .ph-card h3 { margin: 0; }
 .ph-card h3 small { font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+
+/* Sections under the roadmap: closed rows with a count, all in one card */
+.ph-card.ph-folds { padding-block: 0; }
+.ph-fold + .ph-fold { border-top: 1px solid var(--line); }
+.ph-card .ph-fold > h2 { font-size: var(--fs-14); font-weight: 500; }
+.ph-fold > h2 > button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ph-fold > h2 > button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+.ph-fold > h2 > button:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.ph-fold > h2 > button > span:first-child { margin-right: auto; }
+.ph-fold-count { color: var(--muted); font-weight: 400; }
+.ph-fold > h2 svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ph-fold > h2 > button[aria-expanded=true] svg { transform: rotate(180deg); }
+.ph-fold-body { padding-bottom: 24px; }
+.ph-fold-body .ph-card-sub { margin-top: 0; }

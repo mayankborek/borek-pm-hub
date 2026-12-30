@@ -6806,6 +6806,16 @@
         "title": "InviteOut",
         "type": "object"
       },
+      "IssueStatus": {
+        "enum": [
+          "open",
+          "in_progress",
+          "resolved",
+          "closed"
+        ],
+        "title": "IssueStatus",
+        "type": "string"
+      },
       "Kpi": {
         "properties": {
           "key": {
@@ -6952,7 +6962,7 @@
                 "type": "null"
               }
             ],
-            "description": "Done share 0-100, as on the project's roadmap: done tasks of the phase's milestones (without linked tasks: share of done milestones). Null = unknown.",
+            "description": "Task-weighted 0-100, as on the project's roadmap: done tasks of the phase's milestones divided by all of them. Null = no tasks.",
             "title": "Progress"
           },
           "start_date": {
@@ -17600,6 +17610,278 @@
         "title": "RiskKind",
         "type": "string"
       },
+      "RoadmapChange": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "since": {
+            "description": "When it got this status.",
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChangeRequestStatus"
+          },
+          "submitted_by": {
+            "$ref": "#/components/schemas/PersonBrief"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "status",
+          "since",
+          "submitted_by",
+          "decided_by",
+          "decision_note"
+        ],
+        "title": "RoadmapChange",
+        "type": "object"
+      },
+      "RoadmapDetailOut": {
+        "description": "One project of the roadmap, opened. A list is null when the reader may not see that\nkind of record in this project.",
+        "properties": {
+          "blocked_tasks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BlockedTaskRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Longest blocked first, at most 100 (`signals.blocked_tasks` has the count).",
+            "title": "Blocked Tasks"
+          },
+          "changes_declined": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RoadmapChange"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Newest first.",
+            "title": "Changes Declined"
+          },
+          "changes_in_review": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RoadmapChange"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Newest first.",
+            "title": "Changes In Review"
+          },
+          "phases": {
+            "description": "In order, whatever their dates.",
+            "items": {
+              "$ref": "#/components/schemas/RoadmapPhaseDetail"
+            },
+            "title": "Phases",
+            "type": "array"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "signals": {
+            "$ref": "#/components/schemas/RoadmapSignals"
+          },
+          "tasks_done": {
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "tasks_total": {
+            "title": "Tasks Total",
+            "type": "integer"
+          },
+          "team_issues": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RoadmapIssue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Issues"
+          },
+          "team_status": {
+            "$ref": "#/components/schemas/RoadmapTeamStatus"
+          },
+          "unphased_milestones": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapMilestone"
+            },
+            "title": "Unphased Milestones",
+            "type": "array"
+          },
+          "upcoming": {
+            "description": "Every milestone not reached, by due date: overdue ones first, marked.",
+            "items": {
+              "$ref": "#/components/schemas/RoadmapMilestone"
+            },
+            "title": "Upcoming",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "progress",
+          "tasks_total",
+          "tasks_done",
+          "signals",
+          "phases",
+          "unphased_milestones",
+          "upcoming",
+          "blocked_tasks",
+          "team_issues",
+          "team_status",
+          "changes_in_review",
+          "changes_declined"
+        ],
+        "title": "RoadmapDetailOut",
+        "type": "object"
+      },
+      "RoadmapIssue": {
+        "description": "An issue the team reported (the project's issue register), not resolved or closed.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskPriority"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its severity, when someone set one."
+          },
+          "status": {
+            "$ref": "#/components/schemas/IssueStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "status",
+          "priority",
+          "owner",
+          "due_date",
+          "overdue",
+          "created_at"
+        ],
+        "title": "RoadmapIssue",
+        "type": "object"
+      },
       "RoadmapLane": {
         "properties": {
           "client_organisation": {
@@ -17616,10 +17898,23 @@
             "title": "Code",
             "type": "string"
           },
+          "current_phases": {
+            "description": "Every phase in progress, in order; several when they run in parallel.",
+            "items": {
+              "$ref": "#/components/schemas/LanePhase"
+            },
+            "title": "Current Phases",
+            "type": "array"
+          },
           "has_dates": {
             "description": "False when the project has no phases and no milestones at all: show \"No dates yet\". True but empty lists = nothing inside the window.",
             "title": "Has Dates",
             "type": "boolean"
+          },
+          "late_milestones": {
+            "description": "Milestones past their due date, not reached.",
+            "title": "Late Milestones",
+            "type": "integer"
           },
           "milestones": {
             "description": "Milestones due in the window.",
@@ -17633,6 +17928,28 @@
             "title": "Name",
             "type": "string"
           },
+          "next_milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LaneMilestone"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first milestone not reached that is due today or later."
+          },
+          "next_phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LanePhase"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first phase not started yet."
+          },
           "phases": {
             "description": "Phases overlapping the window, in order.",
             "items": {
@@ -17640,6 +17957,14 @@
             },
             "title": "Phases",
             "type": "array"
+          },
+          "phases_completed": {
+            "title": "Phases Completed",
+            "type": "integer"
+          },
+          "phases_total": {
+            "title": "Phases Total",
+            "type": "integer"
           },
           "planned_progress": {
             "anyOf": [
@@ -17662,7 +17987,7 @@
                 "type": "null"
               }
             ],
-            "description": "Actual progress 0-100: the average of its milestones' progress (done = 100, else share of done tasks, no tasks = 0). Null = no milestones.",
+            "description": "Overall project progress 0-100: tasks_done / tasks_total, the same shared rule as everywhere else. Null = no tasks.",
             "title": "Progress"
           },
           "project_id": {
@@ -17672,6 +17997,9 @@
           },
           "project_type": {
             "$ref": "#/components/schemas/ProjectType"
+          },
+          "signals": {
+            "$ref": "#/components/schemas/RoadmapSignals"
           },
           "start_date": {
             "anyOf": [
@@ -17699,6 +18027,16 @@
               }
             ],
             "title": "Target End Date"
+          },
+          "tasks_done": {
+            "description": "Those in a done status.",
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "tasks_total": {
+            "description": "Every task of the project that is not archived.",
+            "title": "Tasks Total",
+            "type": "integer"
           },
           "timeline_end": {
             "anyOf": [
@@ -17737,14 +18075,166 @@
           "target_end_date",
           "project_type",
           "progress",
+          "tasks_total",
+          "tasks_done",
           "planned_progress",
           "timeline_start",
           "timeline_end",
           "has_dates",
           "phases",
-          "milestones"
+          "milestones",
+          "current_phases",
+          "next_phase",
+          "phases_total",
+          "phases_completed",
+          "next_milestone",
+          "late_milestones",
+          "signals"
         ],
         "title": "RoadmapLane",
+        "type": "object"
+      },
+      "RoadmapMilestone": {
+        "description": "A milestone in the opened row of the roadmap.",
+        "properties": {
+          "blocked_tasks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the reader may not see tasks.",
+            "title": "Blocked Tasks"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deliverable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliverable"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "marker": {
+            "$ref": "#/components/schemas/MilestoneMarker"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "original_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the date was moved.",
+            "title": "Original Due Date"
+          },
+          "overdue": {
+            "description": "Not reached and past its due date.",
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Id"
+          },
+          "phase_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Name"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MilestoneState",
+            "description": "Same state as on the project's roadmap."
+          },
+          "tasks_done": {
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "tasks_total": {
+            "title": "Tasks Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "due_date",
+          "phase_id",
+          "state",
+          "marker",
+          "progress",
+          "deliverable",
+          "original_due_date",
+          "phase_name",
+          "overdue",
+          "tasks_total",
+          "tasks_done",
+          "blocked_tasks",
+          "owner"
+        ],
+        "title": "RoadmapMilestone",
         "type": "object"
       },
       "RoadmapOut": {
@@ -17759,7 +18249,7 @@
                 "type": "null"
               }
             ],
-            "description": "Overall project progress: the one number the PM's Overview, the portfolio and the client show. Null = no milestones.",
+            "description": "Overall project progress: completed eligible tasks divided by all eligible and the client show. Null = no milestones.",
             "title": "Overall Progress"
           },
           "phases": {
@@ -17825,6 +18315,88 @@
           "unphased_milestones"
         ],
         "title": "RoadmapOut",
+        "type": "object"
+      },
+      "RoadmapPhaseDetail": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_late": {
+            "title": "Is Late",
+            "type": "boolean"
+          },
+          "milestones": {
+            "description": "By due date.",
+            "items": {
+              "$ref": "#/components/schemas/RoadmapMilestone"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "milestones_done": {
+            "title": "Milestones Done",
+            "type": "integer"
+          },
+          "milestones_total": {
+            "title": "Milestones Total",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Task-weighted 0-100, as on the project's roadmap: done tasks of the phase's milestones divided by all of them. Null = no tasks.",
+            "title": "Progress"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PhaseStatus"
+          },
+          "tasks_done": {
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "tasks_total": {
+            "title": "Tasks Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date",
+          "status",
+          "is_late",
+          "progress",
+          "milestones_total",
+          "milestones_done",
+          "tasks_total",
+          "tasks_done",
+          "milestones"
+        ],
+        "title": "RoadmapPhaseDetail",
         "type": "object"
       },
       "RoadmapPhaseOut": {
@@ -17943,6 +18515,133 @@
           "milestones"
         ],
         "title": "RoadmapPhaseOut",
+        "type": "object"
+      },
+      "RoadmapSignals": {
+        "description": "What stands in a project's way, each kind counted on its own (a record counts once).\nA count is null when the reader may not see that kind of record in this project.",
+        "properties": {
+          "blocked_tasks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tasks in a blocked status, not archived.",
+            "title": "Blocked Tasks"
+          },
+          "blockers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "blocked_tasks + team_issues. Change requests are never part of it: a pending review or a declined request is not a blocker in itself.",
+            "title": "Blockers"
+          },
+          "changes_declined": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Declined"
+          },
+          "changes_in_review": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Change requests not decided yet: pending, in review, waiting for the client.",
+            "title": "Changes In Review"
+          },
+          "team_issues": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Issues of the project not resolved or closed.",
+            "title": "Team Issues"
+          },
+          "team_status": {
+            "$ref": "#/components/schemas/BlockerStatus",
+            "description": "The PM's own summary on the status board. Not counted in `blockers`: it describes the same problems as the tasks and issues."
+          }
+        },
+        "required": [
+          "blockers",
+          "blocked_tasks",
+          "team_issues",
+          "changes_in_review",
+          "changes_declined",
+          "team_status"
+        ],
+        "title": "RoadmapSignals",
+        "type": "object"
+      },
+      "RoadmapTeamStatus": {
+        "description": "The team part of the status board (BE-03).",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BlockerStatus"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "note",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "RoadmapTeamStatus",
         "type": "object"
       },
       "RoleCellOut": {
@@ -20636,7 +21335,7 @@
                 "type": "null"
               }
             ],
-            "description": "Overall project progress, the same number the client sees: the share of milestones reached, or of tasks done when there are no milestones; null = neither.",
+            "description": "Overall project progress, the shared task-weighted value: completed eligible milestones reached, or of tasks done when there are no milestones; null = neither.",
             "title": "Overall Progress"
           },
           "overdue": {
@@ -21463,6 +22162,249 @@
           "projects"
         ],
         "title": "WeekOut",
+        "type": "object"
+      },
+      "WeeklyActivity": {
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
+          "blocked": {
+            "default": false,
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "milestone_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Milestone Id"
+          },
+          "milestone_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Milestone Name"
+          },
+          "overdue": {
+            "default": false,
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "phase_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Name"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "status_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Category"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "project_id",
+          "project_name",
+          "assignee_id",
+          "assignee_name",
+          "status",
+          "status_category",
+          "start_date",
+          "due_date"
+        ],
+        "title": "WeeklyActivity",
+        "type": "object"
+      },
+      "WeeklySummary": {
+        "properties": {
+          "activities": {
+            "title": "Activities",
+            "type": "integer"
+          },
+          "blocked": {
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "in_progress": {
+            "title": "In Progress",
+            "type": "integer"
+          },
+          "milestones": {
+            "title": "Milestones",
+            "type": "integer"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activities",
+          "tasks",
+          "milestones",
+          "completed",
+          "in_progress",
+          "blocked"
+        ],
+        "title": "WeeklySummary",
+        "type": "object"
+      },
+      "WeeklyViewOut": {
+        "properties": {
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyActivity"
+            },
+            "title": "Activities",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "members": {
+            "default": [],
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/WeeklySummary"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "activities",
+          "summary"
+        ],
+        "title": "WeeklyViewOut",
         "type": "object"
       },
       "WorkloadCounts": {
@@ -28201,7 +29143,7 @@
     },
     "/api/v1/portfolio-health/roadmap": {
       "get": {
-        "description": "One lane per visible project (Manager: all; Account Manager: their clients' projects;\nPM: the projects they lead; not archived or cancelled), by code: phases overlapping the\nwindow with status and done share, milestones due in it with state and marker\n(reached / ahead / late). Values match each project's roadmap. Projects without any phase\nor milestone come with `has_dates: false` and empty lanes. Each lane also has the\nproject's actual `progress` (from its milestones) and `planned_progress` (time passed).\nDevelopers, Clients and Admins: 403; a PM who leads no project gets an empty list.",
+        "description": "One lane per visible project (Manager: all; Account Manager: their clients' projects;\nPM: the projects they lead; not archived or cancelled), by code: phases overlapping the\nwindow with status and done share, milestones due in it with state and marker\n(reached / ahead / late). Values match each project's roadmap. Projects without any phase\nor milestone come with `has_dates: false` and empty lanes. Each lane also has the\nproject's actual `progress` (done / all tasks) and `planned_progress` (time passed), and,\nwhatever the window: the phases in progress, the next milestone and what is in the way.\nDevelopers, Clients and Admins: 403; a PM who leads no project gets an empty list.",
         "operationId": "portfolio_roadmap_api_v1_portfolio_health_roadmap_get",
         "parameters": [
           {
@@ -28298,6 +29240,50 @@
           }
         },
         "summary": "Portfolio Roadmap",
+        "tags": [
+          "portfolio-health"
+        ]
+      }
+    },
+    "/api/v1/portfolio-health/roadmap/{project_id}": {
+      "get": {
+        "description": "One row of the roadmap, opened: every phase with its milestones, blocked tasks, open team\nissues, change requests under review and declined, and the milestones still to reach by due\ndate. Only projects of the roadmap itself (others: 404). Lists the reader may not see in the\nproject (their switches there) are null. Developers, Clients and Admins: 403.",
+        "operationId": "portfolio_roadmap_project_api_v1_portfolio_health_roadmap__project_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Portfolio Roadmap Project",
         "tags": [
           "portfolio-health"
         ]
@@ -38986,6 +39972,132 @@
         "summary": "List Users",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/weekly-view": {
+      "get": {
+        "operationId": "weekly_view_api_v1_weekly_view_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Weekly View",
+        "tags": [
+          "weekly-view"
         ]
       }
     },

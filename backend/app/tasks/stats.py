@@ -82,7 +82,7 @@ async def task_stats(session: AsyncSession, project_id: uuid.UUID) -> TaskStatsO
         total=total,
         open=total - completed,
         completed=completed,
-        progress_percent=completed * 100 // total if total else None,
+        progress_percent=milestones_service.progress_percent(total, completed),
         overall_progress=await milestones_service.project_progress(session, project_id),
         due_this_week=due_this_week,
         overdue=overdue,

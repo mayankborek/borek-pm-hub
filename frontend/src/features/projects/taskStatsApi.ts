@@ -10,7 +10,7 @@ export interface TaskStats {
   completed: number;
   /** completed / total, rounded down; null when the project has no tasks. */
   progress_percent: number | null;
-  /** Overall project progress, the number the client sees too: milestones reached, else tasks done; null = nothing to measure. */
+  /** Overall project progress from the shared task-weighted backend calculation; null = no eligible tasks. */
   overall_progress: number | null;
   /** Open tasks due from today through Sunday of this week. */
   due_this_week: number;

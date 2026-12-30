@@ -5,27 +5,29 @@ import { parseApiError } from '@/features/projects/projectsApi';
 import { ApiError } from '@/shared/api/client';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States';
+import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { useToast } from '@/shared/ui/Toast';
-import { downloadPortfolioPdf, usePortfolioHealth, type HealthRow, type HealthSummary, type RoadmapType } from './portfolioHealthApi';
+import { downloadPortfolioPdf, usePortfolioHealth, type HealthRow, type HealthSummary, type TypeFilter } from './portfolioHealthApi';
 import { PortfolioRoadmap } from './PortfolioRoadmap';
-import { localToday, mondayOf, weekOptions } from './weeks';
+import { ProgressStrip } from './ProgressStrip';
+import { PeriodSelect } from './PeriodSelect';
+import { defaultPeriod, localToday, parseDates, periodWindow, ticksOf } from './weeks';
 import { AttentionSection } from './AttentionSection';
 import { BlockedTasksSection } from './BlockedTasksSection';
 import { ClientTeamSection } from './ClientTeamSection';
-import { HealthSection } from './HealthSection';
 import './portfolioHealth.css';
 
 type Filter = 'all' | 'needs_intervention' | 'needs_attention' | 'at_risk' | 'blocker' | 'no_developer' | 'stale';
 
-/** The clickable counts. The numbers come from the server's summary, so they match the PDF; `external` = client tab only. */
-const FILTERS: { key: Filter; label: string; warn: boolean; external?: boolean; count: (s: HealthSummary) => number }[] = [
-  { key: 'all', label: 'All projects', warn: false, count: (s) => s.projects },
-  { key: 'needs_intervention', label: 'Needs intervention', warn: true, count: (s) => s.by_health.needs_intervention },
-  { key: 'needs_attention', label: 'Needs attention', warn: true, count: (s) => s.by_health.needs_attention },
-  { key: 'at_risk', label: 'Client at risk', warn: true, external: true, count: (s) => s.client_at_risk },
-  { key: 'blocker', label: 'Blockers', warn: true, count: (s) => s.blockers },
-  { key: 'no_developer', label: 'No developer', warn: true, count: (s) => s.no_developer },
-  { key: 'stale', label: 'Out of date', warn: true, count: (s) => s.stale_boards },
+/** The project filter with its counts. The numbers come from the server's summary, so they match the PDF; `external` = client tab only. */
+const FILTERS: { key: Filter; label: string; external?: boolean; count: (s: HealthSummary) => number }[] = [
+  { key: 'all', label: 'All projects', count: (s) => s.projects },
+  { key: 'needs_intervention', label: 'Needs intervention', count: (s) => s.by_health.needs_intervention },
+  { key: 'needs_attention', label: 'Needs attention', count: (s) => s.by_health.needs_attention },
+  { key: 'at_risk', label: 'Client at risk', external: true, count: (s) => s.client_at_risk },
+  { key: 'blocker', label: 'Blockers', count: (s) => s.blockers },
+  { key: 'no_developer', label: 'No developer', count: (s) => s.no_developer },
+  { key: 'stale', label: 'Out of date', count: (s) => s.stale_boards },
 ];
 
 /** Same rules as the server's summary (app/portfolio_health/overview.py). */
@@ -56,14 +58,15 @@ export function PortfolioHealthPage() {
   const { user } = useAuth();
   const { t, lang } = usePrefs();
   const toast = useToast();
-  const [type, setType] = useState<RoadmapType>('internal');
+  const [type, setType] = useState<TypeFilter>('all');
   const today = localToday();
-  const [week, setWeek] = useState(mondayOf(today));
+  const [period, setPeriod] = useState(defaultPeriod(today));
   const [filter, setFilter] = useState<Filter>('all');
   const [downloading, setDownloading] = useState(false);
   const health = usePortfolioHealth(type);
-  // Milestone links from other screens arrive as ?project=<id>.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // A week or own dates live in the URL (?start=&end=), so a reload or the Back button keeps them.
+  const dates = parseDates(params.get('start'), params.get('end'));
 
   if (!user) return null;
   if (health.isError && !health.data) {
@@ -78,11 +81,26 @@ export function PortfolioHealthPage() {
 
   const { summary, projects } = health.data;
   const shown = projects.filter((r) => matches(r, filter));
-  const filters = FILTERS.filter((f) => !f.external || type === 'external');
+  const filters = FILTERS.filter((f) => !f.external || type !== 'internal');
 
-  const switchType = (next: RoadmapType) => {
+  const switchType = (next: TypeFilter) => {
     setType(next);
     setFilter('all');
+  };
+  const switchDates = (next: { from: string; to: string } | null) =>
+    setParams((was) => {
+      const now = new URLSearchParams(was);
+      now.delete('start');
+      now.delete('end');
+      if (next) {
+        now.set('start', next.from);
+        now.set('end', next.to);
+      }
+      return now;
+    }, { replace: true });
+  const switchPeriod = (next: string) => {
+    setPeriod(next);
+    switchDates(null);
   };
   const download = async () => {
     setDownloading(true);
@@ -100,22 +118,21 @@ export function PortfolioHealthPage() {
       <h2 className="ph-sr">{t('All Projects Status')}</h2>
 
       <div className="ph-tabrow">
-        <div className="ph-tabs" role="tablist" aria-label={t('Project type')}>
-          {(['internal', 'external'] as const).map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={type === k} className={type === k ? 'on' : undefined} onClick={() => switchType(k)}>
-              {t(k === 'internal' ? 'Internal Projects' : 'External Projects')}
-            </button>
-          ))}
-        </div>
         <div className="ph-tools">
           <label className="ph-week">
-            <span>{t('Roadmap week')}</span>
-            <select className="input" value={week} onChange={(e) => setWeek(e.target.value)}>
-              {weekOptions(today).map((m) => (
-                <option key={m} value={m}>{t('Week of {date}', { date: weekLabel(m, lang) })}</option>
-              ))}
+            <span>{t('Project type')}</span>
+            <select className="input" value={type} onChange={(e) => switchType(e.target.value as TypeFilter)}>
+              <option value="all">{t('All projects')}</option>
+              <option value="internal">{t('Internal Projects')}</option>
+              <option value="external">{t('External Projects')}</option>
             </select>
           </label>
+          {summary.projects > 0 && (
+            <>
+              <FilterSelect label="Filter projects" options={filters.map((f) => [f.key, f.label, f.count(summary)] as const)} value={filter} onChange={setFilter} />
+              <PeriodSelect today={today} period={period} dates={dates} onPeriod={switchPeriod} onDates={switchDates} />
+            </>
+          )}
           <button type="button" className="btn secondary ph-pdf" disabled={downloading || summary.projects === 0} onClick={() => void download()}>
             {t(downloading ? 'Preparing PDF…' : 'Download PDF')}
           </button>
@@ -126,37 +143,28 @@ export function PortfolioHealthPage() {
 
       {summary.projects === 0 ? (
         <EmptyState
-          title={type === 'internal' ? 'No internal projects' : 'No external projects'}
+          title={type === 'all' ? 'No projects' : type === 'internal' ? 'No internal projects' : 'No external projects'}
           text="Projects you lead (PM), your clients' projects (Account Manager) or all projects (Manager) appear here."
         />
       ) : (
         <>
-          <Summary names={projects.map((p) => p.name)} summary={summary} today={health.data.today} lang={lang} />
+          <Summary summary={summary} today={health.data.today} lang={lang} />
 
-          <div className="ph-kpis" role="group" aria-label={t('Filter projects')}>
-            {filters.map((f) => {
-              const n = f.count(summary);
-              return (
-                <button key={f.key} type="button" className={`ph-kpi${filter === f.key ? ' on' : ''}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
-                  <strong className={f.warn && n > 0 ? 'ph-kpi-warn' : undefined}>{n}</strong>
-                  <span>{t(f.label)}</span>
-                </button>
-              );
-            })}
+          {shown.length === 0 ? (
+            <p className="ph-sub">{t('No project matches this filter.')}</p>
+          ) : (
+            <>
+              {/* Tasks only for ranges short enough to tell them apart (up to ten weeks). Milestone links from other screens arrive as ?project=<id>: that row is opened. */}
+              <PortfolioRoadmap type={type} dates={dates ?? periodWindow(period)} withTasks={dates !== null && ticksOf(dates).unit !== 'month'} rows={shown} highlight={params.get('project')} />
+              <ProgressStrip rows={shown} today={health.data.today} />
+            </>
+          )}
+
+          <div className="ph-card ph-folds">
+            <ClientTeamSection rows={shown} showClient={type !== 'internal'} />
+            <BlockedTasksSection key={type} type={type} today={health.data.today} />
+            <AttentionSection projects={shown.map((r) => ({ id: r.project_id, code: r.code, name: r.name, client: r.client_organisation?.name ?? null }))} open={shown.reduce((n, r) => n + r.attention_items_open, 0)} />
           </div>
-
-          {/* Mayank 10.12: the milestone timeline comes right under the counts, the cards below it. */}
-          <PortfolioRoadmap type={type} week={week} initialOpen={params.get('project')} />
-
-          {shown.length === 0 && <p className="ph-sub">{t('No project matches this filter.')}</p>}
-
-          <HealthSection rows={shown} />
-
-          <ClientTeamSection rows={shown} showClient={type === 'external'} />
-
-          <AttentionSection projects={shown.map((r) => ({ id: r.project_id, code: r.code, name: r.name, client: r.client_organisation?.name ?? null }))} />
-
-          <BlockedTasksSection type={type} today={health.data.today} />
         </>
       )}
     </section>
@@ -192,16 +200,22 @@ export function EditDialog({ title, error, busy, onSubmit, onClose, children }: 
   );
 }
 
-const weekLabel = (iso: string, lang: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayLabel = (iso: string, lang: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-/** "A, B and C. As of 10 Dec 2026, 44 tasks are open, 3 are on hold and 5 are past their due date." Tasks keep no history: always today's figures. */
-function Summary({ names, summary, today, lang }: { names: string[]; summary: HealthSummary; today: string; lang: string }) {
+/** The verdict in one line, then "As of 10 Dec 2026, 44 tasks are open, 3 are on hold and 5 are past their due date." Tasks keep no history: always today's figures. */
+function Summary({ summary, today, lang }: { summary: HealthSummary; today: string; lang: string }) {
   const { t } = usePrefs();
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} ${t('and')} ${names[names.length - 1]}` : names[0];
+  const { needs_intervention: act, needs_attention: look } = summary.by_health;
+  const first = act > 0 ? t(act === 1 ? '1 project needs intervention' : '{n} projects need intervention', { n: act }) : '';
+  const second = look > 0 ? t(act > 0 ? (look === 1 ? '1 needs attention' : '{n} need attention') : look === 1 ? '1 project needs attention' : '{n} projects need attention', { n: look }) : '';
+  const { open, on_hold, past_due } = summary.tasks;
   return (
-    <p className="ph-summary">
-      {list}. {t('As of')} <b>{weekLabel(today, lang)}</b>, <b>{summary.tasks.open}</b> {t('tasks are still open,')} <b>{summary.tasks.on_hold}</b>{' '}
-      {t('are on hold and')} <b>{summary.tasks.past_due}</b> {t('are past their due date.')}
-    </p>
+    <div>
+      <p className="ph-headline">{[first, second].filter(Boolean).join(', ') || t('All projects are on track')}</p>
+      <p className="ph-summary">
+        {t('As of')} <b>{dayLabel(today, lang)}</b>, <b>{open}</b> {t(open === 1 ? 'task is still open,' : 'tasks are still open,')} <b>{on_hold}</b>{' '}
+        {t(on_hold === 1 ? 'is on hold and' : 'are on hold and')} <b>{past_due}</b> {t(past_due === 1 ? 'is past its due date.' : 'are past their due date.')}
+      </p>
+    </div>
   );
 }

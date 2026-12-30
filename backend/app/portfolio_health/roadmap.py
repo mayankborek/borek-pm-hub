@@ -17,7 +17,7 @@ from app.common.enums import ProjectStatus, ProjectType
 from app.core.errors import AppError
 from app.milestones import service as milestones
 from app.milestones.models import ProjectPhase
-from app.milestones.schemas import MilestoneOut, MilestoneState
+from app.milestones.schemas import MilestoneOut, MilestoneState, PhaseStatus
 from app.organisations.models import Organisation
 from app.organisations.schemas import OrganisationBrief
 from app.portfolio_health.schemas import (
@@ -27,6 +27,7 @@ from app.portfolio_health.schemas import (
     PortfolioRoadmapOut,
     RoadmapLane,
 )
+from app.portfolio_health.signals import load_signals
 from app.projects.membership import overview_project_ids
 from app.projects.models import Project
 from app.users.models import User
@@ -62,8 +63,8 @@ def marker(milestone: MilestoneOut) -> MilestoneMarker:
 def actual_progress(
     project_milestones: list[MilestoneOut], tasks_total: int = 0, tasks_done: int = 0
 ) -> int | None:
-    """The project's real progress: the one shared rule (`milestones.progress_with_tasks`),
-    with the task fallback when the project has no milestones."""
+    """The project's real progress: the one shared task-weighted rule
+    (`milestones.progress_with_tasks`)."""
     return milestones.progress_with_tasks(project_milestones, tasks_total, tasks_done)
 
 
@@ -96,9 +97,11 @@ async def visible_projects(
     project_type: ProjectType | None = None,
     *,
     include_closed: bool = False,
+    only: uuid.UUID | None = None,
 ) -> list[Project]:
     """Not archived, not cancelled, by code; optionally only internal or external ones.
-    `include_closed`: archived and cancelled ones too (only to open one project's report)."""
+    `include_closed`: archived and cancelled ones too (only to open one project's report).
+    `only`: just this project, or nothing when it is not one of them."""
     query = select(Project)
     if not include_closed:
         query = query.where(
@@ -106,6 +109,8 @@ async def visible_projects(
         )
     if project_type is not None:
         query = query.where(Project.project_type == project_type.value)
+    if only is not None:
+        query = query.where(Project.id == only)
     scope = overview_project_ids(user, include_archived=include_closed)
     if scope is not None:
         query = query.where(Project.id.in_(scope))
@@ -145,6 +150,34 @@ async def client_briefs(
     }
 
 
+def lane_phase(phase: ProjectPhase, project_milestones: list[MilestoneOut]) -> LanePhase:
+    out = milestones.phase_out(phase, [m for m in project_milestones if m.phase_id == phase.id])
+    return LanePhase(
+        id=phase.id,
+        name=phase.name,
+        start_date=phase.start_date,
+        end_date=phase.end_date,
+        status=out.status,
+        is_late=out.is_late,
+        progress=out.progress,
+        milestones_total=out.milestones_total,
+        milestones_done=out.milestones_done,
+    )
+
+
+def lane_milestone(m: MilestoneOut, active_phase_ids: set[uuid.UUID]) -> LaneMilestone:
+    return LaneMilestone(
+        id=m.id,
+        code=m.code,
+        name=m.name,
+        due_date=m.due_date,
+        phase_id=m.phase_id if m.phase_id in active_phase_ids else None,
+        state=m.state,
+        marker=marker(m),
+        progress=m.progress,
+    )
+
+
 async def portfolio_roadmap(
     session: AsyncSession,
     user: User,
@@ -160,51 +193,26 @@ async def portfolio_roadmap(
     phases, by_project = await load_plans(session, [p.id for p in projects])
     orgs = await client_briefs(session, projects)
     totals = await milestones.task_totals(session, [p.id for p in projects])
+    signals = await load_signals(session, user, projects)
 
     lanes = []
     for project in projects:
         project_milestones = by_project[project.id]
         project_phases = phases[project.id]
         active_phase_ids = {p.id for p in project_phases}
-        lane_phases = []
-        for phase in project_phases:
-            if phase.end_date < first or phase.start_date > last:
-                continue
-            own = [m for m in project_milestones if m.phase_id == phase.id]
-            out = milestones.phase_out(phase, own)
-            lane_phases.append(
-                LanePhase(
-                    id=phase.id,
-                    name=phase.name,
-                    start_date=phase.start_date,
-                    end_date=phase.end_date,
-                    status=out.status,
-                    is_late=out.is_late,
-                    progress=out.progress,
-                    milestones_total=out.milestones_total,
-                    milestones_done=out.milestones_done,
-                )
-            )
-        lane_milestones = [
-            LaneMilestone(
-                id=m.id,
-                code=m.code,
-                name=m.name,
-                due_date=m.due_date,
-                phase_id=m.phase_id if m.phase_id in active_phase_ids else None,
-                state=m.state,
-                marker=marker(m),
-                progress=m.progress,
-            )
-            for m in project_milestones
-            if first <= m.due_date <= last
-        ]
+        # Status comes from the phase's own milestones and dates (`phase_out`): a passed end date
+        # alone completes nothing, and phases that run in parallel are all in progress.
+        all_phases = [lane_phase(p, project_milestones) for p in project_phases]
+        all_milestones = [lane_milestone(m, active_phase_ids) for m in project_milestones]
+        tasks_total, tasks_done = totals.get(project.id, (0, 0))
         lane_start, lane_end = timeline(project, project_phases, project_milestones)
         lanes.append(
             RoadmapLane(
                 project_id=project.id,
                 project_type=project.project_type,
-                progress=actual_progress(project_milestones, *totals.get(project.id, (0, 0))),
+                progress=actual_progress(project_milestones, tasks_total, tasks_done),
+                tasks_total=tasks_total,
+                tasks_done=tasks_done,
                 planned_progress=planned_progress(lane_start, lane_end, on),
                 timeline_start=lane_start,
                 timeline_end=lane_end,
@@ -219,8 +227,19 @@ async def portfolio_roadmap(
                 start_date=project.start_date,
                 target_end_date=project.target_end_date,
                 has_dates=bool(project_phases or project_milestones),
-                phases=lane_phases,
-                milestones=lane_milestones,
+                phases=[p for p in all_phases if p.end_date >= first and p.start_date <= last],
+                milestones=[m for m in all_milestones if first <= m.due_date <= last],
+                current_phases=[p for p in all_phases if p.status is PhaseStatus.IN_PROGRESS],
+                next_phase=next(
+                    (p for p in all_phases if p.status is PhaseStatus.NOT_STARTED), None
+                ),
+                phases_total=len(all_phases),
+                phases_completed=sum(p.status is PhaseStatus.COMPLETED for p in all_phases),
+                next_milestone=next(  # by due date
+                    (m for m in all_milestones if m.marker is MilestoneMarker.AHEAD), None
+                ),
+                late_milestones=sum(m.marker is MilestoneMarker.LATE for m in all_milestones),
+                signals=signals[project.id],
             )
         )
     return PortfolioRoadmapOut(today=on, range_start=first, range_end=last, projects=lanes)

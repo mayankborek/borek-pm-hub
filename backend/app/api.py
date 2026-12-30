@@ -38,6 +38,7 @@ from app.tasks.details_router import router as details_router
 from app.tasks.router import router as tasks_router
 from app.users.router import me_router
 from app.users.router import router as users_router
+from app.weekly_view.router import router as weekly_view_router
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(auth_router)
@@ -73,6 +74,7 @@ api_router.include_router(registers_router)
 api_router.include_router(picklists_router)
 api_router.include_router(project_reports_router)
 api_router.include_router(access_policy_router)
+api_router.include_router(weekly_view_router)
 api_router.include_router(portfolio_health_router)
 api_router.include_router(portfolio_health_list_router)
 api_router.include_router(attention_router)

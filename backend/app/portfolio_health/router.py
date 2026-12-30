@@ -24,7 +24,7 @@ from app.common.enums import BlockedCategory, ProjectType
 from app.common.validation import PageParam, PageSizeParam
 from app.core.database import SessionDep
 from app.milestones import service as milestones
-from app.portfolio_health import overview, pdf, report, report_pdf, roadmap, service
+from app.portfolio_health import overview, pdf, report, report_pdf, roadmap, roadmap_detail, service
 from app.portfolio_health.report_schemas import ProjectHealthReportOut
 from app.portfolio_health.schemas import (
     BlockedTasksOut,
@@ -32,6 +32,7 @@ from app.portfolio_health.schemas import (
     ClientStatusUpdate,
     PortfolioHealthOut,
     PortfolioRoadmapOut,
+    RoadmapDetailOut,
     TeamBlockerOut,
     TeamBlockerUpdate,
 )
@@ -154,12 +155,25 @@ async def portfolio_roadmap(
     window with status and done share, milestones due in it with state and marker
     (reached / ahead / late). Values match each project's roadmap. Projects without any phase
     or milestone come with `has_dates: false` and empty lanes. Each lane also has the
-    project's actual `progress` (from its milestones) and `planned_progress` (time passed).
+    project's actual `progress` (done / all tasks) and `planned_progress` (time passed), and,
+    whatever the window: the phases in progress, the next milestone and what is in the way.
     Developers, Clients and Admins: 403; a PM who leads no project gets an empty list."""
     require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
     return await roadmap.portfolio_roadmap(
         session, user, start=start, end=end, months=months, project_type=type
     )
+
+
+@portfolio_router.get("/roadmap/{project_id}", response_model=RoadmapDetailOut)
+async def portfolio_roadmap_project(
+    project_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> RoadmapDetailOut:
+    """One row of the roadmap, opened: every phase with its milestones, blocked tasks, open team
+    issues, change requests under review and declined, and the milestones still to reach by due
+    date. Only projects of the roadmap itself (others: 404). Lists the reader may not see in the
+    project (their switches there) are null. Developers, Clients and Admins: 403."""
+    require(user, Action.PORTFOLIO_OVERVIEW_VIEW)
+    return await roadmap_detail.project_detail(session, user, project_id)
 
 
 TypeFilter = Annotated[

@@ -4,7 +4,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.common.enums import ProjectRole, ProjectStatus, ProjectType
+from app.change_requests.models import ChangeRequestStatus
+from app.common.enums import ProjectRole, ProjectStatus, ProjectType, TaskPriority
 from app.common.validation import clean_optional_text
 from app.milestones.schemas import MilestoneState, PhaseStatus
 from app.organisations.schemas import OrganisationBrief, PersonBrief
@@ -14,6 +15,7 @@ from app.portfolio_health.models import (
     BlockerStatus,
     ClientStatus,
 )
+from app.registers.models import IssueStatus
 
 VERSION_HELP = (
     "The `version` from the last GET. 0 while the board was never saved (the first save "
@@ -111,8 +113,8 @@ class LanePhase(BaseModel):
     status: PhaseStatus
     is_late: bool
     progress: int | None = Field(
-        description="Done share 0-100, as on the project's roadmap: done tasks of the phase's "
-        "milestones (without linked tasks: share of done milestones). Null = unknown."
+        description="Task-weighted 0-100, as on the project's roadmap: done tasks of the phase's "
+        "milestones divided by all of them. Null = no tasks."
     )
     milestones_total: int
     milestones_done: int
@@ -129,6 +131,26 @@ class LaneMilestone(BaseModel):
     progress: int | None
 
 
+class RoadmapSignals(BaseModel):
+    """What stands in a project's way, each kind counted on its own (a record counts once).
+    A count is null when the reader may not see that kind of record in this project."""
+
+    blockers: int | None = Field(
+        description="blocked_tasks + team_issues. Change requests are never part of it: a "
+        "pending review or a declined request is not a blocker in itself."
+    )
+    blocked_tasks: int | None = Field(description="Tasks in a blocked status, not archived.")
+    team_issues: int | None = Field(description="Issues of the project not resolved or closed.")
+    changes_in_review: int | None = Field(
+        description="Change requests not decided yet: pending, in review, waiting for the client."
+    )
+    changes_declined: int | None
+    team_status: BlockerStatus = Field(
+        description="The PM's own summary on the status board. Not counted in `blockers`: it "
+        "describes the same problems as the tasks and issues."
+    )
+
+
 class RoadmapLane(BaseModel):
     project_id: uuid.UUID
     code: str
@@ -139,9 +161,11 @@ class RoadmapLane(BaseModel):
     target_end_date: date | None
     project_type: ProjectType
     progress: int | None = Field(
-        description="Actual progress 0-100: the average of its milestones' progress (done = 100, "
-        "else share of done tasks, no tasks = 0). Null = no milestones."
+        description="Overall project progress 0-100: tasks_done / tasks_total, the same shared "
+        "rule as everywhere else. Null = no tasks."
     )
+    tasks_total: int = Field(description="Every task of the project that is not archived.")
+    tasks_done: int = Field(description="Those in a done status.")
     planned_progress: int | None = Field(
         description="Where it should be today: share of the timeline (timeline_start -> "
         "timeline_end) already passed, 0-100. Null without dates. Behind plan when progress is "
@@ -159,6 +183,18 @@ class RoadmapLane(BaseModel):
     )
     phases: list[LanePhase] = Field(description="Phases overlapping the window, in order.")
     milestones: list[LaneMilestone] = Field(description="Milestones due in the window.")
+    # Independent of the window: the project as it stands today.
+    current_phases: list[LanePhase] = Field(
+        description="Every phase in progress, in order; several when they run in parallel."
+    )
+    next_phase: LanePhase | None = Field(description="The first phase not started yet.")
+    phases_total: int
+    phases_completed: int
+    next_milestone: LaneMilestone | None = Field(
+        description="The first milestone not reached that is due today or later."
+    )
+    late_milestones: int = Field(description="Milestones past their due date, not reached.")
+    signals: RoadmapSignals
 
 
 class PortfolioRoadmapOut(BaseModel):
@@ -166,6 +202,82 @@ class PortfolioRoadmapOut(BaseModel):
     range_start: date
     range_end: date
     projects: list[RoadmapLane] = Field(description="Every visible project, by code.")
+
+
+class RoadmapMilestone(LaneMilestone):
+    """A milestone in the opened row of the roadmap."""
+
+    deliverable: str | None
+    original_due_date: date | None = Field(description="Set when the date was moved.")
+    phase_name: str | None
+    overdue: bool = Field(description="Not reached and past its due date.")
+    tasks_total: int
+    tasks_done: int
+    blocked_tasks: int | None = Field(description="Null when the reader may not see tasks.")
+    owner: PersonBrief | None
+
+
+class RoadmapPhaseDetail(LanePhase):
+    tasks_total: int
+    tasks_done: int
+    milestones: list[RoadmapMilestone] = Field(description="By due date.")
+
+
+class RoadmapIssue(BaseModel):
+    """An issue the team reported (the project's issue register), not resolved or closed."""
+
+    id: uuid.UUID
+    code: str
+    title: str
+    status: IssueStatus
+    priority: TaskPriority | None = Field(description="Its severity, when someone set one.")
+    owner: PersonBrief | None
+    due_date: date | None
+    overdue: bool
+    created_at: datetime
+
+
+class RoadmapTeamStatus(BaseModel):
+    """The team part of the status board (BE-03)."""
+
+    status: BlockerStatus
+    note: str | None
+    updated_at: datetime | None
+    updated_by: PersonBrief | None
+
+
+class RoadmapChange(BaseModel):
+    id: uuid.UUID
+    code: str
+    title: str
+    status: ChangeRequestStatus
+    since: datetime = Field(description="When it got this status.")
+    submitted_by: PersonBrief
+    decided_by: PersonBrief | None
+    decision_note: str | None
+
+
+class RoadmapDetailOut(BaseModel):
+    """One project of the roadmap, opened. A list is null when the reader may not see that
+    kind of record in this project."""
+
+    project_id: uuid.UUID
+    progress: int | None
+    tasks_total: int
+    tasks_done: int
+    signals: RoadmapSignals
+    phases: list[RoadmapPhaseDetail] = Field(description="In order, whatever their dates.")
+    unphased_milestones: list[RoadmapMilestone]
+    upcoming: list[RoadmapMilestone] = Field(
+        description="Every milestone not reached, by due date: overdue ones first, marked."
+    )
+    blocked_tasks: list["BlockedTaskRow"] | None = Field(
+        description="Longest blocked first, at most 100 (`signals.blocked_tasks` has the count)."
+    )
+    team_issues: list[RoadmapIssue] | None
+    team_status: RoadmapTeamStatus
+    changes_in_review: list[RoadmapChange] | None = Field(description="Newest first.")
+    changes_declined: list[RoadmapChange] | None = Field(description="Newest first.")
 
 
 # --- portfolio overview (BE-06) -----------------------------------------------------------------
@@ -333,3 +445,6 @@ class BlockedTasksOut(BaseModel):
     by_category: dict[str, int] = Field(
         description="Every blocked category (null counted as other), before paging."
     )
+
+
+RoadmapDetailOut.model_rebuild()

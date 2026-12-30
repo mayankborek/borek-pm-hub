@@ -243,7 +243,7 @@ async def test_a_pm_generates_previews_and_downloads_a_report(
     # the figures are the backend's, not the AI's
     figures = {k["key"]: k["value"] for k in out["content"]["kpis"]}
     assert figures == {
-        "progress": "0%", "milestones": "3", "milestones_reached": "0", "tasks": "3",
+        "progress": "33%", "milestones": "3", "milestones_reached": "0", "tasks": "3",
         "tasks_completed": "1", "change_requests": "2",
     }  # fmt: skip
     assert await ok(client, w.pm, "GET", f"{staff(w)}/{out['id']}") == out

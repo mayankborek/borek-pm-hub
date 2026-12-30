@@ -341,13 +341,15 @@ async def test_progress_with_milestones_and_without_anything(
     w = world
     empty = await ok(client, w.pm, "GET", f"/projects/{w.project.id}/health-report")
     await milestone(client, w, "Only one", 10)
-    await make_task(
-        session, w.project, w.pm.id, status="Done"
-    )  # tasks not linked: 0% of 1 milestone
+    without_tasks = await ok(client, w.pm, "GET", f"/projects/{w.project.id}/health-report")
+    # Progress counts every task of the project, linked to a milestone or not.
+    await make_task(session, w.project, w.pm.id, status="Done")
+    await make_task(session, w.project, w.pm.id)
     withs = await ok(client, w.pm, "GET", f"/projects/{w.project.id}/health-report")
 
     assert empty["schedule"]["overall_progress"] is None
-    assert withs["schedule"]["overall_progress"] == 0
+    assert without_tasks["schedule"]["overall_progress"] is None
+    assert withs["schedule"]["overall_progress"] == 50
 
 
 async def test_the_health_screen_and_its_pdf_draw_the_same_sections(

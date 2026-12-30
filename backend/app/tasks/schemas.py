@@ -441,7 +441,7 @@ class TaskStatsOut(BaseModel):
         description="completed / total, rounded down; null when the project has no tasks."
     )
     overall_progress: int | None = Field(
-        description="Overall project progress, the same number the client sees: the share of "
+        description="Overall project progress, the shared task-weighted value: completed eligible "
         "milestones reached, or of tasks done when there are no milestones; null = neither."
     )
     due_this_week: int = Field(

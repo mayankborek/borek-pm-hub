@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { FilterSelect } from '@/shared/ui/FilterSelect';
 import { usePrefs } from '@/shared/prefs/PrefsContext';
-import { useBlockedTasks, type BlockedCategory, type RoadmapType } from './portfolioHealthApi';
+import { Fold } from './Fold';
+import { useBlockedTasks, type BlockedCategory, type TypeFilter } from './portfolioHealthApi';
 import { ProjectName } from './ProjectName';
 
 const CATEGORIES: { value: BlockedCategory; label: string }[] = [
@@ -14,7 +15,7 @@ const LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.label])) as R
 const DAY = 86_400_000;
 
 /** Tasks in a blocked status across this tab's projects (GET /portfolio-health/blocked-tasks), longest blocked first. */
-export function BlockedTasksSection({ type, today }: { type: RoadmapType; today: string }) {
+export function BlockedTasksSection({ type, today }: { type: TypeFilter; today: string }) {
   const { t } = usePrefs();
   const [category, setCategory] = useState<BlockedCategory | null>(null);
   const query = useBlockedTasks(type, category);
@@ -23,8 +24,7 @@ export function BlockedTasksSection({ type, today }: { type: RoadmapType; today:
   const daysSince = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.parse(`${today}T23:59:59Z`) - Date.parse(iso)) / DAY)) : null);
 
   return (
-    <section className="ph-card" aria-labelledby="ph-blocked-title">
-      <h2 id="ph-blocked-title">{t('Blocked tasks')}</h2>
+    <Fold title={t('Blocked tasks')} count={data && t(all === 1 ? '{n} task' : '{n} tasks', { n: all })}>
       <p className="ph-card-sub">{t('Tasks in a blocked status across these projects, longest blocked first.')}</p>
 
       {query.isError ? (
@@ -81,6 +81,6 @@ export function BlockedTasksSection({ type, today }: { type: RoadmapType; today:
           )}
         </>
       )}
-    </section>
+    </Fold>
   );
 }

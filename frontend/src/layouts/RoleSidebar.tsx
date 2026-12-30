@@ -60,17 +60,17 @@ export function RoleSidebar() {
   const profile = admin ? paths.adminProfile : manager ? paths.managerProfile : am ? paths.amProfile : paths.profile;
   const projectPath = manager ? paths.managerProject : am ? paths.amProject : paths.project;
   const links: Item[] = admin ? [
-    item(paths.adminUsers, 'Users', 'briefcase'), item(paths.adminOrganisations, 'Client organisations', 'folder'),
-    item(paths.adminAccess, 'Access', 'check'), item(paths.adminPreProjects, 'Pre-Projects', 'layers'),
+    item(paths.adminPreProjects, 'Pre-Projects', 'layers'), item(paths.adminUsers, 'Users', 'briefcase'), item(paths.adminOrganisations, 'Client organisations', 'folder'),
+    item(paths.adminAccess, 'Access', 'check'),
   ] : [
     item(homeFor(user.role), 'Overview', 'chart', true),
+    ...(preProjects ? [{ ...item(manager ? paths.managerPreProjects : am ? paths.amPreProjects : paths.preProjects, 'Pre-Projects', 'layers'), count: pm ? waiting : 0 }] : []),
     ...(role !== 'developer' ? [item(manager ? paths.managerProjects : am ? paths.amProjects : paths.projects, 'Projects', 'folder')] : []),
     ...(manager && (permissions?.team_capacity || permissions?.team_workload) ? [item(paths.managerTeam, 'Team', 'briefcase')] : []),
     ...(manager && permissions?.my_tasks ? [item(paths.managerMyTasks, 'My tasks', 'check')] : []),
     ...(am && permissions?.my_tasks ? [item(paths.amTasks, 'Task List', 'check')] : []),
     ...(role !== 'developer' ? [item(manager ? paths.managerPortfolioHealth : am ? paths.amPortfolioHealth : paths.portfolioHealth, 'All Projects Status', 'activity')] : []),
     ...(pm ? [item(paths.allChangeRequests, 'Change Requests', 'activity')] : manager || am ? [item(manager ? paths.managerAllChangeRequests : paths.amAllChangeRequests, 'Change Requests', 'activity')] : []),
-    ...(preProjects ? [{ ...item(manager ? paths.managerPreProjects : am ? paths.amPreProjects : paths.preProjects, 'Pre-Projects', 'layers'), count: pm ? waiting : 0 }] : []),
   ];
   const projectLinks: Item[] = [];
   if (selected) {

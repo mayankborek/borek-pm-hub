@@ -96,6 +96,14 @@ class TaskCounts:
     started: int = 0  # not in a "to do" status any more (in progress, blocked or done)
 
 
+def progress_percent(total: int, done: int) -> int | None:
+    """Authoritative task-weighted progress. Archived tasks are excluded by callers; every
+    remaining task contributes once and only a task in the done category contributes completed."""
+    if total <= 0:
+        return None
+    return max(0, min(100, round(100 * done / total)))
+
+
 async def _task_counts(
     session: AsyncSession, milestone_ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, TaskCounts]:
@@ -169,9 +177,9 @@ def milestone_state(
 
 
 def milestone_progress(milestone: Milestone, counts: TaskCounts) -> int | None:
-    if milestone.completed_at is not None:
-        return 100
-    return round(100 * counts.done / counts.total) if counts.total else None
+    # A manually reached milestone does not turn an empty or unfinished task set into
+    # completed work. Progress is always the share of its eligible tasks.
+    return progress_percent(counts.total, counts.done)
 
 
 async def milestones_out(
@@ -252,12 +260,9 @@ def phase_out(phase: ProjectPhase, milestones: list[MilestoneOut]) -> PhaseOut:
     else:
         status = PhaseStatus.NOT_STARTED
     progress: int | None
-    if status is PhaseStatus.COMPLETED:
-        progress = 100
-    elif tasks_total:
-        progress = round(100 * tasks_done / tasks_total)
-    else:
-        progress = round(100 * done / total) if total else None
+    # Phase progress is task-weighted too. Empty phases are intentionally unmeasured;
+    # milestone completion flags are scheduling state, not task completion.
+    progress = progress_percent(tasks_total, tasks_done)
     return PhaseOut(
         id=phase.id,
         project_id=phase.project_id,
@@ -359,23 +364,25 @@ class ProgressPoint:
 
 
 def overall_progress(milestones: Iterable[MilestoneOut]) -> int | None:
-    """Rina 09.12: the project's progress is its milestones' progress. Each milestone counts the
-    same: 100 once reached, else its share of linked tasks done (0 without tasks). Null = no
-    milestones."""
-    shares = [100 if m.done else (m.progress or 0) for m in milestones]
-    return round(sum(shares) / len(shares)) if shares else None
+    """Compatibility helper for callers that already have milestone outputs.
+
+    Progress is task-weighted, so milestone percentages must be weighted by their task counts;
+    empty milestones contribute neither numerator nor denominator.
+    """
+    total = sum(m.tasks_total for m in milestones)
+    done = sum(m.tasks_done for m in milestones)
+    return progress_percent(total, done)
 
 
 def progress_with_tasks(
     milestones: Iterable[MilestoneOut], tasks_total: int, tasks_done: int
 ) -> int | None:
-    """The one Overall project progress everywhere (Overview, dashboards, portfolio, Project
-    Health and its PDF, status reports, client portal): the milestones' progress; without
-    milestones the share of tasks done; null when there is neither."""
-    found = overall_progress(milestones)
-    if found is not None:
-        return found
-    return 100 * tasks_done // tasks_total if tasks_total else None
+    """The one task-weighted Overall project progress everywhere.
+
+    ``milestones`` is accepted for API compatibility and to make the intended relationship
+    explicit; project totals are authoritative and include linked, unlinked, and unphased tasks.
+    """
+    return progress_percent(tasks_total, tasks_done)
 
 
 async def task_totals(

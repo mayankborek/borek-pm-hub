@@ -146,6 +146,58 @@ async def project_access(session: AsyncSession, user: User, project: Project) ->
     return replace(access, overrides=action_overrides(saved))
 
 
+async def access_by_project(
+    session: AsyncSession, user: User, projects: list[Project]
+) -> dict[uuid.UUID, ProjectAccess]:
+    """`project_access` for many projects that are not archived, with a fixed number of queries."""
+    ids = [p.id for p in projects]
+    if not ids:
+        return {}
+    member_rows = await session.execute(
+        select(ProjectMember.project_id, ProjectMember.project_role).where(
+            ProjectMember.user_id == user.id, ProjectMember.project_id.in_(ids)
+        )
+    )
+    roles = {pid: role for pid, role in member_rows.all()}
+    account_manager = is_account_manager(user)
+    clients = set(await session.scalars(assigned_clients(user))) if account_manager else set()
+    saved: dict[uuid.UUID, dict[str, bool]] = {}
+    for pid, permission, enabled in (
+        await session.execute(
+            select(
+                ProjectPermissionSetting.project_id,
+                ProjectPermissionSetting.permission,
+                ProjectPermissionSetting.enabled,
+            ).where(
+                ProjectPermissionSetting.user_id == user.id,
+                ProjectPermissionSetting.project_id.in_(ids),
+            )
+        )
+    ).all():
+        saved.setdefault(pid, {})[permission] = enabled
+    found = {}
+    for project in projects:
+        member = project.id in roles
+        assigned = project.client_organisation_id in clients
+        found[project.id] = ProjectAccess(
+            is_member=member,
+            is_project_lead=(
+                not account_manager and roles.get(project.id) == ProjectRole.PROJECT_LEAD.value
+            ),
+            is_account_manager=assigned,
+            is_internal_reader=(
+                account_manager and project.project_type == ProjectType.INTERNAL.value
+            ),
+            is_client_project=project.project_type == ProjectType.EXTERNAL.value,
+            overrides=(
+                action_overrides(saved[project.id])
+                if project.id in saved and (member or assigned)
+                else ()
+            ),
+        )
+    return found
+
+
 async def _membership_access(session: AsyncSession, user: User, project: Project) -> ProjectAccess:
     """Membership counts in active projects. An archived project stays visible (read-only: every
     write refuses it) only to a PM who led it or archived it. An Account Manager reaches the
